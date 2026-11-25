@@ -77,7 +77,7 @@ export function filterJob(
 ): FilterResult {
   const verdict = commuteVerdict(job.commute.min, c);
   const head = `${job.list_title} ${p.title || job.title}`;
-  if ((c.hide_applied ?? true) && extra.applied) return { show: false, verdict, reason: `이미 지원함 (${extra.applied})` };
+  if ((c.hide_applied ?? true) && extra.applied) return { show: false, verdict, reason: extra.applied };
   if (verdict === 'far') return { show: false, verdict, reason: `통근 ${job.commute.min}분 (기준 ${c.commute_max}분 초과)` };
   if ((c.hide_unqualified ?? true) && extra.blockers?.length) return { show: false, verdict, reason: `필수 자격 없음: ${extra.blockers.join(', ')}` };
   const ex = has(head, c.roles_exclude);
@@ -178,7 +178,7 @@ export function criteriaPrompt(cur: Criteria, history: ChatMessage[], ask: strin
 
 반드시 JSON 하나만 출력한다:
 {"reply": "...", "changes": {바뀐 필드만} 또는 null}
-바꿀 수 있는 필드: goal, roles_include, roles_exclude, commute_limit, commute_max, shifts, salary_min_man, email_only, hide_unqualified(기사급 필수 자격 공고 숨김), hide_applied(지원한 공고 숨김), notes
+바꿀 수 있는 필드: goal, roles_include, roles_exclude, commute_limit, commute_max, shifts, salary_min_man, email_only, hide_unqualified(기사급 필수 자격 공고 숨김), hide_applied(지원 이력에 있는 공고 숨김), notes
 
 현재 지원 기준:
 ${JSON.stringify(shown, null, 1)}

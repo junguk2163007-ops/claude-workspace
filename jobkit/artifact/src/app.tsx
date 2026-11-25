@@ -1109,6 +1109,20 @@ function ago(iso: string) {
   return `${Math.round(m / 1440)}일 전`;
 }
 
+/** 이 공고가 지원 이력에 있으면 그 기록 (공고 id 가 같거나, 단지명·직책이 같으면) */
+function historyFor(apps: AppRec[], jobId: string, site: string, title: string): AppRec | null {
+  const ns = normalizeSite(site), nt = normalizeSite(title);
+  const sent = (a: AppRec) => a.status !== '작성중' || a.send_state === 'sent' || a.send_state === 'relay';
+  const same = apps.filter((a) => a.job_id === jobId || (!!ns && !!nt && normalizeSite(a.site) === ns && normalizeSite(a.title) === nt));
+  return same.find(sent) ?? same[0] ?? null;
+}
+function historyReason(a: AppRec): string {
+  const d = (a.sent_at || a.created_at).slice(5, 10).replace('-', '/');
+  if (a.send_state === 'relay') return `지원 이력에 있음 — ${d} 보내는 중`;
+  if (a.status !== '작성중' || a.send_state === 'sent') return `지원 이력에 있음 — ${d} ${a.status === '작성중' ? '보냄' : a.status}`;
+  return `지원 이력에 있음 — ${d} 작성, 보낼 지원서에 있음`;
+}
+
 function JobCard({ it, an, also, why, verdict, min, km, store, fonts, onDrafted }: { it: JobItem; an?: ReturnType<typeof analyze>; also?: JobSource[]; why?: string[]; verdict: JobVerdict; min: number | null; km: number | null; store: Store; fonts: Fonts | null; onDrafted: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -1409,7 +1423,7 @@ function CriteriaPanel({ c }: { c: Criteria }) {
         </div>
         <div>
           <dt>중복</dt>
-          <dd>{(c.hide_applied ?? true) ? '이미 지원한 공고는 숨김' : '지원한 공고도 표시'}</dd>
+          <dd>{(c.hide_applied ?? true) ? '지원 이력에 있는 공고는 숨김' : '지원 이력에 있는 공고도 표시'}</dd>
         </div>
       </dl>
       <div className="crit-notes">
@@ -1607,12 +1621,13 @@ function JobsView({ store, fonts }: { store: Store; fonts: Fonts | null }) {
     {
       for (const { s: src, it, p, fm, an, allBlockers, multi } of analyzed) {
         const blockers = multi ? [] : allBlockers;
-        const app = store.apps.find((a) => a.status !== '작성중' && normalizeSite(a.site) === normalizeSite(p.site) && normalizeSite(a.title) === normalizeSite(p.title));
+        // 지원 이력에 있는 공고(보낸 것·보낼 지원서에 있는 것 모두)는 목록에서 뺀다. 같은 공고가 다른 사이트에 또 올라와도 단지명·직책으로 같이 뺀다
+        const app = historyFor(store.apps, it.id, p.site, p.title);
         const f = filterJob(
           { ...it, commute: { min: fm.min } },
           { title: p.title, shift: p.shift, salary_text: p.salary_text, emails: p.emails },
           c,
-          { blockers, applied: app ? `${app.created_at.slice(5, 10).replace('-', '/')} ${app.status}` : null },
+          { blockers, applied: app ? historyReason(app) : null },
         );
         const amt = p.salary_text ? parseSalaryAmount(p.salary_text) : null;
         // 연봉 표기는 월로 바꿔 비교한다
@@ -1782,7 +1797,7 @@ function JobsView({ store, fonts }: { store: Store; fonts: Fonts | null }) {
         {hidden.length > 0 && (
           <section className="card stack-s hidden-list">
             <button className="link-btn" onClick={() => setShowHidden(!showHidden)}>
-              기준에 안 맞아 숨긴 공고 {hidden.length}건 {showHidden ? '접기' : '보기'}
+              기준에 안 맞거나 지원 이력에 있어 숨긴 공고 {hidden.length}건 {showHidden ? '접기' : '보기'}
             </button>
             {showHidden && (
               <ul>
@@ -3883,13 +3898,13 @@ function App() {
     };
   }, []);
   // 페이지를 새로 열었는데 오래된 "보내는 중"이 남아 있으면 정리한다
-  const staleChecked = useRef(false);
+  // (기록을 다 불러온 뒤에 본다 — 처음에는 목록이 비어 있을 수 있다)
+  const relayIds = store.apps.filter((x) => x.send_state === 'relay').map((x) => x.id).join(',');
   useEffect(() => {
-    if (staleChecked.current || store.mode === 'loading') return;
-    staleChecked.current = true;
+    if (store.mode === 'loading' || !relayIds) return;
     const t = setTimeout(() => window.dispatchEvent(new Event('jobkit-stale-check')), 300);
     return () => clearTimeout(t);
-  }, [store.mode]);
+  }, [store.mode, relayIds]);
   useEffect(() => {
     const on = () => setView(readHash());
     window.addEventListener('hashchange', on);
