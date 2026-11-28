@@ -4095,29 +4095,6 @@ a.today-src:hover {
 .today-q .tag {
   justify-self: start;
 }
-/* 정답을 보기 전: 흐린 막대만 보임. 누르면 흐림이 걷히며 펼쳐짐 */
-.today-mask {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  filter: blur(5px);
-  opacity: 0.7;
-  user-select: none;
-}
-.today-mask i {
-  display: block;
-  height: 10px;
-  border-radius: 6px;
-  background: var(--line);
-}
-.today-mask i:nth-child(2) {
-  width: 78%;
-}
-.today-mask i:nth-child(3) {
-  width: 54%;
-}
 .today-ans {
   display: grid;
   gap: 8px;
@@ -4237,4 +4214,19 @@ a.today-src:hover {
   display: inline-block;
   font-size: 1.1em;
   line-height: 1;
+}
+
+/* 연습문제: 보기를 누르면 바로 맞고 틀림 */
+.today-verdict {
+  margin: 0;
+  font-weight: 800;
+}
+.today-verdict.ok {
+  color: var(--ok);
+}
+.today-verdict.bad {
+  color: var(--bad);
+}
+.today-extra.is-miss {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
 }

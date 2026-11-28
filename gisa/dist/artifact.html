@@ -4099,29 +4099,6 @@ a.today-src:hover {
 .today-q .tag {
   justify-self: start;
 }
-/* 정답을 보기 전: 흐린 막대만 보임. 누르면 흐림이 걷히며 펼쳐짐 */
-.today-mask {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  filter: blur(5px);
-  opacity: 0.7;
-  user-select: none;
-}
-.today-mask i {
-  display: block;
-  height: 10px;
-  border-radius: 6px;
-  background: var(--line);
-}
-.today-mask i:nth-child(2) {
-  width: 78%;
-}
-.today-mask i:nth-child(3) {
-  width: 54%;
-}
 .today-ans {
   display: grid;
   gap: 8px;
@@ -4243,13 +4220,28 @@ a.today-src:hover {
   line-height: 1;
 }
 
+/* 연습문제: 보기를 누르면 바로 맞고 틀림 */
+.today-verdict {
+  margin: 0;
+  font-weight: 800;
+}
+.today-verdict.ok {
+  color: var(--ok);
+}
+.today-verdict.bad {
+  color: var(--bad);
+}
+.today-extra.is-miss {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+}
+
 </style>
 <header class="appbar" id="bar"></header>
 <main><div class="wrap" id="view"></div></main>
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1795846532995,"label":"11/28 15:15"};</script>
+<script>window.GISA_BUILD={"t":1795846604054,"label":"11/28 15:16"};</script>
 <script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>window.GISA_NEWS={};</script>
 <script>
@@ -29075,6 +29067,14 @@ a.today-src:hover {
   G.changelog = [
     {
       date: '11/28',
+      title: '오늘의 전기 연습문제: 보기를 누르면 바로 해설',
+      items: [
+        '"정답 보기" 버튼을 없앴어. 다른 메뉴처럼 보기를 누르면 바로 맞고 틀림이 표시되고(내가 고른 건 빨강, 정답은 초록) 정답과 해설이 나와.',
+        '"다시 풀기"를 누르면 그 문제만 처음 상태로 돌아가. 누르기 전에는 정답이 화면에도 문서에도 없어.',
+      ],
+    },
+    {
+      date: '11/28',
       title: '"다른 유형" 새로고침 · 보관함 파일 저장',
       items: [
         '오늘의 전기 제목 옆 "↻ 다른 유형" 버튼을 누르면 다른 기출 빈출 개념(과목 상관없이)으로 카드가 바뀌어. 누를 때마다 새 유형이고, 한 바퀴 돌기 전에는 같은 유형이 안 나와.',
@@ -29780,32 +29780,43 @@ a.today-src:hover {
     );
   }
 
-  // 정답 보기 버튼 하나 = 문제 하나. 열기 전에는 정답이 화면에도 문서에도 없다(흐린 막대만 보임).
+  // 연습문제: 다른 메뉴처럼 보기를 누르면 바로 맞고 틀림과 정답·해설이 나온다(누르기 전에는 정답이 화면에도 문서에도 없다).
   function extraCard(h, e, i, auto) {
-    const open = { v: false };
-    const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true });
-    const mask = h('div', { class: 'today-mask', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
-    const list = e.choices.length ? choiceList(h, e.choices, e.answerIndex, false) : null;
-    const btn = h('button', { class: 'btn small today-reveal', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'today-ans-' + i }, '정답 보기');
     const card = h('div', { class: 'today-extra', 'data-xi': i });
-    btn.onclick = () => {
-      open.v = !open.v;
-      if (open.v) {
-        panel.textContent = '';
-        put(panel, 
-          h('p', { class: 'today-answer' }, h('b', null, '정답'), ' ', e.choices.length ? NUMS[e.answerIndex] + ' ' + e.choices[e.answerIndex] : ''),
-          ...paras(h, e.explanation)
-        );
-        if (G.mathUi) G.mathUi.typeset(panel);
-        if (list) [...list.children].forEach((li, k) => li.classList.toggle('is-correct', k === e.answerIndex));
-      } else if (list) [...list.children].forEach((li) => li.classList.remove('is-correct'));
-      panel.hidden = !open.v;
-      mask.hidden = open.v;
-      card.classList.toggle('is-open', open.v);
-      btn.setAttribute('aria-expanded', String(open.v));
-      btn.textContent = open.v ? '정답 숨기기' : '정답 보기';
+    const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true, role: 'status', 'aria-live': 'polite' });
+    const btns = e.choices.map((c, k) => h('button', { class: 'choice', type: 'button', 'data-i': k, onclick: () => pick(k) }, h('span', { class: 'no' }, NUMS[k]), h('span', { class: 'lab' }, c)));
+    const list = h('ul', { class: 'choices today-pick' }, btns.map((b) => h('li', null, b)));
+    const reset = () => {
+      btns.forEach((b) => {
+        b.disabled = false;
+        b.classList.remove('is-correct', 'is-wrong', 'is-dim');
+      });
+      panel.textContent = '';
+      panel.hidden = true;
+      card.classList.remove('is-open', 'is-right', 'is-miss');
     };
-    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), auto && e.svg ? h('div', { class: 'figure', html: e.svg }) : null, list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
+    function pick(k) {
+      if (btns[0].disabled) return;
+      const right = k === e.answerIndex;
+      btns.forEach((b, n) => {
+        b.disabled = true;
+        b.classList.toggle('is-correct', n === e.answerIndex);
+        b.classList.toggle('is-wrong', n === k && !right);
+        b.classList.toggle('is-dim', n !== k && n !== e.answerIndex);
+      });
+      panel.textContent = '';
+      put(
+        panel,
+        h('p', { class: 'today-verdict ' + (right ? 'ok' : 'bad') }, right ? '정답이야!' : '아쉬워, 정답은 ' + NUMS[e.answerIndex] + ' 번이야.'),
+        h('p', { class: 'today-answer' }, h('b', null, '정답'), ' ', NUMS[e.answerIndex] + ' ' + e.choices[e.answerIndex]),
+        ...paras(h, e.explanation),
+        h('div', { class: 'today-reveal-row' }, h('button', { class: 'btn small today-retry', type: 'button', onclick: reset }, '다시 풀기'))
+      );
+      panel.hidden = false;
+      card.classList.add('is-open', right ? 'is-right' : 'is-miss');
+      if (G.mathUi) G.mathUi.typeset(panel);
+    }
+    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), auto && e.svg ? h('div', { class: 'figure', html: e.svg }) : null, list, panel);
     return card;
   }
 
@@ -29905,7 +29916,7 @@ a.today-src:hover {
         h('p', { class: 'muted small' }, '오늘의 과목: ' + (d.subject || expect)),
         mainCard(h, d.mainProblem, d.auto),
         d.extraProblems.length ? h('h4', { class: 'today-h4' }, '더 연습해 보기 · ' + d.extraProblems.length + '문제') : null,
-        h('p', { class: 'muted small' }, d.extraProblems.length ? '문제만 먼저 보여. 풀어 본 다음 "정답 보기"를 눌러 확인해.' : ''),
+        h('p', { class: 'muted small' }, d.extraProblems.length ? '보기를 눌러 풀어 봐. 누르면 바로 정답과 해설이 나와.' : ''),
         ...d.extraProblems.map((e, i) => extraCard(h, e, i, d.auto))
       ),
       toolsBox(h, rerender)

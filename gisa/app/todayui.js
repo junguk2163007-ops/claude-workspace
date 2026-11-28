@@ -38,32 +38,43 @@
     );
   }
 
-  // 정답 보기 버튼 하나 = 문제 하나. 열기 전에는 정답이 화면에도 문서에도 없다(흐린 막대만 보임).
+  // 연습문제: 다른 메뉴처럼 보기를 누르면 바로 맞고 틀림과 정답·해설이 나온다(누르기 전에는 정답이 화면에도 문서에도 없다).
   function extraCard(h, e, i, auto) {
-    const open = { v: false };
-    const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true });
-    const mask = h('div', { class: 'today-mask', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
-    const list = e.choices.length ? choiceList(h, e.choices, e.answerIndex, false) : null;
-    const btn = h('button', { class: 'btn small today-reveal', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'today-ans-' + i }, '정답 보기');
     const card = h('div', { class: 'today-extra', 'data-xi': i });
-    btn.onclick = () => {
-      open.v = !open.v;
-      if (open.v) {
-        panel.textContent = '';
-        put(panel, 
-          h('p', { class: 'today-answer' }, h('b', null, '정답'), ' ', e.choices.length ? NUMS[e.answerIndex] + ' ' + e.choices[e.answerIndex] : ''),
-          ...paras(h, e.explanation)
-        );
-        if (G.mathUi) G.mathUi.typeset(panel);
-        if (list) [...list.children].forEach((li, k) => li.classList.toggle('is-correct', k === e.answerIndex));
-      } else if (list) [...list.children].forEach((li) => li.classList.remove('is-correct'));
-      panel.hidden = !open.v;
-      mask.hidden = open.v;
-      card.classList.toggle('is-open', open.v);
-      btn.setAttribute('aria-expanded', String(open.v));
-      btn.textContent = open.v ? '정답 숨기기' : '정답 보기';
+    const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true, role: 'status', 'aria-live': 'polite' });
+    const btns = e.choices.map((c, k) => h('button', { class: 'choice', type: 'button', 'data-i': k, onclick: () => pick(k) }, h('span', { class: 'no' }, NUMS[k]), h('span', { class: 'lab' }, c)));
+    const list = h('ul', { class: 'choices today-pick' }, btns.map((b) => h('li', null, b)));
+    const reset = () => {
+      btns.forEach((b) => {
+        b.disabled = false;
+        b.classList.remove('is-correct', 'is-wrong', 'is-dim');
+      });
+      panel.textContent = '';
+      panel.hidden = true;
+      card.classList.remove('is-open', 'is-right', 'is-miss');
     };
-    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), auto && e.svg ? h('div', { class: 'figure', html: e.svg }) : null, list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
+    function pick(k) {
+      if (btns[0].disabled) return;
+      const right = k === e.answerIndex;
+      btns.forEach((b, n) => {
+        b.disabled = true;
+        b.classList.toggle('is-correct', n === e.answerIndex);
+        b.classList.toggle('is-wrong', n === k && !right);
+        b.classList.toggle('is-dim', n !== k && n !== e.answerIndex);
+      });
+      panel.textContent = '';
+      put(
+        panel,
+        h('p', { class: 'today-verdict ' + (right ? 'ok' : 'bad') }, right ? '정답이야!' : '아쉬워, 정답은 ' + NUMS[e.answerIndex] + ' 번이야.'),
+        h('p', { class: 'today-answer' }, h('b', null, '정답'), ' ', NUMS[e.answerIndex] + ' ' + e.choices[e.answerIndex]),
+        ...paras(h, e.explanation),
+        h('div', { class: 'today-reveal-row' }, h('button', { class: 'btn small today-retry', type: 'button', onclick: reset }, '다시 풀기'))
+      );
+      panel.hidden = false;
+      card.classList.add('is-open', right ? 'is-right' : 'is-miss');
+      if (G.mathUi) G.mathUi.typeset(panel);
+    }
+    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), auto && e.svg ? h('div', { class: 'figure', html: e.svg }) : null, list, panel);
     return card;
   }
 
@@ -163,7 +174,7 @@
         h('p', { class: 'muted small' }, '오늘의 과목: ' + (d.subject || expect)),
         mainCard(h, d.mainProblem, d.auto),
         d.extraProblems.length ? h('h4', { class: 'today-h4' }, '더 연습해 보기 · ' + d.extraProblems.length + '문제') : null,
-        h('p', { class: 'muted small' }, d.extraProblems.length ? '문제만 먼저 보여. 풀어 본 다음 "정답 보기"를 눌러 확인해.' : ''),
+        h('p', { class: 'muted small' }, d.extraProblems.length ? '보기를 눌러 풀어 봐. 누르면 바로 정답과 해설이 나와.' : ''),
         ...d.extraProblems.map((e, i) => extraCard(h, e, i, d.auto))
       ),
       toolsBox(h, rerender)
