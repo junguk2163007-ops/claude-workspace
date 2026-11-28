@@ -114,20 +114,27 @@
     );
   }
 
-  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없으면 없다고 알려 주고, 그 개념이 현장에서 쓰이는 곳을 설명으로 대신한다.
-  function newsBox(h, d) {
+  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 소식이 없으면 안내 문구 없이 확보된 것(현장 설명)만 보여 주고, 둘 다 없으면 이 블록을 숨긴다.
+  function newsBox(h, d, section, heading) {
     const box = h('div', { class: 'today-news-list', id: 'today-news-list' }, h('p', { class: 'muted small today-news-wait' }, '관련 소식을 찾는 중…'));
     const note = G.today.fieldFor(d);
     const field = note ? h('div', { class: 'today-field', id: 'today-field' }, h('b', null, '현장에서는'), ' ', note) : null;
     G.today.newsFor(d).then((r) => {
       if (!box.isConnected) return;
       box.textContent = '';
-      if (!r.items.length) {
-        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '"' + (d.concept ? d.concept.name : '이 주제') + '"와 바로 이어지는 새 소식은 아직 못 모았어. 대신 이 유형이 현장에서 어떻게 쓰이는지 적어 둘게.'));
-      } else r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+      r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
       if (field) box.append(field);
+      heading.hidden = !r.items.length; // 소식이 없으면 "오늘의 전기 소식" 제목도 숨김
+      section.hidden = !r.items.length && !field;
     });
     return box;
+  }
+
+  function newsSection(h, d) {
+    const heading = h('h3', { class: 'today-h3', id: 'today-news-h' }, '오늘의 전기 소식');
+    const section = h('section', { class: 'today-block', id: 'today-news' }, heading);
+    section.append(newsBox(h, d, section, heading));
+    return section;
   }
 
   function render(root, h, rerender) {
@@ -160,7 +167,7 @@
       cur.source === 'imported' ? h('p', { class: 'muted small' }, '이 브라우저에서 바꾼 자료를 보고 있어.') : null,
 
       // ── 블록 1: 소식 ──
-      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), newsBox(h, d)),
+      newsSection(h, d),
       h('hr', { class: 'today-divider' }),
 
       // ── 블록 2: 문제 ──

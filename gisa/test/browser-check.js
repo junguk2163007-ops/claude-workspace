@@ -1624,8 +1624,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const subj1 = await page.textContent('#today-subject');
     check(subj1 !== subj0 && (await page.textContent('#today-main .today-question')) !== q1, '누르면 다른 기출 유형(개념·문제)으로 바뀜: ' + subj0 + ' → ' + subj1);
     check((await page.textContent('#today-summary')).startsWith('바꿔 본 기출 유형'), '바꿔 본 카드 표시');
-    await page.waitForSelector('#today-news-none');
-    check((await page.textContent('#today-news-none')).includes('아직 못 모았어') && (await page.textContent('#today-field')).includes('현장에서는'), '바꿔 본 유형에 모은 소식이 없으면 없다고 알리고 "현장에서는" 설명을 보여 줌');
+    await page.waitForSelector('#today-field');
+    check((await page.textContent('#today-field')).includes('현장에서는') && !(await page.$('#today-news-none')) && !(await page.textContent('#today-news')).includes('못 모았어') && (await page.isHidden('#today-news-h')), '바꿔 본 유형에 모은 소식이 없으면 안내 문구 없이 "현장에서는" 설명만 보여 줌(소식 제목도 숨김)');
     check((await page.$$('#today-main .today-choices li')).length === 4 && (await page.$$('.today-extra')).length === 3 && (await noOverflow(page)), '바꾼 카드도 문제 4개·넘침 없음');
     await page.click('#today-refresh');
     await page.waitForFunction((s) => document.getElementById('today-subject').textContent !== s, subj1);
@@ -1658,10 +1658,12 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
 
     const q = await open({ now: '2026-12-03T10:00:00+09:00' });
-    await q.page.waitForSelector('#today-news-none');
-    check((await q.page.textContent('#today-news-none')).includes('못 모았어') && (await q.page.textContent('#today-subject')).startsWith('회로이론 및 제어공학 · '), '소식이 없는 날은 없다고 알려 주고, 목요일은 회로이론·제어 과목');
+    await q.page.waitForSelector('#today-field');
+    check(!(await q.page.textContent('#today-news')).includes('못') && (await q.page.textContent('#today-subject')).startsWith('회로이론 및 제어공학 · '), '소식이 없는 날은 안내 문구 없이 현장 설명만, 목요일은 회로이론·제어 과목');
     const m = await open({ now: '2026-11-28T09:00:00+09:00' });
     check((await m.page.textContent('#today-summary')).includes('%임피던스') && (await m.page.textContent('#today-subject')).startsWith('수변전설비 실무'), '손으로 쓴 카드의 날짜에는 그 카드가 나옴');
+    await m.page.waitForFunction(() => document.getElementById('today-news') && document.getElementById('today-news').hidden);
+    check(true, '소식도 현장 설명도 없는 카드는 소식 블록을 통째로 숨김');
     check(m.errors.length === 0 && q.errors.length === 0, '오늘의 전기 날짜별 콘솔 오류 없음');
     await q.ctx.close();
     await m.ctx.close();
