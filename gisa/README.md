@@ -131,7 +131,7 @@
 - **자동 카드**(`app/today-auto.js`): 날짜만으로 카드를 만든다. 요일 과목(월 전기자기학 / 화 전력공학 / 수 전기기기 / 목 회로·제어 / 금 기술기준 / 토·일 수변전설비 실무) 안에서 기출 빈출 개념(`G.kgFreq`, 10문제 이상)을 섞은 순서(`order(sid)`)대로 한 주에 하나씩 고른다. 한 바퀴 돌기 전에는 반복 없음. 문제 수치는 템플릿 시드(`seedOf`)로 계산하므로 같은 날짜는 어느 기기에서나 같은 카드다.
 - **손으로 쓴 카드**(`data/today-electric.json`, 형식은 `app/today.js` 머리 주석)가 오늘 날짜와 같으면 자동 카드보다 우선한다. 탭 맨 아래 "자료 바꾸기"에 붙여넣은 JSON(이 브라우저만, 오늘 날짜일 때)이 가장 우선.
 - **다른 유형 버튼**(`#today-refresh`): 누를 때마다 `shift` 가 1씩 올라가고(`localStorage` `gisa-today-shift`, 그날만 유효) `G.todayAuto.build(날짜, shift)` 가 오늘 기본 개념을 뺀 모든 과목의 빈출 개념 줄(`shiftOrder`)에서 다음 개념을 골라 문제 숫자도 새로 뽑는다. `#today-home`("처음 카드로")이 shift 를 0 으로 되돌린다. 바꿔 본 카드에는 소식을 붙이지 않는다.
-- **소식**: 앱이 크롤링하지 않는다. 순서는 ① 카드에 적힌 `news` ② 계정 db 문서 `news/<YYYY-MM-DD>`(`{items:[{title,date,source,url,summary,point}]}`, 읽기는 로그인한 사람, 쓰기는 owner) ③ `data/today-news.json`(`window.GISA_NEWS`, 날짜→배열). 없으면 "찾지 못했어"를 보여 준다.
+- **소식**: 앱이 크롤링하지 않는다. 순서는 ① 카드에 적힌 `news` ② 그날 날짜의 소식(계정 db 문서 `news/<YYYY-MM-DD>` → `data/today-news.json` 의 날짜 키, 바꿔 본 유형은 건너뜀) ③ 그 개념의 소식(`news/c-<개념id>` → `data/today-news.json` 의 `c-<개념id>` 키). 항목 모양은 `{title,date,source,url,summary,point}`(db 읽기는 로그인한 사람, 쓰기는 owner). 없으면 "아직 못 모았어"와 함께 `app/today-field.js` 의 "현장에서는" 설명(개념마다 1개, 뉴스가 아닌 일반 적용 설명)을 보여 준다. **확인하지 못한 기사는 넣지 않는다.**
 - **소식 올리는 루틴**: `node tools/today-pick.js [날짜]` 로 그날의 개념·검색어를 얻고, 검색해서 확인된 기사만 own-words 요약 + "현업 포인트"와 함께 `news/<날짜>` 문서에 쓴다(기사를 못 찾으면 쓰지 않음).
 - **검사**: `node test/today-tests.js` — 형식, 420일치 자동 카드, 요일 과목, 한 바퀴 안 반복 없음, 자료 우선순위, 소식 가져오기 순서.
 - 파일: `app/today.js`(자료 검사·고르기·소식), `app/today-auto.js`(자동 카드), `app/todayui.js`(화면), `app/style.css` 맨 아래 "오늘의 전기 탭" 구역.

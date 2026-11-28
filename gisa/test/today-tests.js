@@ -11,7 +11,7 @@ globalThis.GISA = {};
 const mem = {};
 globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => (mem[k] = String(v)), removeItem: (k) => delete mem[k] };
 [...FILES.engine, ...FILES.content].forEach((f) => require(path.join(ROOT, f)));
-['app/kigeum-freq.js', 'app/today.js', 'app/today-auto.js'].forEach((f) => require(path.join(ROOT, f)));
+['app/kigeum-freq.js', 'app/today.js', 'app/today-auto.js', 'app/today-field.js'].forEach((f) => require(path.join(ROOT, f)));
 const G = globalThis.GISA;
 const T = G.today;
 const A = G.todayAuto;
@@ -142,7 +142,25 @@ const item = (t) => ({ title: t, date: '2026-11-29', source: '매체', url: 'htt
   const r2 = await T.newsFor(d);
   ok(r2.from === 'db' && r2.items.length === 1 && r2.items[0].title === '계정 소식', '계정 문서(news/날짜)의 소식이 내장 표보다 우선, 불완전한 항목은 걸러짐');
   ok((await T.newsFor({ ...d, news: [item('카드 소식')] })).from === 'card', '카드에 직접 적은 소식이 최우선');
-  ok((await T.newsFor(A.build('2026-11-29', 1))).from === 'shifted', '바꿔 본 유형에는 소식을 붙이지 않음');
+  // 유형을 바꿔도 그 개념의 소식이 붙는다
+  const sh = A.build('2026-11-29', 1);
+  globalThis.window.GISA_NEWS = { '2026-11-29': [item('그날 소식')], ['c-' + sh.concept.id]: [item('개념 소식')] };
+  G.sync = { readDoc: async () => null };
+  ok((await T.newsFor(sh)).items[0].title === '개념 소식' && (await T.newsFor(sh)).from === 'concept', '바꿔 본 유형에는 그날 소식이 아니라 그 개념의 소식이 붙음');
+  ok((await T.newsFor(A.build('2026-11-29'))).items[0].title === '그날 소식', '기본 카드는 그날 소식이 먼저');
+  globalThis.window.GISA_NEWS = { ['c-' + A.build('2026-11-29').concept.id]: [item('개념 소식 2')] };
+  ok((await T.newsFor(A.build('2026-11-29'))).items[0].title === '개념 소식 2', '그날 소식이 없으면 기본 카드도 그 개념의 소식을 씀');
+  G.sync = { readDoc: async (p) => (p === 'news/c-' + sh.concept.id ? { items: [item('계정 개념 소식')] } : null) };
+  ok((await T.newsFor(sh)).items[0].title === '계정 개념 소식', '계정 문서 news/c-<개념> 에서도 읽음');
+  globalThis.window.GISA_NEWS = {};
+  G.sync = { readDoc: async () => null };
+  ok((await T.newsFor(sh)).from === 'none', '개념 소식도 없으면 없음');
+  // 모든 후보 개념에 "현장에서는" 설명이 있음
+  const allIds = new Set();
+  ['em', 'power', 'machine', 'circuit', 'code', 'ops'].forEach((sid) => A.pool(sid).forEach((id) => allIds.add(id)));
+  allIds.forEach((id) => ok(typeof G.todayField[id] === 'string' && G.todayField[id].length > 25, '"현장에서는" 설명이 없는 개념: ' + id));
+  Object.keys(G.todayField).forEach((id) => ok(G.conceptMap[id], '"현장에서는" 설명이 없는 개념 id 를 가리킴: ' + id));
+  ok(T.fieldFor(A.build('2026-11-29')).length > 25, 'fieldFor 가 카드 개념의 설명을 줌');
   console.log('검사 항목 ' + checks + '개');
   if (failures.length) {
     console.log('\n실패 ' + failures.length + '건:\n  ✗ ' + failures.slice(0, 30).join('\n  ✗ '));

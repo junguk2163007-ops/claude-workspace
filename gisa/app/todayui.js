@@ -114,21 +114,18 @@
     );
   }
 
-  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없는 날은 없다고 알려 준다("있다면" 올라오는 소식).
+  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없으면 없다고 알려 주고, 그 개념이 현장에서 쓰이는 곳을 설명으로 대신한다.
   function newsBox(h, d) {
     const box = h('div', { class: 'today-news-list', id: 'today-news-list' }, h('p', { class: 'muted small today-news-wait' }, '관련 소식을 찾는 중…'));
+    const note = G.today.fieldFor(d);
+    const field = note ? h('div', { class: 'today-field', id: 'today-field' }, h('b', null, '현장에서는'), ' ', note) : null;
     G.today.newsFor(d).then((r) => {
       if (!box.isConnected) return;
       box.textContent = '';
       if (!r.items.length) {
-        if (d.shifted) {
-          box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '바꿔 본 유형이라 따로 찾은 소식은 없어. 소식은 오늘의 기본 유형(처음 카드)에만 올라와.'));
-          return;
-        }
-        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '오늘은 ' + (d.concept ? '"' + d.concept.name + '"' : '이 주제') + '와 이어지는 새 소식을 따로 찾지 못했어. 챙길 만한 소식이 있는 날에만 올라와.'));
-        return;
-      }
-      r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '"' + (d.concept ? d.concept.name : '이 주제') + '"와 바로 이어지는 새 소식은 아직 못 모았어. 대신 이 유형이 현장에서 어떻게 쓰이는지 적어 둘게.'));
+      } else r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+      if (field) box.append(field);
     });
     return box;
   }

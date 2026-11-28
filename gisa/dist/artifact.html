@@ -4235,13 +4235,26 @@ a.today-src:hover {
   border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
 }
 
+/* 소식 아래 "현장에서는" 설명 */
+.today-field {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  line-height: 1.65;
+}
+.today-field b {
+  color: var(--accent);
+}
+
 </style>
 <header class="appbar" id="bar"></header>
 <main><div class="wrap" id="view"></div></main>
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1795846604054,"label":"11/28 15:16"};</script>
+<script>window.GISA_BUILD={"t":1795854535631,"label":"11/28 17:28"};</script>
 <script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>window.GISA_NEWS={};</script>
 <script>
@@ -29067,6 +29080,14 @@ a.today-src:hover {
   G.changelog = [
     {
       date: '11/28',
+      title: '유형을 바꾸면 그 유형의 소식·현장 설명',
+      items: [
+        '"다른 유형"으로 바꾸면 그 개념과 이어지는 소식을 찾아서 붙여. 소식 모음이 없는 개념이면 없다고 알려 주고, 그 대신 "현장에서는" 설명(그 개념이 실제 설비에서 어디에 쓰이는지)을 보여 줘.',
+        '"현장에서는" 설명은 오늘의 전기에 나오는 64개 개념 전부에 있어. 뉴스가 아니라 일반적인 적용 설명이야.',
+      ],
+    },
+    {
+      date: '11/28',
       title: '오늘의 전기 연습문제: 보기를 누르면 바로 해설',
       items: [
         '"정답 보기" 버튼을 없앴어. 다른 메뉴처럼 보기를 누르면 바로 맞고 틀림이 표시되고(내가 고른 건 빨강, 정답은 초록) 정답과 해설이 나와.',
@@ -29573,25 +29594,33 @@ a.today-src:hover {
     if (b.ok) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
     return { ok: false, errors: b.errors, source: 'builtin', builtinDate: '' };
   }
-  // 그날의 뉴스: ① 자료에 직접 적은 것, ② 계정 문서 news/<날짜>(매일 알아서 찾아 올리는 곳), ③ 내장 표(window.GISA_NEWS)
+  // 그날의 소식(순서대로 찾는다):
+  //  ① 카드에 직접 적은 것  ② 그날 날짜의 소식(계정 문서 news/<날짜>, 내장 표 GISA_NEWS[날짜]) — 바꿔 본 유형에는 건너뜀
+  //  ③ 그 개념의 소식(계정 문서 news/c-<개념>, 내장 표 GISA_NEWS['c-<개념>'])  → 유형을 바꿔도 그 유형에 맞는 소식이 붙는다
   async function newsFor(data) {
-    if (data.shifted) return { items: [], from: 'shifted' }; // 바꿔 본 유형에는 따로 찾은 소식이 없다
     if (data.news && data.news.length) return { items: data.news, from: 'card' };
     const clean = (list) => normalizeNews(list).items.filter((x) => x.title && x.summary && x.source && x.point);
-    if (G.sync && G.sync.readDoc) {
-      const d = await G.sync.readDoc('news/' + data.date, 3500);
-      if (d && Array.isArray(d.items)) {
-        const items = clean(d.items);
-        if (items.length) return { items, from: 'db' };
-      }
-    }
-    const built = typeof window !== 'undefined' && window.GISA_NEWS && window.GISA_NEWS[data.date];
-    if (built) {
-      const items = clean(built.items || built);
-      if (items.length) return { items, from: 'builtin' };
+    const fromDb = async (path) => {
+      if (!(G.sync && G.sync.readDoc)) return [];
+      const d = await G.sync.readDoc(path, 3500);
+      return d && Array.isArray(d.items) ? clean(d.items) : [];
+    };
+    const fromBuilt = (key) => {
+      const v = typeof window !== 'undefined' && window.GISA_NEWS && window.GISA_NEWS[key];
+      return v ? clean(v.items || v) : [];
+    };
+    const cid = data.concept && data.concept.id;
+    const steps = [];
+    if (!data.shifted) steps.push(['db', () => fromDb('news/' + data.date)], ['builtin', () => fromBuilt(data.date)]);
+    if (cid) steps.push(['concept', () => fromDb('news/c-' + cid)], ['concept', () => fromBuilt('c-' + cid)]);
+    for (const [from, run] of steps) {
+      const items = await run();
+      if (items.length) return { items, from };
     }
     return { items: [], from: 'none' };
   }
+  // 소식 아래에 붙는 "현장에서는" 설명(app/today-field.js): 개념마다 실제 설비에서 어디에 쓰이는지
+  const fieldFor = (data) => (data && data.concept && G.todayField && G.todayField[data.concept.id]) || '';
 
   // 붙여넣은 JSON 글을 검사해서 저장. 실패하면 { ok:false, errors }
   function importText(text) {
@@ -29618,7 +29647,7 @@ a.today-src:hover {
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, fieldFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
 })(globalThis.GISA);
 
 /* ── app/today-auto.js ── */
@@ -29739,6 +29768,79 @@ a.today-src:hover {
   G.todayAuto = { build, pick, pickShift, shiftOrder, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
 })(globalThis.GISA);
 
+/* ── app/today-field.js ── */
+// "오늘의 전기" 소식 아래에 붙는 "현장에서는" 설명: 개념마다 실제 설비·현장에서 어디에 쓰이는지 한두 문장.
+// 뉴스가 아니라 일반적인 적용 설명이다(그날 찾은 소식은 따로 붙는다). 숫자는 널리 알려진 기준만 적었다.
+(function (G) {
+  'use strict';
+  G.todayField = {
+    dielectric: '케이블·콘덴서·변압기의 절연은 전극 사이에 유전체를 끼워 전계를 견디게 한 구조야. 유전율이 다른 층을 겹친 절연에서는 유전율이 작은 층이 전계를 더 세게 받으니까, 어느 층이 먼저 깨질지 따질 때 경계조건을 써.',
+    'em-capacitor': '수변전실의 역률 개선용 전력용 콘덴서와 전자기기 안의 평활 콘덴서 모두 정전용량(C = εS/d)으로 용량이 정해져.',
+    'em-coulomb': '전기집진기는 전하를 띤 먼지를 쿨롱힘으로 전극에 모아 잡아. 정전기 방전 사고를 막는 대전 방지 설계도 이 힘이 바탕이야.',
+    'em-efield': '애자나 전선 끝처럼 뾰족한 곳은 전계가 집중돼서 코로나 방전이 생겨. 송전선이 전선을 여러 가닥 묶은 다도체인 것도 전계 집중을 줄이려는 거야.',
+    'em-inductance': '변압기·전동기·리액터는 전부 코일(인덕턴스)이야. 수변전실의 직렬리액터나 전류제한리액터는 인덕턴스로 전류를 눌러 주는 설비야.',
+    'em-magcircuit': '변압기와 전동기의 철심이 자기회로야. 철심 틈(공극)이 생기면 자기저항이 확 커져서 같은 자속을 만들려고 여자전류가 많이 흘러.',
+    'em-magfield': '변류기(CT)와 클램프미터는 도체 둘레에 생기는 자계를 이용해 큰 전류를 작은 값으로 읽어. 수변전 보호계전기가 사고를 알아채는 입구가 이거야.',
+    'em-wave': '무선통신·레이더·전자파 차폐 설계의 바탕이야. 공기 중 전자파의 속도는 빛과 같은 약 3×10⁸ m/s, 고유임피던스는 약 377 Ω야.',
+    'pw-demand': '건물 변압기 용량은 설비용량을 그냥 더하지 않고 수용률·부등률을 반영해 최대수요로 잡아. 과대 설계하면 변압기 손실과 기본요금이 낭비돼.',
+    'pw-gen': '수력은 낙차×유량, 화력은 보일러-터빈-발전기로 전기를 만들어. 양수발전은 전력이 남을 때 물을 올려 두었다가 피크 때 내려보내.',
+    'pw-line': '송전선의 인덕턴스·정전용량은 전선 굵기와 선간 거리로 정해져. 다도체를 쓰면 인덕턴스가 줄고 정전용량이 늘어서 더 많은 전력을 보낼 수 있어.',
+    'pw-loss': '같은 전력을 보낼 때 전압을 높이면 전류가 줄어 선로 손실(I²R)이 줄어. 장거리 송전이 154·345·765 kV 같은 초고압인 이유야.',
+    'pw-neutral': '중성점 접지 방식에 따라 지락사고 때 지락전류의 크기와 건전상 전압 상승이 달라져. 22.9 kV 배전은 중성선을 여러 곳에서 접지하는 다중접지 방식이야.',
+    'pw-pfc': '한전 요금제는 역률 90 %를 기준으로 낮으면 요금이 늘고 높으면 줄어. 그래서 수변전실에 전력용 콘덴서를 달아 역률을 맞춰.',
+    'pw-relay': '수변전 인입에서 과전류계전기(OCR)와 지락계전기(GR)가 변류기(CT) 신호로 사고를 감지해 차단기를 열어. CT비·탭·시간 정정이 현장 실무의 핵심이야.',
+    'pw-sag': '전선은 일부러 처지게(이도) 걸어. 여름에 늘어나고 겨울에 줄어드는 길이 변화를 흡수하려는 건데, 너무 팽팽하면 겨울에 끊기고 너무 처지면 나무·건물에 닿아.',
+    'pw-stability': '송전 전력은 P = (V_s·V_r / X)·sinδ 라서 전압을 올리거나 리액턴스를 줄여야 더 보낼 수 있어. 긴 지중 케이블은 충전전류가 커서 분로리액터로 보상해.',
+    'pw-surge': '낙뢰나 개폐서지가 선로를 타고 들어오면 변압기 앞의 피뢰기가 전압을 제한전압까지 깎아 절연을 지켜. 수변전실 인입구에 피뢰기가 있는 이유야.',
+    'pw-vdrop': '긴 저압 배선이나 큰 전동기 기동 때 전압이 떨어지면 조명이 깜빡이고 모터가 못 돌아. 그래서 전선 굵기를 전압강하율로 검토해.',
+    'pw-wires': '같은 전력을 보낼 때 단상보다 3상이 전선이 덜 들어. 건물 인입이 3상 4선식(380/220 V)인 이유야.',
+    'mc-autotr': '단권변압기는 전동기 감압 기동보상기나 승압·강압용으로 써. 1·2차가 권선을 같이 써서 작고 효율이 좋아.',
+    'mc-core-loss': '변압기 철손은 부하와 상관없이 전원이 켜져 있는 내내 생겨. 그래서 철손을 크게 줄인 방향성 규소강판·아몰퍼스 변압기를 쓰면 전기요금이 눈에 띄게 줄어.',
+    'mc-dc-gen': '직류기는 속도와 자속으로 전압을 조절하기 쉬워서 예전 승강기·압연기 같은 설비에 많이 쓰였어. 지금은 정류기가 그 자리를 많이 대신해.',
+    'mc-dc-motor': '직류전동기는 토크와 속도를 세밀하게 제어하기 쉬워서 크레인·공작기계·소형 구동 장치에 써.',
+    'mc-im-power': '공장·건물의 펌프·팬 대부분이 유도전동기야. 입력 전력에서 손실을 빼면 출력이 되는 전력 흐름을 알아야 효율 개선 포인트가 보여.',
+    'mc-im-slip': '인버터로 주파수를 바꾸면 동기속도가 바뀌어서 팬·펌프의 속도를 조절하며 전력을 아낄 수 있어(VVVF).',
+    'mc-rectifier': '충전기·UPS·가전 어댑터 입구는 전부 정류회로야. 큰 직류 전원에는 리플이 작은 3상 전파 정류를 써.',
+    'mc-sync': '발전소 발전기와 건물 비상발전기가 동기기야. 계통에 병렬로 붙일 때는 전압·주파수·위상을 맞추는 동기 투입이 필요해.',
+    'mc-sync-out': '동기발전기는 단락비가 크면 전압 변동이 작고 안정도가 좋지만 크기와 가격이 늘어. 비상발전기 용량과 사양을 고를 때 쓰는 값이야.',
+    'mc-thyristor': '위상제어 정류는 직류전동기 속도 제어, 조광기, 대형 충전기에 써. 점호각을 늦추면 출력 평균 전압이 내려가.',
+    'mc-tr-eff': '건물 변압기는 24시간 켜져 있어서 철손이 큰 비중을 차지해. 효율은 철손과 동손이 같아질 때 가장 높아.',
+    'mc-tr-parallel': '변압기를 증설해 병렬운전하려면 극성·권수비·%임피던스가 같아야 해. 안 맞으면 순환전류가 흐르거나 용량대로 부하를 못 나눠 가져.',
+    'mc-tr-ratio': '22.9 kV 특고압을 380/220 V로 낮추는 변압기의 전압비가 곧 권수비야. 수변전실 변압기 사양의 기본값이지.',
+    'mc-tr-reg': '전압변동률이 작은 변압기는 부하가 바뀌어도 2차 전압이 안정적이야. 수전 전압이 맞지 않을 때는 탭을 바꿔 보정해.',
+    'ac-basics': '콘센트의 220 V는 실효값이고 최대값은 약 311 V야. 계측기가 보여 주는 값도 보통 실효값이야.',
+    'ac-power': '역률이 낮으면 같은 유효전력을 쓰는데도 전류가 더 흘러 선로 손실과 설비 용량이 커져. 그래서 역률 관리가 중요해.',
+    bode: '제어 시스템·필터·오디오 앰프의 주파수 특성을 이득(dB) 그래프로 표시해. 어느 주파수에서 증폭되고 줄어드는지 한눈에 보이거든.',
+    'cs-response': '엘리베이터·서보모터 제어는 오버슈트가 작고 빨리 안정되도록 감쇠비를 설계해. 너무 낮으면 출렁이고 너무 높으면 느려져.',
+    'cs-routh': '제어기 이득을 올리다 보면 어느 순간 불안정해져. 루스 판별은 그 한계 이득을 방정식을 풀지 않고 표로 구해.',
+    fourport: '송전선로나 변압기를 A·B·C·D 정수 한 묶음으로 보고, 송전단 전압·전류에서 수전단 값을 계산해.',
+    laplace: '미분방정식을 대수 방정식으로 바꿔서 회로의 과도응답과 제어계를 풀기 쉽게 해 주는 도구야.',
+    nonsine: '인버터·정류기 같은 부하는 파형을 일그러뜨려 고조파를 만들어. 고조파가 많으면 변압기·콘덴서가 과열돼서 왜형률(THD)을 관리해.',
+    series: '전류가 모든 소자에 똑같이 흐르는 직렬 회로 특성 때문에, 전류를 끊는 퓨즈·차단기는 항상 보호할 부하와 직렬로 달아.',
+    symcomp: '지락·단락 같은 불평형 사고 해석을 영상·정상·역상분으로 나눠 풀어. 보호계전기 정정에 필요한 사고 전류를 이렇게 계산해.',
+    'three-phase': '건물 부하와 전동기 대부분이 3상이야. 3상 전력 P = √3·V·I·cosθ 로 용량과 전류를 계산해.',
+    transfer: '제어 시스템의 입력과 출력의 관계를 s 영역의 비(전달함수)로 표현해서 응답과 안정도를 해석해.',
+    transient: '스위치를 넣거나 끊은 직후에는 RL·RC 회로에 과도 전류가 흘러. 콘덴서 투입 돌입전류나 코일 전류 상승 속도가 시정수로 정해져.',
+    txline: '신호 케이블·안테나 급전선은 임피던스가 안 맞으면 신호가 반사돼. 서지가 선로를 타고 가다 반사되는 것도 같은 원리야.',
+    'y-delta': '전동기 Y-Δ 기동은 기동 전류를 Δ 직입 기동의 1/3로 줄여. 변압기 결선(Y-Δ 등)도 같은 개념으로 고르지.',
+    'cd-approach': '가공전선이 건물·다른 전선 가까이 지날 때는 이격거리를 기술기준으로 정해 둬서 접촉과 감전 사고를 막아.',
+    'cd-earth': '접지는 누전 때 기기 외함 전위가 올라가는 걸 막아 감전을 방지해. 접지극과 접지도체를 기준대로 시설해야 접지저항이 제대로 나와.',
+    'cd-height': '가공전선은 도로·철도·건물과의 관계에 따라 지표상 최소 높이가 정해져 있어. 차량·사람이 닿지 않게 하려는 기준이야.',
+    'cd-insul-eq': '변압기·회전기 같은 기기는 설치한 뒤 시험전압을 가해 절연이 견디는지 확인해. 수전 설비 준공 검사에서 하는 절연내력 시험이야.',
+    'cd-insul-line': '전로(선로)는 사용전압에 따라 정해진 시험전압을 일정 시간 가해서 절연을 확인해. 새로 깐 케이블·모선 준공 시험의 기준이야.',
+    'cd-lightning': '건축물 피뢰설비는 수뢰부·인하도선·접지극으로 낙뢰 전류를 안전하게 땅으로 흘려. 설비 안쪽은 서지보호장치(SPD)로 막아.',
+    'cd-overcurrent': '분전반의 퓨즈와 배선용 차단기는 전선의 허용전류보다 작은 정격으로 선택해서 과전류로부터 전선을 지켜.',
+    'cd-pe': '접지도체·보호도체는 지락 고장전류가 흐를 때 견딜 수 있는 최소 굵기로 시설해야 해. 너무 가늘면 사고 때 오히려 끊어져.',
+    'cd-span': '전선을 거는 지지물 사이 거리(경간)는 전선 종류와 지지물에 따라 제한돼. 너무 멀면 처짐과 장력이 커져 위험해.',
+    'cd-support': '전주를 땅에 묻는 깊이와 지지선 시설은 강풍·하중에 쓰러지지 않게 정한 기준이야.',
+    'cd-volt': '전압은 저압·고압·특고압으로 구분되고, 구분에 따라 시설 기준과 이격거리가 달라져.',
+    'cd-wind': '가공전선과 지지물은 풍압하중을 견디도록 설계해. 태풍 때 전주·철탑 피해를 줄이는 기준이야.',
+    'cd-wire': '가공전선은 굵기와 안전율을 정해 끊어지지 않게 해. 인장하중과 안전율로 전선 선택을 검토해.',
+    'pw-breaker': '수전점의 단락용량보다 정격차단용량이 작은 차단기를 달면 사고 때 못 끊고 폭발·화재로 이어질 수 있어. 그래서 단락 용량 계산이 먼저야.',
+    'pw-pctz': '%임피던스로 단락전류(Is = 100/%Z × 정격전류)를 구해서 차단기 정격차단전류를 정해. 수변전 설계에서 가장 먼저 하는 계산 중 하나야.'
+  };
+})(globalThis.GISA);
+
 /* ── app/todayui.js ── */
 // "오늘의 전기" 탭 화면. 자료 처리는 app/today.js, 여기는 그리기만 한다(글자는 전부 textContent 로 넣어서 붙여넣은 JSON 이 화면을 깨지 못함).
 (function (G) {
@@ -29856,21 +29958,18 @@ a.today-src:hover {
     );
   }
 
-  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없는 날은 없다고 알려 준다("있다면" 올라오는 소식).
+  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없으면 없다고 알려 주고, 그 개념이 현장에서 쓰이는 곳을 설명으로 대신한다.
   function newsBox(h, d) {
     const box = h('div', { class: 'today-news-list', id: 'today-news-list' }, h('p', { class: 'muted small today-news-wait' }, '관련 소식을 찾는 중…'));
+    const note = G.today.fieldFor(d);
+    const field = note ? h('div', { class: 'today-field', id: 'today-field' }, h('b', null, '현장에서는'), ' ', note) : null;
     G.today.newsFor(d).then((r) => {
       if (!box.isConnected) return;
       box.textContent = '';
       if (!r.items.length) {
-        if (d.shifted) {
-          box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '바꿔 본 유형이라 따로 찾은 소식은 없어. 소식은 오늘의 기본 유형(처음 카드)에만 올라와.'));
-          return;
-        }
-        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '오늘은 ' + (d.concept ? '"' + d.concept.name + '"' : '이 주제') + '와 이어지는 새 소식을 따로 찾지 못했어. 챙길 만한 소식이 있는 날에만 올라와.'));
-        return;
-      }
-      r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '"' + (d.concept ? d.concept.name : '이 주제') + '"와 바로 이어지는 새 소식은 아직 못 모았어. 대신 이 유형이 현장에서 어떻게 쓰이는지 적어 둘게.'));
+      } else r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+      if (field) box.append(field);
     });
     return box;
   }

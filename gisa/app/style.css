@@ -4230,3 +4230,16 @@ a.today-src:hover {
 .today-extra.is-miss {
   border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
 }
+
+/* 소식 아래 "현장에서는" 설명 */
+.today-field {
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  line-height: 1.65;
+}
+.today-field b {
+  color: var(--accent);
+}

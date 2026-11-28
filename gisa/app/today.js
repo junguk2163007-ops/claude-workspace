@@ -164,25 +164,33 @@
     if (b.ok) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
     return { ok: false, errors: b.errors, source: 'builtin', builtinDate: '' };
   }
-  // 그날의 뉴스: ① 자료에 직접 적은 것, ② 계정 문서 news/<날짜>(매일 알아서 찾아 올리는 곳), ③ 내장 표(window.GISA_NEWS)
+  // 그날의 소식(순서대로 찾는다):
+  //  ① 카드에 직접 적은 것  ② 그날 날짜의 소식(계정 문서 news/<날짜>, 내장 표 GISA_NEWS[날짜]) — 바꿔 본 유형에는 건너뜀
+  //  ③ 그 개념의 소식(계정 문서 news/c-<개념>, 내장 표 GISA_NEWS['c-<개념>'])  → 유형을 바꿔도 그 유형에 맞는 소식이 붙는다
   async function newsFor(data) {
-    if (data.shifted) return { items: [], from: 'shifted' }; // 바꿔 본 유형에는 따로 찾은 소식이 없다
     if (data.news && data.news.length) return { items: data.news, from: 'card' };
     const clean = (list) => normalizeNews(list).items.filter((x) => x.title && x.summary && x.source && x.point);
-    if (G.sync && G.sync.readDoc) {
-      const d = await G.sync.readDoc('news/' + data.date, 3500);
-      if (d && Array.isArray(d.items)) {
-        const items = clean(d.items);
-        if (items.length) return { items, from: 'db' };
-      }
-    }
-    const built = typeof window !== 'undefined' && window.GISA_NEWS && window.GISA_NEWS[data.date];
-    if (built) {
-      const items = clean(built.items || built);
-      if (items.length) return { items, from: 'builtin' };
+    const fromDb = async (path) => {
+      if (!(G.sync && G.sync.readDoc)) return [];
+      const d = await G.sync.readDoc(path, 3500);
+      return d && Array.isArray(d.items) ? clean(d.items) : [];
+    };
+    const fromBuilt = (key) => {
+      const v = typeof window !== 'undefined' && window.GISA_NEWS && window.GISA_NEWS[key];
+      return v ? clean(v.items || v) : [];
+    };
+    const cid = data.concept && data.concept.id;
+    const steps = [];
+    if (!data.shifted) steps.push(['db', () => fromDb('news/' + data.date)], ['builtin', () => fromBuilt(data.date)]);
+    if (cid) steps.push(['concept', () => fromDb('news/c-' + cid)], ['concept', () => fromBuilt('c-' + cid)]);
+    for (const [from, run] of steps) {
+      const items = await run();
+      if (items.length) return { items, from };
     }
     return { items: [], from: 'none' };
   }
+  // 소식 아래에 붙는 "현장에서는" 설명(app/today-field.js): 개념마다 실제 설비에서 어디에 쓰이는지
+  const fieldFor = (data) => (data && data.concept && G.todayField && G.todayField[data.concept.id]) || '';
 
   // 붙여넣은 JSON 글을 검사해서 저장. 실패하면 { ok:false, errors }
   function importText(text) {
@@ -209,5 +217,5 @@
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, fieldFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
 })(globalThis.GISA);
