@@ -4256,6 +4256,64 @@ a.today-src:hover {
   color: var(--accent);
 }
 
+/* 추가 설명(이해될 때까지 계속 풀어 주기) */
+.more {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 10px;
+}
+.more-rounds {
+  display: grid;
+  gap: 10px;
+}
+.more-round {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.more-round-head {
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.more-text {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: calc(15px * var(--fs, 1));
+  overflow-wrap: anywhere;
+}
+.more-intro,
+.more-status {
+  margin: 0;
+}
+.more-actions,
+.more-term {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.more-term input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: calc(14px * var(--fs, 1));
+}
+.more-done {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+}
+
 </style>
 </head>
 <body>
@@ -4264,7 +4322,7 @@ a.today-src:hover {
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1795857230231,"label":"11/28 18:13"};</script>
+<script>window.GISA_BUILD={"t":1795859986306,"label":"11/28 18:59"};</script>
 <script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>window.GISA_NEWS={};</script>
 <script>
@@ -27434,6 +27492,176 @@ a.today-src:hover {
   };
 })(globalThis.GISA);
 
+/* ── app/explain-more.js ── */
+// "추가 설명": 설명을 읽고도 모르겠을 때, 이해될 때까지 계속 풀어 달라고 할 수 있는 작은 묶음.
+//  - 더 쉽게 다시 / 숫자 예시로 / 모르는 말 하나 풀이("서셉턴스가 뭐야?") / 이제 이해했어
+//  - 누를 때마다 AI(G.aiTutor)에게 앞선 설명들을 함께 보내서 다른 비유·더 작은 단계로 새로 설명받고, 아래에 차곡차곡 쌓인다.
+//  - AI 연결이 안 되면(파일로 열었을 때) 아무것도 그리지 않는다.
+//  사용: G.explainMore.mount(container, { topic, context, base }) → { destroy() }
+(function (G) {
+  'use strict';
+
+  const MAX_ROUNDS = 12;
+  const clip = (t, n) => (String(t).length > n ? String(t).slice(0, n) + '…' : String(t));
+
+  function prompt(o) {
+    const { kind, term, topic, context, base, rounds } = o;
+    const lines = [
+      '너는 한국 전기기사 필기시험을 준비하는 학생의 튜터야. 학생은 이론을 거의 몰라서 앞선 설명을 아직 이해하지 못했어. 이해될 때까지 다른 방식으로 천천히 풀어 줘.',
+      '규칙:',
+      '- 반말(~야, ~해)로, 중학생도 알아들을 쉬운 말과 일상 비유로 써.',
+      '- 앞의 설명을 그대로 되풀이하지 말고, 이전과 다른 비유·다른 각도로 설명해.',
+      '- 한 번에 한 걸음씩 짧게. 처음 나오는 전문용어는 그 자리에서 한 번 풀어 주고, 식에 나오는 문자는 뜻과 단위를 말해 줘.',
+      '- 마크다운 표·제목·굵게(**)는 쓰지 마. 짧은 글로.',
+      '- 확실하지 않은 공식·수치는 지어내지 말고 "확실하지 않아"라고 말해.',
+      '- 마지막에 "여기까지 이해됐는지 스스로 확인해 볼 질문"을 한 줄 덧붙여.',
+    ];
+    if (kind === 'easier') lines.push('이번 요청: 바로 앞 설명을 더 쉽게 다시 설명해 줘. 3~4개의 아주 작은 단계로 쪼개고, 새로운 비유 하나를 써.');
+    else if (kind === 'example') lines.push('이번 요청: 지금까지 설명한 내용을 계산하기 쉬운 숫자 예시 하나로 보여 줘. 계산 과정을 한 줄씩 적고, 각 줄이 왜 그런지 한마디씩 붙여.');
+    else lines.push('이번 요청: 학생이 "' + clip(term, 40) + '" 이(가) 무슨 말인지 모르겠대. 그 말이 무엇인지부터 일상 비유로 풀어 주고, 단위나 식이 있으면 함께 말해. 그다음 위 설명에서 이 말이 왜 나왔는지 연결해 줘.');
+    lines.push('', '[주제] ' + topic);
+    if (context) lines.push('[배경] ' + clip(context, 700));
+    lines.push('[처음 설명] ' + clip(base, 1400));
+    rounds.slice(-3).forEach((r, i) => lines.push('[추가 설명 ' + (rounds.length - Math.min(3, rounds.length) + i + 1) + '] ' + clip(r.text, 1100)));
+    lines.push('[이번이 ' + (rounds.length + 1) + '번째 추가 설명이야. 앞보다 더 쉽고 더 구체적으로.]');
+    return lines.join('\n');
+  }
+
+  function mount(container, o) {
+    if (!(G.aiTutor && G.aiTutor.available && G.aiTutor.available())) return { destroy() {} };
+    const h = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    };
+    const rounds = o.state && Array.isArray(o.state.rounds) ? o.state.rounds : []; // 화면이 다시 그려져도 받은 설명이 남도록 밖의 상태를 쓸 수 있음
+    let ctl = null;
+    let busy = false;
+    const wrap = h('div', 'more');
+    wrap.id = 'more-wrap';
+    const list = h('div', 'more-rounds');
+    const intro = h('p', 'muted small more-intro', '잘 모르겠으면 눌러 봐. 이해될 때까지 계속 설명해 줄게.');
+    const bar = h('div', 'more-actions');
+    const status = h('p', 'muted small more-status');
+    status.setAttribute('role', 'status');
+
+    const mkBtn = (id, label, kind) => {
+      const b = h('button', 'btn small', label);
+      b.type = 'button';
+      b.id = id;
+      b.dataset.kind = kind;
+      return b;
+    };
+    const bEasy = mkBtn('more-easier', '더 쉽게 다시 설명해줘', 'easier');
+    const bEx = mkBtn('more-example', '숫자 예시로 보여줘', 'example');
+    const termRow = h('div', 'more-term');
+    const input = h('input');
+    input.type = 'text';
+    input.id = 'more-term';
+    input.maxLength = 40;
+    input.placeholder = '모르는 말이 있으면 적어 줘 (예: 서셉턴스)';
+    input.setAttribute('aria-label', '모르는 말');
+    const bTerm = mkBtn('more-term-go', '이 말 뜻 알려줘', 'term');
+    termRow.append(input, bTerm);
+    const bDone = h('button', 'btn small soft', '이제 이해했어');
+    bDone.type = 'button';
+    bDone.id = 'more-done';
+    bar.append(bEasy, bEx);
+    wrap.append(list, intro, bar, termRow, bDone, status);
+    container.appendChild(wrap);
+
+    const showRound = (n, kind, term, txt) => {
+      const card = h('div', 'more-round');
+      card.append(h('div', 'more-round-head', '추가 설명 ' + n + ' · ' + (kind === 'term' ? '“' + clip(term || '', 20) + '” 뜻' : label[kind])), h('div', 'more-text', txt));
+      list.appendChild(card);
+      return card;
+    };
+    const setBusy = (v) => {
+      busy = v;
+      [bEasy, bEx, bTerm, input, bDone].forEach((e) => (e.disabled = v));
+    };
+    const label = { easier: '더 쉽게', example: '숫자 예시', term: '말 뜻' };
+    rounds.forEach((r, i) => { const c = showRound(i + 1, r.kind, r.term, r.text); if (G.mathUi) G.mathUi.typeset(c); });
+
+    async function ask(kind, term = '') {
+      if (busy) return;
+      if (rounds.length >= MAX_ROUNDS) {
+        status.textContent = '여기까지 ' + MAX_ROUNDS + '번 설명했어. 아직 어려우면 오른쪽 "AI에게 묻기"에서 이어서 질문해 줘.';
+        return;
+      }
+      if (kind === 'term' && !term.trim()) {
+        status.textContent = '모르는 말을 먼저 적어 줘.';
+        input.focus();
+        return;
+      }
+      setBusy(true);
+      status.textContent = '';
+      const n = rounds.length + 1;
+      const card = h('div', 'more-round');
+      const head = h('div', 'more-round-head', '추가 설명 ' + n + ' · ' + (kind === 'term' ? '“' + clip(term.trim(), 20) + '” 뜻' : label[kind]));
+      const text = h('div', 'more-text', '설명을 쓰는 중…');
+      card.append(head, text);
+      list.appendChild(card);
+      card.scrollIntoView && card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      ctl = new AbortController();
+      const mine = ctl;
+      try {
+        const res = await G.aiTutor.ask(prompt({ kind, term: term.trim(), topic: o.topic, context: o.context, base: o.base, rounds }), {
+          signal: mine.signal,
+          onText: (t) => {
+            if (card.isConnected) text.textContent = t;
+          },
+        });
+        rounds.push({ kind, term: term.trim(), text: res.text });
+        text.textContent = res.text;
+        if (G.mathUi) G.mathUi.typeset(text);
+        if (kind === 'term') input.value = '';
+        status.textContent = 'AI가 쓴 설명이라 틀릴 수 있어. 아직 어려우면 계속 눌러 봐.';
+      } catch (e) {
+        if (e && e.code === 'cancelled') return;
+        card.remove();
+        status.textContent = '설명을 불러오지 못했어. 잠시 뒤에 다시 눌러 봐.';
+      } finally {
+        if (card.isConnected || !mine.signal.aborted) setBusy(false);
+      }
+    }
+
+    bEasy.onclick = () => ask('easier');
+    bEx.onclick = () => ask('example');
+    bTerm.onclick = () => ask('term', input.value);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        ask('term', input.value);
+      }
+    });
+    bDone.onclick = () => {
+      bar.hidden = termRow.hidden = bDone.hidden = intro.hidden = true;
+      const again = h('button', 'btn small', '더 물어보기');
+      again.type = 'button';
+      again.id = 'more-again';
+      again.onclick = () => {
+        bar.hidden = termRow.hidden = bDone.hidden = intro.hidden = false;
+        done.remove();
+        input.focus();
+      };
+      const done = h('div', 'more-done', '좋아, 이해됐다니 다행이야! ');
+      done.append(again);
+      wrap.insertBefore(done, status);
+    };
+
+    return {
+      destroy() {
+        if (ctl) ctl.abort();
+        wrap.remove();
+      },
+    };
+  }
+
+  G.explainMore = { mount, prompt };
+})(globalThis.GISA);
+
 /* ── app/calcui.js ── */
 // 계산기 화면: 카시오 fx-350ES PLUS 모양의 키패드와 액정을 그린다.
 // 계산은 전부 G.Calc(engine/calc.js)가 하고, 여기서는 키 입력을 넘기고 화면(view)을 그리기만 한다.
@@ -29088,6 +29316,15 @@ a.today-src:hover {
 (function (G) {
   'use strict';
   G.changelog = [
+    {
+      date: '11/28',
+      title: '추가 설명: 이해될 때까지 계속 풀어 줘',
+      items: [
+        'Why? 팝업과 기출 AI 해설 아래에 "추가 설명"이 생겼어. 읽어도 모르겠으면 "더 쉽게 다시 설명해줘", "숫자 예시로 보여줘"를 누르면 앞과 다른 비유·더 작은 단계로 새로 풀어 줘.',
+        '"서셉턴스" 같은 모르는 말은 칸에 적고 "이 말 뜻 알려줘"를 누르면 그 말부터 풀고 원래 설명과 이어 줘. 누를 때마다 아래로 차곡차곡 쌓이고, 앞의 설명을 같이 보내서 점점 더 쉽게 풀려.',
+        '이해됐으면 "이제 이해했어"로 접고, 다시 궁금하면 "더 물어보기"로 열어. 한 설명에 최대 12번까지 이어 갈 수 있어. AI 연결(claude.ai에서 열었을 때)이 있을 때만 나와.',
+      ],
+    },
     {
       date: '11/28',
       title: '유형을 바꾸면 그 유형의 소식·현장 설명',
@@ -35342,8 +35579,17 @@ a.today-src:hover {
       x.state === 'error'
         ? h('p', { class: 'note' }, '해설을 불러오지 못했어. ', h('button', { class: 'btn small', id: 'kg-expl-retry', onclick: () => { kgxLoad(q, k.chosen); render(); } }, '다시 시도'))
         : h('p', { class: 'kg-expl-body', id: 'kg-expl-body' }, x.text || '해설을 쓰는 중…'),
-      x.state === 'done' ? h('p', { class: 'muted small' }, 'AI가 쓴 해설이라 틀릴 수 있어. 기출 원문에는 공식 해설이 없고, 정답은 가져온 자료를 따랐어.') : null
+      x.state === 'done' ? h('p', { class: 'muted small' }, 'AI가 쓴 해설이라 틀릴 수 있어. 기출 원문에는 공식 해설이 없고, 정답은 가져온 자료를 따랐어.') : null,
+      x.state === 'done' ? kgMoreSlot(x, q) : null
     );
+  }
+  // 해설을 읽고도 모르겠을 때 "추가 설명"(받은 설명은 x.more 에 남아서 화면이 다시 그려져도 유지)
+  function kgMoreSlot(x, q) {
+    const slot = h('div', { class: 'more-slot' });
+    if (!G.explainMore) return slot;
+    x.more = x.more || { rounds: [] };
+    G.explainMore.mount(slot, { topic: KG().SUBJECTS[q.s] + ' 기출 ' + q.exam + ' ' + q.n + '번 해설', context: q.q + ' / 보기: ' + q.c.join(' | ') + ' / 정답 ' + q.a + '번', base: x.text, state: x.more });
+    return slot;
   }
 
   function renderKigeum(root) {
@@ -36080,9 +36326,12 @@ a.today-src:hover {
     ].join('\n');
   }
   let whyCtl = null;
+  let whyMore = null;
   function closeWhy() {
     if (whyCtl) whyCtl.abort();
     whyCtl = null;
+    if (whyMore) whyMore.destroy();
+    whyMore = null;
     const o = document.getElementById('why-overlay');
     if (o) o.remove();
     document.body.classList.remove('why-open');
@@ -36123,9 +36372,15 @@ a.today-src:hover {
       if (G.mathUi) G.mathUi.typeset(text);
       foot.textContent = 'AI 연결이 되면(claude.ai에서 열었을 때) 이 포인트의 원리를 유도 과정까지 자세히 설명해 줘.';
     };
+    // 읽고도 모르겠으면 "추가 설명"(더 쉽게 / 숫자 예시 / 모르는 말 풀이)을 이해될 때까지 계속 받을 수 있게
+    const addMore = (base) => {
+      if (whyMore) whyMore.destroy();
+      whyMore = G.explainMore ? G.explainMore.mount(overlay.querySelector('.why-pop'), { topic: p.t + ' — ' + p.ask, context: c.name + ': ' + (c.card || '') + ' / 풀이 핵심: ' + p.key, base }) : null;
+    };
     const cached = whyRead()[pid];
     if (cached) {
       fin(cached);
+      addMore(cached);
       foot.textContent = '한 번 받은 설명은 저장해 두었어. AI가 쓴 설명이라 틀릴 수 있어.';
     } else if (!G.aiTutor || !G.aiTutor.available()) {
       basic();
@@ -36140,6 +36395,7 @@ a.today-src:hover {
           if (document.getElementById('why-text') === text) {
             fin(res.text);
             foot.textContent = 'AI가 쓴 설명이라 틀릴 수 있어. 이상하면 위의 풀이 핵심과 개념 설명을 믿어 줘.';
+            addMore(res.text);
           }
         })
         .catch((e) => {

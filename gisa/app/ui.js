@@ -1656,8 +1656,17 @@
       x.state === 'error'
         ? h('p', { class: 'note' }, '해설을 불러오지 못했어. ', h('button', { class: 'btn small', id: 'kg-expl-retry', onclick: () => { kgxLoad(q, k.chosen); render(); } }, '다시 시도'))
         : h('p', { class: 'kg-expl-body', id: 'kg-expl-body' }, x.text || '해설을 쓰는 중…'),
-      x.state === 'done' ? h('p', { class: 'muted small' }, 'AI가 쓴 해설이라 틀릴 수 있어. 기출 원문에는 공식 해설이 없고, 정답은 가져온 자료를 따랐어.') : null
+      x.state === 'done' ? h('p', { class: 'muted small' }, 'AI가 쓴 해설이라 틀릴 수 있어. 기출 원문에는 공식 해설이 없고, 정답은 가져온 자료를 따랐어.') : null,
+      x.state === 'done' ? kgMoreSlot(x, q) : null
     );
+  }
+  // 해설을 읽고도 모르겠을 때 "추가 설명"(받은 설명은 x.more 에 남아서 화면이 다시 그려져도 유지)
+  function kgMoreSlot(x, q) {
+    const slot = h('div', { class: 'more-slot' });
+    if (!G.explainMore) return slot;
+    x.more = x.more || { rounds: [] };
+    G.explainMore.mount(slot, { topic: KG().SUBJECTS[q.s] + ' 기출 ' + q.exam + ' ' + q.n + '번 해설', context: q.q + ' / 보기: ' + q.c.join(' | ') + ' / 정답 ' + q.a + '번', base: x.text, state: x.more });
+    return slot;
   }
 
   function renderKigeum(root) {
@@ -2394,9 +2403,12 @@
     ].join('\n');
   }
   let whyCtl = null;
+  let whyMore = null;
   function closeWhy() {
     if (whyCtl) whyCtl.abort();
     whyCtl = null;
+    if (whyMore) whyMore.destroy();
+    whyMore = null;
     const o = document.getElementById('why-overlay');
     if (o) o.remove();
     document.body.classList.remove('why-open');
@@ -2437,9 +2449,15 @@
       if (G.mathUi) G.mathUi.typeset(text);
       foot.textContent = 'AI 연결이 되면(claude.ai에서 열었을 때) 이 포인트의 원리를 유도 과정까지 자세히 설명해 줘.';
     };
+    // 읽고도 모르겠으면 "추가 설명"(더 쉽게 / 숫자 예시 / 모르는 말 풀이)을 이해될 때까지 계속 받을 수 있게
+    const addMore = (base) => {
+      if (whyMore) whyMore.destroy();
+      whyMore = G.explainMore ? G.explainMore.mount(overlay.querySelector('.why-pop'), { topic: p.t + ' — ' + p.ask, context: c.name + ': ' + (c.card || '') + ' / 풀이 핵심: ' + p.key, base }) : null;
+    };
     const cached = whyRead()[pid];
     if (cached) {
       fin(cached);
+      addMore(cached);
       foot.textContent = '한 번 받은 설명은 저장해 두었어. AI가 쓴 설명이라 틀릴 수 있어.';
     } else if (!G.aiTutor || !G.aiTutor.available()) {
       basic();
@@ -2454,6 +2472,7 @@
           if (document.getElementById('why-text') === text) {
             fin(res.text);
             foot.textContent = 'AI가 쓴 설명이라 틀릴 수 있어. 이상하면 위의 풀이 핵심과 개념 설명을 믿어 줘.';
+            addMore(res.text);
           }
         })
         .catch((e) => {

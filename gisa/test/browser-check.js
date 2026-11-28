@@ -1347,6 +1347,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForSelector('#kg-expl-body');
     await page.waitForFunction(() => document.getElementById('kg-expl-body').textContent.includes('핵심 개념'));
     check((await page.$$('#kg-expl')).length === 1, '기출: 틀려도 AI 해설이 나옴');
+    await page.waitForSelector('#kg-expl #more-easier');
+    await page.click('#kg-expl #more-easier');
+    await page.waitForFunction(() => document.querySelectorAll('#kg-expl .more-round').length === 1 && !document.getElementById('more-easier').disabled);
+    check((await page.textContent('#kg-expl .more-round-head')).includes('더 쉽게'), '기출 해설에도 "추가 설명"(더 쉽게)이 붙음');
     const pr = await page.evaluate(() => window.__prompts[0]);
     check(pr.includes('시험용 문제') && pr.includes('정답(출처 자료 기준): ' + a1 + '번') && pr.includes('학생이 고른 답'), '기출 해설 요청에 문제·보기·정답·고른 답이 들어 있음');
     // 맞힌 답
@@ -1912,6 +1916,27 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.evaluate(() => window.__asks.length)) === 1, 'Why? 를 누르면 AI에 원리를 물음');
     const prompt = await page.evaluate(() => window.__asks[0]);
     check(prompt.includes('원리') && prompt.includes('풀이 핵심'), 'AI 질문에 풀이 핵심과 원리 요청이 들어감');
+    // 추가 설명: 모르겠으면 이해될 때까지 계속
+    await page.waitForSelector('#more-wrap');
+    check((await page.isVisible('#more-easier')) && (await page.isVisible('#more-example')) && (await page.isVisible('#more-term')) && (await page.isVisible('#more-done')), 'Why? 팝업 아래에 추가 설명 버튼들(더 쉽게·숫자 예시·모르는 말·이해했어)');
+    await page.click('#more-easier');
+    await page.waitForFunction(() => document.querySelectorAll('.more-round').length === 1 && !document.getElementById('more-easier').disabled);
+    const ask2 = await page.evaluate(() => window.__asks[1]);
+    check(ask2.includes('더 쉽게') && ask2.includes('[처음 설명]') && ask2.includes('테스트 설명이야'), '"더 쉽게"는 처음 설명을 함께 보내 다시 물음');
+    await page.fill('#more-term', '서셉턴스');
+    await page.click('#more-term-go');
+    await page.waitForFunction(() => document.querySelectorAll('.more-round').length === 2 && !document.getElementById('more-easier').disabled);
+    const ask3 = await page.evaluate(() => window.__asks[2]);
+    check(ask3.includes('서셉턴스') && ask3.includes('[추가 설명 1]') && ask3.includes('2번째'), '모르는 말을 적으면 그 말 뜻부터 풀고, 앞의 추가 설명까지 같이 보냄');
+    check((await page.textContent('.more-round-head >> nth=1')).includes('서셉턴스'), '추가 설명이 아래로 차곡차곡 쌓임');
+    await page.click('#more-example');
+    await page.waitForFunction(() => document.querySelectorAll('.more-round').length === 3 && !document.getElementById('more-easier').disabled);
+    check((await page.evaluate(() => window.__asks[3])).includes('숫자 예시'), '"숫자 예시로 보여줘"');
+    await page.click('#more-done');
+    check((await page.isHidden('#more-easier')) && (await page.textContent('.more-done')).includes('이해됐다니') && (await page.isVisible('#more-again')), '"이제 이해했어"를 누르면 버튼이 접히고 다시 열 수 있음');
+    await page.click('#more-again');
+    check(await page.isVisible('#more-easier'), '"더 물어보기"로 다시 열림');
+    await page.evaluate(() => (window.__asks.length = 1));
     await page.keyboard.press('Escape');
     check(!(await page.$('#why-overlay')), 'Esc 로 팝업이 닫힘');
     await page.click('[data-why="rlc-xtol"]');

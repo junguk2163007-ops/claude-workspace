@@ -4243,3 +4243,61 @@ a.today-src:hover {
 .today-field b {
   color: var(--accent);
 }
+
+/* 추가 설명(이해될 때까지 계속 풀어 주기) */
+.more {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  display: grid;
+  gap: 10px;
+}
+.more-rounds {
+  display: grid;
+  gap: 10px;
+}
+.more-round {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.more-round-head {
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.more-text {
+  white-space: pre-wrap;
+  line-height: 1.75;
+  font-size: calc(15px * var(--fs, 1));
+  overflow-wrap: anywhere;
+}
+.more-intro,
+.more-status {
+  margin: 0;
+}
+.more-actions,
+.more-term {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.more-term input {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: calc(14px * var(--fs, 1));
+}
+.more-done {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+}
