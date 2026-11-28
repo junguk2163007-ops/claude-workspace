@@ -39,7 +39,7 @@
   }
 
   // 정답 보기 버튼 하나 = 문제 하나. 열기 전에는 정답이 화면에도 문서에도 없다(흐린 막대만 보임).
-  function extraCard(h, e, i) {
+  function extraCard(h, e, i, auto) {
     const open = { v: false };
     const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true });
     const mask = h('div', { class: 'today-mask', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
@@ -63,7 +63,7 @@
       btn.setAttribute('aria-expanded', String(open.v));
       btn.textContent = open.v ? '정답 숨기기' : '정답 보기';
     };
-    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
+    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), auto && e.svg ? h('div', { class: 'figure', html: e.svg }) : null, list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
     return card;
   }
 
@@ -103,6 +103,21 @@
     );
   }
 
+  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없는 날은 없다고 알려 준다("있다면" 올라오는 소식).
+  function newsBox(h, d) {
+    const box = h('div', { class: 'today-news-list', id: 'today-news-list' }, h('p', { class: 'muted small today-news-wait' }, '관련 소식을 찾는 중…'));
+    G.today.newsFor(d).then((r) => {
+      if (!box.isConnected) return;
+      box.textContent = '';
+      if (!r.items.length) {
+        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '오늘은 ' + (d.concept ? '"' + d.concept.name + '"' : '이 주제') + '와 이어지는 새 소식을 따로 찾지 못했어. 챙길 만한 소식이 있는 날에만 올라와.'));
+        return;
+      }
+      r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+    });
+    return box;
+  }
+
   function render(root, h, rerender) {
     const cur = G.today.current();
     const wrap = h('div', { class: 'today', id: 'today' });
@@ -117,12 +132,13 @@
 
     put(wrap, 
       h('div', { class: 'today-head' }, h('h2', null, '오늘의 전기'), h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+      d.concept && d.concept.count ? h('p', { class: 'muted small', id: 'today-type' }, '기출 ' + d.concept.total.toLocaleString('en-US') + '문제 중 이 유형이 ' + d.concept.count + '문제 나왔어. 기출에 자주 나오는 개념을 요일 과목 안에서 번갈아 골라.') : null,
       d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
       d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,
       cur.source === 'imported' ? h('p', { class: 'muted small' }, '이 브라우저에서 바꾼 자료를 보고 있어.') : null,
 
       // ── 블록 1: 소식 ──
-      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), ...d.news.map((n, i) => newsCard(h, n, i))),
+      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), newsBox(h, d)),
       h('hr', { class: 'today-divider' }),
 
       // ── 블록 2: 문제 ──
@@ -131,24 +147,24 @@
         { class: 'today-block', id: 'today-quiz' },
         h('h3', { class: 'today-h3' }, '오늘의 전기기사 문제'),
         h('p', { class: 'muted small' }, '오늘의 과목: ' + (d.subject || expect)),
-        mainCard(h, d.mainProblem),
+        mainCard(h, d.mainProblem, d.auto),
         d.extraProblems.length ? h('h4', { class: 'today-h4' }, '더 연습해 보기 · ' + d.extraProblems.length + '문제') : null,
         h('p', { class: 'muted small' }, d.extraProblems.length ? '문제만 먼저 보여. 풀어 본 다음 "정답 보기"를 눌러 확인해.' : ''),
-        ...d.extraProblems.map((e, i) => extraCard(h, e, i))
+        ...d.extraProblems.map((e, i) => extraCard(h, e, i, d.auto))
       ),
       toolsBox(h, rerender)
     );
   }
 
   // 메인 문제: ① 원리 → ② 문제 → 구분선 → ③ 정답·풀이·핵심 개념, 모두 펼쳐서 보여 준다.
-  function mainCard(h, p) {
+  function mainCard(h, p, auto) {
     return h(
       'article',
       { class: 'today-main', id: 'today-main' },
       h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '1'), h('b', null, '원리부터')),
       h('div', { class: 'today-principle' }, ...paras(h, p.principle)),
       h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '2'), h('b', null, '문제')),
-      h('div', { class: 'today-question' }, ...paras(h, p.question, 'today-qtext'), choiceList(h, p.choices, p.answerIndex, true)),
+      h('div', { class: 'today-question' }, ...paras(h, p.question, 'today-qtext'), auto && p.svg ? h('div', { class: 'figure', html: p.svg }) : null, choiceList(h, p.choices, p.answerIndex, true)),
       h('hr', { class: 'today-sep' }),
       h('div', { class: 'today-step' }, h('span', { class: 'today-stepno ok' }, '3'), h('b', null, '정답과 풀이')),
       h('p', { class: 'today-answer', id: 'today-main-answer' }, h('b', null, '정답'), ' ', NUMS[p.answerIndex] + ' ' + p.choices[p.answerIndex]),

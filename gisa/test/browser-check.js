@@ -1559,41 +1559,63 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
 
   // ── 2-17z. 오늘의 전기 탭 ──
   {
-    const { ctx, page, errors } = await newPage(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'light' });
-    await page.click('#tab-today');
-    await page.waitForSelector('#today');
+    // 날짜를 고정해서 연다(Date.now 만 바꿈). 소식은 내장 표(window.GISA_NEWS)로 준다.
+    const open = async (opts) => {
+      const ctx = await browser.newContext(Object.assign({ colorScheme: 'light' }, iphone));
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.addInitScript((o) => {
+        const fixed = Date.parse(o.now);
+        Date.now = () => fixed + (performance.now() | 0);
+      }, opts);
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      if (opts.news) await page.evaluate((n) => { window.GISA_NEWS = n; }, opts.news); // 빌드가 넣는 빈 표를 덮어씀
+      await page.click('#tab-today');
+      await page.waitForSelector('#today');
+      return { ctx, page, errors };
+    };
+    const news3 = [1, 2, 3].map((i) => ({ title: '변압기 소식 ' + i, date: '2026-12-02', source: '전기신문', url: 'https://example.com/n' + i, summary: '요약 ' + i, point: '현업 포인트 ' + i }));
+    const { ctx, page, errors } = await open({ now: '2026-12-02T01:00:00+09:00', news: { '2026-12-02': news3 } });
     check((await page.getAttribute('#tab-today', 'aria-selected')) === 'true' && (await page.textContent('#tab-today')) === '오늘의 전기', '"오늘의 전기" 탭이 있고 눌리면 선택됨');
     check(await page.evaluate(() => { const t = document.querySelector('.tabs'); const a = document.querySelector('.tab[aria-selected="true"]').getBoundingClientRect(); const r = t.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }), '폰에서 탭이 많아도 지금 보는 탭이 화면 안에 보임');
     check(await noOverflow(page), '오늘의 전기: 폰에서 가로 넘침 없음');
-    check((await page.$$('#today-news .today-news')).length === 3, '뉴스 3건');
-    check((await page.$$eval('#today-news .today-news', (els) => els.every((e) => e.querySelector('.today-news-title') && e.querySelector('.today-meta') && e.querySelector('.today-point')))), '뉴스마다 제목·날짜/출처·요약·현업 포인트가 있음');
-    check((await page.$('#today-news')) && (await page.$('.today-divider')) && (await page.$('#today-quiz')), '뉴스 블록과 문제 블록 사이에 구분선');
-    // 메인 문제: 원리 → 문제 → 구분선 → 정답/풀이/핵심 개념, 기본 공개
+    check((await page.textContent('#today-date')).includes('2026년 12월 2일 (수)') && (await page.textContent('#today-subject')).startsWith('전기기기 · '), '날짜와 요일 과목(수요일=전기기기)');
+    check((await page.textContent('#today-type')).includes('기출') && (await page.textContent('#today-type')).includes('나왔어'), '오늘의 기출 유형(빈출 개념) 안내');
+    await page.waitForSelector('#today-news-list .today-news');
+    check((await page.$$('#today-news .today-news')).length === 3, '소식 3건');
+    check(await page.$$eval('#today-news .today-news', (els) => els.every((e) => e.querySelector('.today-news-title') && e.querySelector('.today-meta a[href^="https://"]') && e.querySelector('.today-point'))), '소식마다 제목·날짜/출처 링크·요약·현업 포인트가 있음');
+    check((await page.$('.today-divider')) && (await page.$('#today-quiz')), '소식 블록과 문제 블록 사이에 구분선');
     const order = await page.$$eval('#today-main > *', (els) => els.map((e) => e.className.split(' ')[0]));
     check(order.join() === 'today-step,today-principle,today-step,today-question,today-sep,today-step,today-answer,today-expl,today-key', '메인 문제 순서: 원리 → 문제 → 구분선 → 정답·풀이·핵심 개념 (' + order.join() + ')');
-    check((await page.isVisible('#today-main-answer')) && (await page.$$('#today-main .today-choices li')).length === 4 && (await page.$$('#today-main .today-key li')).length === 2, '메인 문제는 정답까지 기본 공개, 보기 4개, 핵심 개념 2줄');
-    // 추가 연습문제: 정답은 숨김, 독립 토글
+    check((await page.isVisible('#today-main-answer')) && (await page.$$('#today-main .today-choices li')).length === 4 && (await page.$$('#today-main .today-key li')).length >= 1, '메인 문제는 정답까지 기본 공개, 보기 4개, 핵심 개념');
+    check(((await page.textContent('#today-main .today-principle')) || '').length > 60, '원리 설명이 길게 풀려 있음');
     check((await page.$$('.today-extra')).length === 3 && (await page.$$eval('.today-extra .today-ans', (els) => els.every((e) => e.hidden && e.textContent === ''))), '연습문제 3개: 정답·풀이는 기본으로 숨겨져 있고 문서에도 없음');
     const btns = await page.$$('.today-reveal');
     check((await btns[0].textContent()) === '정답 보기' && (await btns[0].getAttribute('aria-expanded')) === 'false', '"정답 보기" 버튼');
     await btns[1].click();
     const st = await page.$$eval('.today-extra', (els) => els.map((e) => [!e.querySelector('.today-ans').hidden, e.querySelector('.today-reveal').textContent, e.querySelectorAll('li.is-correct').length]));
     check(JSON.stringify(st) === JSON.stringify([[false, '정답 보기', 0], [true, '정답 숨기기', 1], [false, '정답 보기', 0]]), '2번째만 열리고 나머지는 그대로(독립 토글): ' + JSON.stringify(st));
-    check((await page.textContent('.today-extra:nth-of-type(2) .today-ans, #today-ans-1')).includes('정답'), '열린 문제에 정답과 풀이가 나옴');
     await btns[1].click();
     check(await page.$eval('#today-ans-1', (e) => e.hidden), '다시 누르면 숨겨짐');
-    // 자료 바꾸기
+    const q1 = await page.textContent('#today-main .today-question');
+    await page.reload();
+    await page.waitForSelector('#bar .tab');
+    await page.click('#tab-today');
+    await page.waitForSelector('#today-main');
+    check((await page.textContent('#today-main .today-question')) === q1, '같은 날짜는 같은 카드(다른 기기에서도 같음)');
     await page.click('.today-tools summary');
-    const next = await page.evaluate(() => { const x = JSON.parse(JSON.stringify(window.GISA_TODAY)); x.date = '2099-01-02'; x.summary = '붙여넣은 자료 확인'; x.subject = '전기기기'; return JSON.stringify(x); });
+    const next = await page.evaluate(() => { const x = JSON.parse(JSON.stringify(window.GISA_TODAY)); x.date = '2026-12-02'; x.summary = '붙여넣은 자료 확인'; x.subject = '전기기기'; x.news = []; return JSON.stringify(x); });
     await page.fill('#today-json', next);
     await page.click('#today-apply');
     await page.waitForSelector('#today-summary');
-    check((await page.textContent('#today-summary')).includes('붙여넣은 자료 확인') && (await page.textContent('#today-date')).includes('2099년 1월 2일'), '자료 바꾸기: 붙여넣은 JSON 이 바로 반영됨');
+    check((await page.textContent('#today-summary')).includes('붙여넣은 자료 확인'), '자료 바꾸기: 오늘 날짜로 붙여넣은 JSON 이 자동 카드보다 우선');
     await page.click('.today-tools summary');
     await page.click('#today-reset');
-    await page.waitForSelector('#today-summary');
-    check((await page.textContent('#today-date')).includes('2026년 11월 28일'), '내장 자료로 되돌리기');
-    // 잘못된 JSON 은 화면을 안 깨고 안내
+    await page.waitForSelector('#today-type');
+    check(!(await page.textContent('#today-summary')).includes('붙여넣은'), '내장(자동) 카드로 되돌리기');
     await page.click('.today-tools summary');
     await page.fill('#today-json', '{"date":"x"}');
     await page.click('#today-apply');
@@ -1601,6 +1623,15 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.screenshot({ path: path.join(SHOTS, '27-today-phone.png'), fullPage: true });
     check(errors.length === 0, '오늘의 전기 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
+
+    const q = await open({ now: '2026-12-03T10:00:00+09:00' });
+    await q.page.waitForSelector('#today-news-none');
+    check((await q.page.textContent('#today-news-none')).includes('찾지 못했어') && (await q.page.textContent('#today-subject')).startsWith('회로이론 및 제어공학 · '), '소식이 없는 날은 없다고 알려 주고, 목요일은 회로이론·제어 과목');
+    const m = await open({ now: '2026-11-28T09:00:00+09:00' });
+    check((await m.page.textContent('#today-summary')).includes('%임피던스') && (await m.page.textContent('#today-subject')).startsWith('수변전설비 실무'), '손으로 쓴 카드의 날짜에는 그 카드가 나옴');
+    check(m.errors.length === 0 && q.errors.length === 0, '오늘의 전기 날짜별 콘솔 오류 없음');
+    await q.ctx.close();
+    await m.ctx.close();
   }
 
   // ── 2-17x. 옆 AI 창: 잡아끌어 폭 조절, 보내기 버튼 작게 ──

@@ -37,6 +37,13 @@ try {
   console.error('data/today-electric.json 을 읽지 못했어: ' + e.message);
   process.exit(1);
 }
+let todayNews = {};
+try {
+  todayNews = JSON.parse(read('data/today-news.json')); // { "2026-11-29": [ {title,date,source,url,summary,point}, ... ] } (선택: 계정 문서 news/<날짜>가 없을 때 쓰는 내장 소식)
+} catch (e) {
+  /* 파일이 없거나 비어 있으면 내장 소식 없음 */
+}
+const NEWS_SCRIPT = '<script>window.GISA_NEWS=' + JSON.stringify(todayNews).replace(/</g, '\\u003c') + ';</script>\n';
 const TODAY_SCRIPT = '<script>window.GISA_TODAY=' + JSON.stringify(todayJson).replace(/</g, '\\u003c') + ';</script>\n';
 
 const body =
@@ -47,6 +54,7 @@ const body =
   '<noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>\n' +
   BUILD_SCRIPT +
   TODAY_SCRIPT +
+  NEWS_SCRIPT +
   '<script>\n' + js + '\n</script>\n';
 
 const index =

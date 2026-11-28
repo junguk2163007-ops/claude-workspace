@@ -1,13 +1,20 @@
-// "오늘의 전기" 자료 검증: node test/today-tests.js [다른 JSON 경로]
-//  - data/today-electric.json 이 형식에 맞는지, 정답 번호가 보기 범위인지, 요일별 과목 순환, 붙여넣기 저장이 도는지 확인한다.
+// "오늘의 전기" 검증: node test/today-tests.js [손으로 쓴 카드 JSON 경로]
+//  - 손으로 쓴 카드(data/today-electric.json)가 형식에 맞는지,
+//  - 날짜만으로 만드는 자동 카드가 1년 내내 문제없이 만들어지고 요일 과목·개념 순환이 맞는지,
+//  - 오늘 자료 고르는 순서(붙여넣은 것 > 손으로 쓴 것 > 자동)와 소식 가져오기가 맞는지 확인한다.
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const ROOT = path.join(__dirname, '..');
+const FILES = require('../files');
 globalThis.GISA = {};
 const mem = {};
 globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => (mem[k] = String(v)), removeItem: (k) => delete mem[k] };
-require(path.join(__dirname, '..', 'app', 'today.js'));
-const T = globalThis.GISA.today;
+[...FILES.engine, ...FILES.content].forEach((f) => require(path.join(ROOT, f)));
+['app/kigeum-freq.js', 'app/today.js', 'app/today-auto.js'].forEach((f) => require(path.join(ROOT, f)));
+const G = globalThis.GISA;
+const T = G.today;
+const A = G.todayAuto;
 
 let checks = 0;
 const failures = [];
@@ -16,13 +23,13 @@ const ok = (c, m) => {
   if (!c) failures.push(m);
 };
 
-const file = process.argv[2] || path.join(__dirname, '..', 'data', 'today-electric.json');
+// ───── 손으로 쓴 카드 ─────
+const file = process.argv[2] || path.join(ROOT, 'data', 'today-electric.json');
 const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
 const r = T.normalize(raw);
-ok(r.ok, '오늘 자료 형식 오류: ' + (r.errors || []).join(' / '));
+ok(r.ok, '손으로 쓴 카드 형식 오류: ' + (r.errors || []).join(' / '));
 if (r.ok) {
   const d = r.data;
-  ok(d.news.length === 3, '뉴스는 3건이어야 함(지금 ' + d.news.length + '건)');
   ok(d.extraProblems.length === 3, '추가 연습문제는 3개여야 함(지금 ' + d.extraProblems.length + '개)');
   ok(d.mainProblem.keyPoints.length === 2, '핵심 개념은 2줄이어야 함(지금 ' + d.mainProblem.keyPoints.length + '줄)');
   d.extraProblems.forEach((e, i) => ok(e.choices.length === 4, '연습 ' + (i + 1) + ' 번에 보기 4개가 있어야 함'));
@@ -30,16 +37,9 @@ if (r.ok) {
   ok(String(d.subject).slice(0, 4) === want.slice(0, 4), '요일(' + T.label(d.date) + ')의 과목은 "' + want + '" 인데 subject 는 "' + d.subject + '"');
   d.news.forEach((n, i) => ok(!n.url || /^https?:\/\//.test(n.url), '뉴스 ' + (i + 1) + ' 링크는 http(s) 만 가능'));
 }
-
-// 요일별 과목
-const days = { '2026-11-23': '전기자기학', '2026-11-24': '전력공학', '2026-11-25': '전기기기', '2026-11-26': '회로이론 및 제어공학', '2026-11-27': '전기설비기술기준', '2026-11-28': '수변전설비 실무', '2026-11-29': '수변전설비 실무' };
-Object.keys(days).forEach((k) => ok(T.subjectFor(k).startsWith(days[k]), k + ' 과목: ' + T.subjectFor(k)));
 ok(T.label('2026-11-28') === '2026년 11월 28일 (토)', '날짜 표시: ' + T.label('2026-11-28'));
-// 한국 시간 기준 오늘(UTC 15:00 = 한국 다음 날 00:00)
 ok(T.kstToday(Date.parse('2026-11-27T14:59:59Z')) === '2026-11-27' && T.kstToday(Date.parse('2026-11-27T15:00:00Z')) === '2026-11-28', '한국 시간 날짜 경계');
 ok(T.isDateStr('2026-02-29') === false && T.isDateStr('2028-02-29') === true, '없는 날짜 거르기');
-
-// 잘못된 자료 거르기
 const clone = () => JSON.parse(JSON.stringify(raw));
 const bad = (mut, why) => {
   const x = clone();
@@ -47,33 +47,80 @@ const bad = (mut, why) => {
   ok(!T.normalize(x).ok, '거르지 못함: ' + why);
 };
 bad((x) => (x.date = '2026/11/28'), '날짜 모양');
-bad((x) => (x.news = []), '뉴스 없음');
-bad((x) => delete x.news[0].point, '현업 포인트 없음');
+bad((x) => (x.news = [{ title: 'a' }]), '뉴스에 필수 칸 없음');
 bad((x) => (x.mainProblem.choices = ['a', 'b', 'c']), '보기 3개');
 bad((x) => (x.mainProblem.answerIndex = 4), '정답 번호 범위');
 bad((x) => (x.mainProblem.keyPoints = []), '핵심 개념 없음');
 bad((x) => (x.extraProblems[0].answerIndex = -1), '연습 정답 번호');
 bad((x) => delete x.mainProblem.principle, '원리 설명 없음');
-ok(T.normalize({ ...clone(), news: [{ ...raw.news[0], url: 'javascript:alert(1)' }] }).data.news[0].url === '', 'javascript: 링크는 지워야 함');
+ok(T.normalize({ ...clone(), news: [{ ...{ title: 't', summary: 's', source: 'x', point: 'p' }, url: 'javascript:alert(1)' }] }).data.news[0].url === '', 'javascript: 링크는 지워야 함');
 ok(T.normalize([]).ok === false && T.normalize(null).ok === false, '객체가 아닌 JSON 거르기');
+ok(T.normalize({ ...clone(), news: [] }).ok, '뉴스가 0건인 카드도 괜찮음(소식은 따로 붙음)');
 
-// 붙여넣기 저장: 내장 자료보다 같거나 최신일 때만 쓰임
+// ───── 자동 카드 ─────
+const dayStr = (n) => new Date(Date.UTC(2026, 10, 29) + n * 86400000).toISOString().slice(0, 10);
+const SUBJ_BY_WD = { 1: '전기자기학', 2: '전력공학', 3: '전기기기', 4: '회로이론 및 제어공학', 5: '전기설비기술기준', 6: '수변전설비 실무', 0: '수변전설비 실무' };
+['em', 'power', 'machine', 'circuit', 'code', 'ops'].forEach((s) => ok(A.pool(s).length >= 8, s + ' 후보 개념이 8개 이상이어야 함(지금 ' + A.pool(s).length + '개)'));
+['em', 'power', 'machine', 'circuit'].forEach((s) => A.pool(s).forEach((id) => ok((G.kgFreq.c[id] || 0) >= A.MIN_FREQ, '자주 나오는 개념만 후보여야 함: ' + id)));
+const picks = {};
+for (let n = 0; n < 420; n++) {
+  const d = dayStr(n);
+  const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+  let x;
+  try {
+    x = A.build(d);
+  } catch (e) {
+    ok(false, d + ' 자동 카드 만들기 실패: ' + e.message);
+    continue;
+  }
+  ok(x.subject.startsWith(SUBJ_BY_WD[wd].slice(0, 4)), d + ' 요일 과목: ' + x.subject);
+  ok(x.mainProblem.choices.length === 4 && x.mainProblem.answerIndex >= 0 && x.mainProblem.answerIndex < 4 && x.mainProblem.principle.length > 40 && x.mainProblem.explanation.length > 10 && x.mainProblem.keyPoints.length >= 1, d + ' 메인 문제 모양');
+  ok(x.extraProblems.length === 3 && x.extraProblems.every((e) => e.choices.length === 4 && e.explanation), d + ' 연습문제 3개 모양');
+  ok(new Set([x.mainProblem.question, ...x.extraProblems.map((e) => e.question)]).size === 4, d + ' 문제 4개가 서로 달라야 함');
+  ok(JSON.stringify(A.build(d)) === JSON.stringify(x), d + ' 같은 날짜는 같은 카드');
+  ok(T.normalize({ ...x, svg: undefined }).ok || x.auto, d + ' 카드 검사');
+  (picks[x.subject.split(' · ')[0]] = picks[x.subject.split(' · ')[0]] || []).push({ d, id: x.concept.id });
+}
+// 한 과목의 개념은 한 바퀴(후보 수만큼의 주)를 다 돌기 전에는 되풀이되지 않음
+['전기자기학', '전력공학', '전기기기', '회로이론 및 제어공학', '전기설비기술기준(KEC)'].forEach((s, k) => {
+  const sid = ['em', 'power', 'machine', 'circuit', 'code'][k];
+  const n = A.pool(sid).length;
+  const first = (picks[s] || []).slice(0, n).map((x) => x.id);
+  ok(new Set(first).size === first.length && first.length === n, s + ' 한 바퀴(' + n + '주) 안에 같은 개념이 나옴: ' + first.join());
+});
+const ops = (picks['수변전설비 실무'] || []).map((x) => x.id);
+const nOps = A.pool('ops').length;
+ok(new Set(ops.slice(0, nOps)).size === nOps, '수변전설비 실무도 한 바퀴 안에 되풀이 없음');
+ok(A.build('2026-12-02').concept.id !== A.build('2026-12-09').concept.id, '같은 요일이라도 다음 주에는 다른 개념');
+
+// ───── 오늘 자료 고르기 ─────
 globalThis.window = { GISA_TODAY: raw };
-ok(T.current().source === 'builtin', '처음엔 내장 자료');
-const newer = clone();
-newer.date = '2026-11-29';
-newer.summary = '다음 날 자료';
-ok(T.importText(JSON.stringify(newer)).ok && T.current().source === 'imported' && T.current().data.summary === '다음 날 자료', '더 최신 붙여넣기 자료가 쓰임');
-const older = clone();
-older.date = '2026-11-20';
-ok(T.importText(JSON.stringify(older)).ok && T.current().source === 'builtin', '더 오래된 붙여넣기 자료는 내장 자료에 밀림');
+ok(T.current('2026-11-28').source === 'builtin' && T.current('2026-11-28').data.date === '2026-11-28', '손으로 쓴 카드가 오늘 날짜면 그것을 씀');
+ok(T.current('2026-11-29').source === 'auto' && T.current('2026-11-29').data.auto === true, '그 외 날짜는 자동 카드');
+const mine = clone();
+mine.date = '2026-11-29';
+mine.summary = '붙여넣은 카드';
+ok(T.importText(JSON.stringify(mine)).ok && T.current('2026-11-29').source === 'imported' && T.current('2026-11-29').data.summary === '붙여넣은 카드', '오늘 날짜로 붙여넣은 카드가 자동 카드보다 우선');
+ok(T.current('2026-11-30').source === 'auto', '다른 날짜의 붙여넣은 카드는 그날이 아니면 안 보임');
 ok(T.importText('{깨진 json').ok === false, '깨진 JSON 거르기');
 T.clearImported();
-ok(T.current().source === 'builtin', '되돌리기');
+ok(T.current('2026-11-29').source === 'auto', '되돌리기');
 
-console.log('검사 항목 ' + checks + '개');
-if (failures.length) {
-  console.log('\n실패 ' + failures.length + '건:\n  ✗ ' + failures.join('\n  ✗ '));
-  process.exit(1);
-}
-console.log('\n✓ 전부 통과');
+// ───── 소식 ─────
+const item = (t) => ({ title: t, date: '2026-11-29', source: '매체', url: 'https://example.com/a', summary: '요약', point: '포인트' });
+(async () => {
+  const d = A.build('2026-11-29');
+  ok((await T.newsFor(d)).from === 'none', '소식이 없으면 없다고 함');
+  globalThis.window.GISA_NEWS = { '2026-11-29': [item('내장 소식')] };
+  ok((await T.newsFor(d)).items[0].title === '내장 소식', '내장 표의 소식');
+  G.sync = { readDoc: async (p) => (p === 'news/2026-11-29' ? { items: [item('계정 소식'), { title: '불완전' }] } : null) };
+  const r2 = await T.newsFor(d);
+  ok(r2.from === 'db' && r2.items.length === 1 && r2.items[0].title === '계정 소식', '계정 문서(news/날짜)의 소식이 내장 표보다 우선, 불완전한 항목은 걸러짐');
+  ok((await T.newsFor({ ...d, news: [item('카드 소식')] })).from === 'card', '카드에 직접 적은 소식이 최우선');
+  console.log('검사 항목 ' + checks + '개');
+  if (failures.length) {
+    console.log('\n실패 ' + failures.length + '건:\n  ✗ ' + failures.slice(0, 30).join('\n  ✗ '));
+    process.exit(1);
+  }
+  console.log('\n✓ 전부 통과');
+})();

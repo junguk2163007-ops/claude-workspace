@@ -35,6 +35,20 @@
     return /^https?:\/\/[^\s]+$/i.test(s) ? s : '';
   };
 
+  // 뉴스 목록 검사(최대 5건). 오늘의 뉴스는 자료 파일, 계정 문서(news/날짜), 내장 표 어디서 오든 같은 모양
+  function normalizeNews(list) {
+    const items = [];
+    const errors = [];
+    (Array.isArray(list) ? list : []).slice(0, 5).forEach((n, i) => {
+      const x = { title: str(n && n.title, 200), date: str(n && n.date, 20), source: str(n && n.source, 60), url: httpUrl(n && n.url), summary: str(n && n.summary, 700), point: str(n && n.point, 300) };
+      if (!x.title || !x.summary) errors.push('news[' + i + '] 에 title, summary 가 필요해.');
+      if (!x.source) errors.push('news[' + i + '] 에 source(매체명)가 필요해.');
+      if (!x.point) errors.push('news[' + i + '] 에 point(현업 포인트)가 필요해.');
+      items.push(x);
+    });
+    return { items, errors };
+  }
+
   // 검사 + 정리. 문제가 있으면 errors 에 사람이 읽을 말로 담고 ok=false.
   function normalize(raw) {
     const errors = [];
@@ -44,15 +58,11 @@
     if (!isDateStr(data.date)) bad('date 는 "2026-11-28" 같은 날짜여야 해.');
     if (!data.subject && isDateStr(data.date)) data.subject = subjectFor(data.date);
 
-    if (!Array.isArray(raw.news) || !raw.news.length) bad('news 에 뉴스가 1건 이상 있어야 해.');
+    if (raw.news != null && !Array.isArray(raw.news)) bad('news 는 목록이어야 해.');
     else {
-      raw.news.slice(0, 5).forEach((n, i) => {
-        const x = { title: str(n && n.title, 200), date: str(n && n.date, 20), source: str(n && n.source, 60), url: httpUrl(n && n.url), summary: str(n && n.summary, 700), point: str(n && n.point, 300) };
-        if (!x.title || !x.summary) bad('news[' + i + '] 에 title, summary 가 필요해.');
-        if (!x.source) bad('news[' + i + '] 에 source(매체명)가 필요해.');
-        if (!x.point) bad('news[' + i + '] 에 point(현업 포인트)가 필요해.');
-        data.news.push(x);
-      });
+      const r = normalizeNews(raw.news || []);
+      data.news = r.items;
+      r.errors.forEach(bad);
     }
 
     const mp = raw.mainProblem;
@@ -104,14 +114,45 @@
       return null;
     }
   }
-  // 지금 보여 줄 자료: 이 브라우저에서 바꾼 자료가 내장 자료보다 같거나 최신이면 그걸 쓴다
-  function current() {
+  // 지금 보여 줄 자료(오늘 한국 날짜 기준):
+  //  ① 이 브라우저에서 붙여넣은 자료가 오늘 날짜면 그것, ② 내장 JSON(data/today-electric.json)이 오늘 날짜면 그것,
+  //  ③ 아니면 자동 카드(app/today-auto.js: 요일 과목 안에서 기출 빈출 개념을 번갈아 고름)
+  function current(todayStr) {
+    const today = todayStr || kstToday();
     const b = builtin();
     const o = readOverride();
-    if (o && (!b.ok || o.data.date >= b.data.date)) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
+    if (o && o.data.date === today) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
+    if (b.ok && b.data.date === today) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
+    if (G.todayAuto) {
+      try {
+        return { ok: true, data: G.todayAuto.build(today), source: 'auto', builtinDate: b.ok ? b.data.date : '' };
+      } catch (e) {
+        /* 자동 카드를 못 만들면 아래로 */
+      }
+    }
+    if (o) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
     if (b.ok) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
     return { ok: false, errors: b.errors, source: 'builtin', builtinDate: '' };
   }
+  // 그날의 뉴스: ① 자료에 직접 적은 것, ② 계정 문서 news/<날짜>(매일 알아서 찾아 올리는 곳), ③ 내장 표(window.GISA_NEWS)
+  async function newsFor(data) {
+    if (data.news && data.news.length) return { items: data.news, from: 'card' };
+    const clean = (list) => normalizeNews(list).items.filter((x) => x.title && x.summary && x.source && x.point);
+    if (G.sync && G.sync.readDoc) {
+      const d = await G.sync.readDoc('news/' + data.date, 3500);
+      if (d && Array.isArray(d.items)) {
+        const items = clean(d.items);
+        if (items.length) return { items, from: 'db' };
+      }
+    }
+    const built = typeof window !== 'undefined' && window.GISA_NEWS && window.GISA_NEWS[data.date];
+    if (built) {
+      const items = clean(built.items || built);
+      if (items.length) return { items, from: 'builtin' };
+    }
+    return { items: [], from: 'none' };
+  }
+
   // 붙여넣은 JSON 글을 검사해서 저장. 실패하면 { ok:false, errors }
   function importText(text) {
     let raw;
@@ -137,5 +178,5 @@
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
 })(globalThis.GISA);

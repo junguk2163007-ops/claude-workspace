@@ -1,0 +1,97 @@
+// "오늘의 전기" 자동 카드: 날짜만 알면 어느 기기에서든 같은 카드를 만든다.
+//  1) 요일마다 과목이 정해져 있다(월 전기자기학 · 화 전력공학 · 수 전기기기 · 목 회로이론·제어 · 금 기술기준 · 토·일 수변전설비 실무).
+//  2) 그 과목에서 기출에 자주 나온 개념(기출 10문제 이상)만 모아 섞은 순서(날짜와 무관한 고정 섞기)로 주마다 하나씩 고른다 → 한 바퀴를 다 돌기 전에는 같은 개념이 안 나온다.
+//  3) 그 개념의 문제 템플릿으로 메인 문제 1개와 연습문제 3개를 날짜 시드로 만든다(정답은 코드로 계산, 해설은 앱의 4단 해설을 그대로 씀).
+//  원리 설명은 개념 카드와 비유를 쓴다. 뉴스는 여기서 만들지 않는다(app/today.js 가 따로 찾아 붙임).
+(function (G) {
+  'use strict';
+
+  const SUBJECT_NAME = {
+    em: '전기자기학',
+    power: '전력공학',
+    machine: '전기기기',
+    circuit: '회로이론 및 제어공학',
+    code: '전기설비기술기준(KEC)',
+    ops: '수변전설비 실무',
+  };
+  const BY_WEEKDAY = { 1: 'em', 2: 'power', 3: 'machine', 4: 'circuit', 5: 'code', 6: 'ops', 0: 'ops' };
+  // 토·일 "수변전설비 실무": 보호계전기, 차단기, 단락전류, 변압기, 접지, 피뢰기, 역률 개선
+  const OPS = ['pw-relay', 'pw-pctz', 'pw-breaker', 'pw-neutral', 'pw-pfc', 'pw-surge', 'mc-tr-ratio', 'mc-tr-reg', 'mc-tr-parallel', 'mc-tr-eff', 'cd-earth', 'cd-pe', 'cd-overcurrent', 'cd-lightning'];
+  const MIN_FREQ = 10; // 기출에서 이 개수 이상 이어진 개념만 "자주 나오는" 개념으로 본다
+  const NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
+  const MON0 = Math.floor(Date.parse('2026-11-23T00:00:00Z') / 86400000); // 주 번호를 세는 기준 월요일
+
+  const dayNo = (dateStr) => Math.floor(Date.parse(dateStr + 'T00:00:00Z') / 86400000);
+  const mod = (a, n) => ((a % n) + n) % n;
+  const weekdayOf = (dateStr) => new Date(dateStr + 'T00:00:00Z').getUTCDay();
+  const freqOf = (cid) => (G.kgFreq && G.kgFreq.c && G.kgFreq.c[cid]) || 0;
+  const hasTpl = (cid) => G.templatesFor(cid).length > 0;
+
+  // 과목별 후보 개념(이름순으로 고정)
+  function pool(sid) {
+    let ids;
+    if (sid === 'ops') ids = OPS.filter((id) => G.conceptMap[id] && hasTpl(id));
+    else if (sid === 'code') ids = G.concepts.filter((c) => c.subject === 'code' && hasTpl(c.id)).map((c) => c.id);
+    else ids = G.concepts.filter((c) => c.subject === sid && hasTpl(c.id) && (G.kgFreq ? freqOf(c.id) >= MIN_FREQ : true)).map((c) => c.id);
+    return ids.sort();
+  }
+  // 한 과목의 고정된 섞은 순서(날짜와 무관): 이 순서대로 돌아가며 나온다
+  const order = (sid) => G.rng.create(G.rng.hashString('today-' + sid), 'order').shuffle(pool(sid));
+
+  function pick(dateStr) {
+    const sid = BY_WEEKDAY[weekdayOf(dateStr)];
+    const ord = order(sid);
+    const wk = Math.floor((dayNo(dateStr) - MON0) / 7);
+    const idx = sid === 'ops' ? wk * 2 + (weekdayOf(dateStr) === 0 ? 1 : 0) : wk;
+    const cid = ord[mod(idx, ord.length)];
+    return { sid, subject: SUBJECT_NAME[sid], cid, cycle: ord.length };
+  }
+
+  const seedOf = (dateStr, cid, i) => 1 + (G.rng.hashString(dateStr + ':' + cid + ':' + i) % 999983);
+
+  function explanationOf(q, maxSteps) {
+    const e = q.explain || {};
+    const steps = (e.steps || []).slice(0, maxSteps || 9).map((s, i) => NUMS[i] + ' ' + s);
+    return [e.conclusion || '', steps.join('\n')].filter(Boolean).join('\n');
+  }
+  const asProblem = (q, maxSteps) => ({ question: q.text, choices: q.choices.map((c) => c.label), answerIndex: q.answerIndex, explanation: explanationOf(q, maxSteps), svg: q.svg || '' });
+
+  function build(dateStr) {
+    const p = pick(dateStr);
+    const c = G.conceptMap[p.cid];
+    const tpls = G.rng.create(G.rng.hashString(dateStr), 'tpl:' + p.cid).shuffle(G.templatesFor(p.cid));
+    const main = G.generate(tpls[0].id, seedOf(dateStr, p.cid, 0));
+    const seen = new Set([main.text]);
+    const extras = [];
+    for (let i = 1; extras.length < 3; i++) {
+      let q = null;
+      for (let k = 0; k < 40 && !q; k++) {
+        const t = tpls[i % tpls.length];
+        const cand = G.generate(t.id, seedOf(dateStr, p.cid, i * 100 + k));
+        if (!seen.has(cand.text)) q = cand;
+      }
+      if (!q) q = G.generate(tpls[i % tpls.length].id, seedOf(dateStr, p.cid, i * 100 + 77));
+      seen.add(q.text);
+      extras.push(q);
+      if (i > 30) break;
+    }
+    const lesson = G.lessonFor ? G.lessonFor(p.cid) : null;
+    const e = main.explain || {};
+    const cnt = freqOf(p.cid);
+    const traps = (e.traps || []).filter(Boolean).slice(0, 2);
+    const principle = [c.card, c.analogy ? '쉬운 비유: ' + c.analogy : '', lesson && lesson.goal ? '이 유형의 목표: ' + lesson.goal : ''].filter(Boolean).join('\n\n');
+    const first = String(c.card || '').split(/(?<=[.!?])\s/)[0] || c.name;
+    return {
+      date: dateStr,
+      auto: true,
+      concept: { id: p.cid, name: c.name, count: cnt, total: G.kgFreq && G.kgFreq.meta ? G.kgFreq.meta.total : 0 },
+      subject: p.subject + ' · ' + c.name,
+      summary: '오늘의 기출 유형: ' + c.name + '. ' + first,
+      news: [],
+      mainProblem: Object.assign(asProblem(main), { principle, keyPoints: traps.length ? traps : [first] }),
+      extraProblems: extras.slice(0, 3).map((q) => asProblem(q, 3)),
+    };
+  }
+
+  G.todayAuto = { build, pick, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
+})(globalThis.GISA);

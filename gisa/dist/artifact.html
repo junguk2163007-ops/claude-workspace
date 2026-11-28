@@ -4226,8 +4226,9 @@ a.today-src:hover {
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1795825690313,"label":"11/28 09:28"};</script>
-<script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[{"title":"[예시] 여기에 오늘의 전기 소식 제목 1을 적어 주세요","date":"2026-11-28","source":"예시(매체명)","url":"","summary":"이 칸은 예시야. 전기설비·수변전·전기안전·데이터센터 전력 관련 기사 한 건을 2~3문장으로 요약해서 넣어 줘. 이 파일(data/today-electric.json)이나 탭 맨 아래 '자료 바꾸기'로 매일 갈아끼우면 돼.","point":"현업 포인트: 그 소식이 현장 설비·점검·설계에 주는 의미를 한 줄로."},{"title":"[예시] 오늘의 전기 소식 제목 2","date":"2026-11-28","source":"예시(매체명)","url":"","summary":"뉴스는 앱이 가져오지 않아. 직접 고른 기사의 제목·날짜·출처·링크를 적고, 요약은 내 말로 다시 써 주면 좋아.","point":"현업 포인트: 점검 항목이나 법규·기준과 연결되면 더 좋아."},{"title":"[예시] 오늘의 전기 소식 제목 3","date":"2026-11-28","source":"예시(매체명)","url":"","summary":"출처 링크(url)를 넣으면 제목 아래에 매체명이 링크로 보여. 링크가 없으면 글자로만 보여.","point":"현업 포인트: 오늘의 문제 주제와 이어지는 뉴스면 가장 좋아."}],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
+<script>window.GISA_BUILD={"t":1795845218886,"label":"11/28 14:53"};</script>
+<script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
+<script>window.GISA_NEWS={};</script>
 <script>
 /* ── engine/core.js ── */
 // 전역 네임스페이스. 브라우저(단일 HTML)와 node(테스트) 양쪽에서 같은 파일을 그대로 쓴다.
@@ -26391,6 +26392,22 @@ a.today-src:hover {
     }
   }
 
+  // 공유 문서 하나를 읽는다(예: 매일 올라오는 뉴스 'news/2026-11-28'). 못 읽는 환경이면 null
+  async function readDoc(path, ms) {
+    try {
+      if (typeof window === 'undefined' || !window.claude || typeof window.claude.use !== 'function') return null;
+      const work = (async () => {
+        const db = await window.claude.use('db');
+        if (!db) return null;
+        const snap = await db.doc(path).get();
+        return snap && snap.exists ? snap.data() : null;
+      })();
+      return await Promise.race([work, new Promise((r) => setTimeout(() => r(null), ms || 3000))]);
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function init(h) {
     hooks = h;
     try {
@@ -26427,7 +26444,7 @@ a.today-src:hover {
     else set('off');
   }
 
-  G.sync = { userDoc, peek, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
+  G.sync = { userDoc, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
 })(globalThis.GISA);
 
 /* ── app/aiqa.js ── */
@@ -29035,6 +29052,15 @@ a.today-src:hover {
   G.changelog = [
     {
       date: '11/28',
+      title: '오늘의 전기: 매일 기출 유형이 바뀌어',
+      items: [
+        '오늘의 전기가 날짜만으로 저절로 채워져. 기출에서 자주 나온 개념(10문제 이상) 중 하나를 요일 과목 안에서 골라 카드를 만들어 — 한 과목의 개념을 한 바퀴 다 돌기 전에는 같은 개념이 다시 안 나와.',
+        '카드 위쪽에 "기출 3,102문제 중 이 유형이 N문제 나왔어" 가 보이고, 원리 설명·메인 문제·연습문제 3개 전부 그 개념으로 만들어(수치는 코드가 계산하고 날짜마다 같아서 어느 기기에서 열어도 같은 카드야).',
+        '관련 소식은 있는 날에만 올라와. 그날의 개념으로 검색해서 확인된 기사만 요약하고, 없으면 "찾지 못했어"라고 보여 줘. 소식 3건 예시는 없앴어.',
+      ],
+    },
+    {
+      date: '11/28',
       title: '이어보기 아이콘',
       items: [
         '머리글(홈 버튼 옆)에 책갈피 모양 "이어보기" 아이콘이 생겼어. 누르면 어느 기기에서든 마지막으로 열어 본 곳으로 바로 가 — 레슨·단락·문제 하나까지 그 자리 그대로야.',
@@ -29386,6 +29412,20 @@ a.today-src:hover {
     return /^https?:\/\/[^\s]+$/i.test(s) ? s : '';
   };
 
+  // 뉴스 목록 검사(최대 5건). 오늘의 뉴스는 자료 파일, 계정 문서(news/날짜), 내장 표 어디서 오든 같은 모양
+  function normalizeNews(list) {
+    const items = [];
+    const errors = [];
+    (Array.isArray(list) ? list : []).slice(0, 5).forEach((n, i) => {
+      const x = { title: str(n && n.title, 200), date: str(n && n.date, 20), source: str(n && n.source, 60), url: httpUrl(n && n.url), summary: str(n && n.summary, 700), point: str(n && n.point, 300) };
+      if (!x.title || !x.summary) errors.push('news[' + i + '] 에 title, summary 가 필요해.');
+      if (!x.source) errors.push('news[' + i + '] 에 source(매체명)가 필요해.');
+      if (!x.point) errors.push('news[' + i + '] 에 point(현업 포인트)가 필요해.');
+      items.push(x);
+    });
+    return { items, errors };
+  }
+
   // 검사 + 정리. 문제가 있으면 errors 에 사람이 읽을 말로 담고 ok=false.
   function normalize(raw) {
     const errors = [];
@@ -29395,15 +29435,11 @@ a.today-src:hover {
     if (!isDateStr(data.date)) bad('date 는 "2026-11-28" 같은 날짜여야 해.');
     if (!data.subject && isDateStr(data.date)) data.subject = subjectFor(data.date);
 
-    if (!Array.isArray(raw.news) || !raw.news.length) bad('news 에 뉴스가 1건 이상 있어야 해.');
+    if (raw.news != null && !Array.isArray(raw.news)) bad('news 는 목록이어야 해.');
     else {
-      raw.news.slice(0, 5).forEach((n, i) => {
-        const x = { title: str(n && n.title, 200), date: str(n && n.date, 20), source: str(n && n.source, 60), url: httpUrl(n && n.url), summary: str(n && n.summary, 700), point: str(n && n.point, 300) };
-        if (!x.title || !x.summary) bad('news[' + i + '] 에 title, summary 가 필요해.');
-        if (!x.source) bad('news[' + i + '] 에 source(매체명)가 필요해.');
-        if (!x.point) bad('news[' + i + '] 에 point(현업 포인트)가 필요해.');
-        data.news.push(x);
-      });
+      const r = normalizeNews(raw.news || []);
+      data.news = r.items;
+      r.errors.forEach(bad);
     }
 
     const mp = raw.mainProblem;
@@ -29455,14 +29491,45 @@ a.today-src:hover {
       return null;
     }
   }
-  // 지금 보여 줄 자료: 이 브라우저에서 바꾼 자료가 내장 자료보다 같거나 최신이면 그걸 쓴다
-  function current() {
+  // 지금 보여 줄 자료(오늘 한국 날짜 기준):
+  //  ① 이 브라우저에서 붙여넣은 자료가 오늘 날짜면 그것, ② 내장 JSON(data/today-electric.json)이 오늘 날짜면 그것,
+  //  ③ 아니면 자동 카드(app/today-auto.js: 요일 과목 안에서 기출 빈출 개념을 번갈아 고름)
+  function current(todayStr) {
+    const today = todayStr || kstToday();
     const b = builtin();
     const o = readOverride();
-    if (o && (!b.ok || o.data.date >= b.data.date)) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
+    if (o && o.data.date === today) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
+    if (b.ok && b.data.date === today) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
+    if (G.todayAuto) {
+      try {
+        return { ok: true, data: G.todayAuto.build(today), source: 'auto', builtinDate: b.ok ? b.data.date : '' };
+      } catch (e) {
+        /* 자동 카드를 못 만들면 아래로 */
+      }
+    }
+    if (o) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
     if (b.ok) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
     return { ok: false, errors: b.errors, source: 'builtin', builtinDate: '' };
   }
+  // 그날의 뉴스: ① 자료에 직접 적은 것, ② 계정 문서 news/<날짜>(매일 알아서 찾아 올리는 곳), ③ 내장 표(window.GISA_NEWS)
+  async function newsFor(data) {
+    if (data.news && data.news.length) return { items: data.news, from: 'card' };
+    const clean = (list) => normalizeNews(list).items.filter((x) => x.title && x.summary && x.source && x.point);
+    if (G.sync && G.sync.readDoc) {
+      const d = await G.sync.readDoc('news/' + data.date, 3500);
+      if (d && Array.isArray(d.items)) {
+        const items = clean(d.items);
+        if (items.length) return { items, from: 'db' };
+      }
+    }
+    const built = typeof window !== 'undefined' && window.GISA_NEWS && window.GISA_NEWS[data.date];
+    if (built) {
+      const items = clean(built.items || built);
+      if (items.length) return { items, from: 'builtin' };
+    }
+    return { items: [], from: 'none' };
+  }
+
   // 붙여넣은 JSON 글을 검사해서 저장. 실패하면 { ok:false, errors }
   function importText(text) {
     let raw;
@@ -29488,7 +29555,106 @@ a.today-src:hover {
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+})(globalThis.GISA);
+
+/* ── app/today-auto.js ── */
+// "오늘의 전기" 자동 카드: 날짜만 알면 어느 기기에서든 같은 카드를 만든다.
+//  1) 요일마다 과목이 정해져 있다(월 전기자기학 · 화 전력공학 · 수 전기기기 · 목 회로이론·제어 · 금 기술기준 · 토·일 수변전설비 실무).
+//  2) 그 과목에서 기출에 자주 나온 개념(기출 10문제 이상)만 모아 섞은 순서(날짜와 무관한 고정 섞기)로 주마다 하나씩 고른다 → 한 바퀴를 다 돌기 전에는 같은 개념이 안 나온다.
+//  3) 그 개념의 문제 템플릿으로 메인 문제 1개와 연습문제 3개를 날짜 시드로 만든다(정답은 코드로 계산, 해설은 앱의 4단 해설을 그대로 씀).
+//  원리 설명은 개념 카드와 비유를 쓴다. 뉴스는 여기서 만들지 않는다(app/today.js 가 따로 찾아 붙임).
+(function (G) {
+  'use strict';
+
+  const SUBJECT_NAME = {
+    em: '전기자기학',
+    power: '전력공학',
+    machine: '전기기기',
+    circuit: '회로이론 및 제어공학',
+    code: '전기설비기술기준(KEC)',
+    ops: '수변전설비 실무',
+  };
+  const BY_WEEKDAY = { 1: 'em', 2: 'power', 3: 'machine', 4: 'circuit', 5: 'code', 6: 'ops', 0: 'ops' };
+  // 토·일 "수변전설비 실무": 보호계전기, 차단기, 단락전류, 변압기, 접지, 피뢰기, 역률 개선
+  const OPS = ['pw-relay', 'pw-pctz', 'pw-breaker', 'pw-neutral', 'pw-pfc', 'pw-surge', 'mc-tr-ratio', 'mc-tr-reg', 'mc-tr-parallel', 'mc-tr-eff', 'cd-earth', 'cd-pe', 'cd-overcurrent', 'cd-lightning'];
+  const MIN_FREQ = 10; // 기출에서 이 개수 이상 이어진 개념만 "자주 나오는" 개념으로 본다
+  const NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦'];
+  const MON0 = Math.floor(Date.parse('2026-11-23T00:00:00Z') / 86400000); // 주 번호를 세는 기준 월요일
+
+  const dayNo = (dateStr) => Math.floor(Date.parse(dateStr + 'T00:00:00Z') / 86400000);
+  const mod = (a, n) => ((a % n) + n) % n;
+  const weekdayOf = (dateStr) => new Date(dateStr + 'T00:00:00Z').getUTCDay();
+  const freqOf = (cid) => (G.kgFreq && G.kgFreq.c && G.kgFreq.c[cid]) || 0;
+  const hasTpl = (cid) => G.templatesFor(cid).length > 0;
+
+  // 과목별 후보 개념(이름순으로 고정)
+  function pool(sid) {
+    let ids;
+    if (sid === 'ops') ids = OPS.filter((id) => G.conceptMap[id] && hasTpl(id));
+    else if (sid === 'code') ids = G.concepts.filter((c) => c.subject === 'code' && hasTpl(c.id)).map((c) => c.id);
+    else ids = G.concepts.filter((c) => c.subject === sid && hasTpl(c.id) && (G.kgFreq ? freqOf(c.id) >= MIN_FREQ : true)).map((c) => c.id);
+    return ids.sort();
+  }
+  // 한 과목의 고정된 섞은 순서(날짜와 무관): 이 순서대로 돌아가며 나온다
+  const order = (sid) => G.rng.create(G.rng.hashString('today-' + sid), 'order').shuffle(pool(sid));
+
+  function pick(dateStr) {
+    const sid = BY_WEEKDAY[weekdayOf(dateStr)];
+    const ord = order(sid);
+    const wk = Math.floor((dayNo(dateStr) - MON0) / 7);
+    const idx = sid === 'ops' ? wk * 2 + (weekdayOf(dateStr) === 0 ? 1 : 0) : wk;
+    const cid = ord[mod(idx, ord.length)];
+    return { sid, subject: SUBJECT_NAME[sid], cid, cycle: ord.length };
+  }
+
+  const seedOf = (dateStr, cid, i) => 1 + (G.rng.hashString(dateStr + ':' + cid + ':' + i) % 999983);
+
+  function explanationOf(q, maxSteps) {
+    const e = q.explain || {};
+    const steps = (e.steps || []).slice(0, maxSteps || 9).map((s, i) => NUMS[i] + ' ' + s);
+    return [e.conclusion || '', steps.join('\n')].filter(Boolean).join('\n');
+  }
+  const asProblem = (q, maxSteps) => ({ question: q.text, choices: q.choices.map((c) => c.label), answerIndex: q.answerIndex, explanation: explanationOf(q, maxSteps), svg: q.svg || '' });
+
+  function build(dateStr) {
+    const p = pick(dateStr);
+    const c = G.conceptMap[p.cid];
+    const tpls = G.rng.create(G.rng.hashString(dateStr), 'tpl:' + p.cid).shuffle(G.templatesFor(p.cid));
+    const main = G.generate(tpls[0].id, seedOf(dateStr, p.cid, 0));
+    const seen = new Set([main.text]);
+    const extras = [];
+    for (let i = 1; extras.length < 3; i++) {
+      let q = null;
+      for (let k = 0; k < 40 && !q; k++) {
+        const t = tpls[i % tpls.length];
+        const cand = G.generate(t.id, seedOf(dateStr, p.cid, i * 100 + k));
+        if (!seen.has(cand.text)) q = cand;
+      }
+      if (!q) q = G.generate(tpls[i % tpls.length].id, seedOf(dateStr, p.cid, i * 100 + 77));
+      seen.add(q.text);
+      extras.push(q);
+      if (i > 30) break;
+    }
+    const lesson = G.lessonFor ? G.lessonFor(p.cid) : null;
+    const e = main.explain || {};
+    const cnt = freqOf(p.cid);
+    const traps = (e.traps || []).filter(Boolean).slice(0, 2);
+    const principle = [c.card, c.analogy ? '쉬운 비유: ' + c.analogy : '', lesson && lesson.goal ? '이 유형의 목표: ' + lesson.goal : ''].filter(Boolean).join('\n\n');
+    const first = String(c.card || '').split(/(?<=[.!?])\s/)[0] || c.name;
+    return {
+      date: dateStr,
+      auto: true,
+      concept: { id: p.cid, name: c.name, count: cnt, total: G.kgFreq && G.kgFreq.meta ? G.kgFreq.meta.total : 0 },
+      subject: p.subject + ' · ' + c.name,
+      summary: '오늘의 기출 유형: ' + c.name + '. ' + first,
+      news: [],
+      mainProblem: Object.assign(asProblem(main), { principle, keyPoints: traps.length ? traps : [first] }),
+      extraProblems: extras.slice(0, 3).map((q) => asProblem(q, 3)),
+    };
+  }
+
+  G.todayAuto = { build, pick, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
 })(globalThis.GISA);
 
 /* ── app/todayui.js ── */
@@ -29533,7 +29699,7 @@ a.today-src:hover {
   }
 
   // 정답 보기 버튼 하나 = 문제 하나. 열기 전에는 정답이 화면에도 문서에도 없다(흐린 막대만 보임).
-  function extraCard(h, e, i) {
+  function extraCard(h, e, i, auto) {
     const open = { v: false };
     const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true });
     const mask = h('div', { class: 'today-mask', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
@@ -29557,7 +29723,7 @@ a.today-src:hover {
       btn.setAttribute('aria-expanded', String(open.v));
       btn.textContent = open.v ? '정답 숨기기' : '정답 보기';
     };
-    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
+    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), auto && e.svg ? h('div', { class: 'figure', html: e.svg }) : null, list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
     return card;
   }
 
@@ -29597,6 +29763,21 @@ a.today-src:hover {
     );
   }
 
+  // 소식은 늦게 도착할 수 있어서 자리를 먼저 잡아 두고, 찾으면 채운다. 없는 날은 없다고 알려 준다("있다면" 올라오는 소식).
+  function newsBox(h, d) {
+    const box = h('div', { class: 'today-news-list', id: 'today-news-list' }, h('p', { class: 'muted small today-news-wait' }, '관련 소식을 찾는 중…'));
+    G.today.newsFor(d).then((r) => {
+      if (!box.isConnected) return;
+      box.textContent = '';
+      if (!r.items.length) {
+        box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '오늘은 ' + (d.concept ? '"' + d.concept.name + '"' : '이 주제') + '와 이어지는 새 소식을 따로 찾지 못했어. 챙길 만한 소식이 있는 날에만 올라와.'));
+        return;
+      }
+      r.items.forEach((n, i) => box.append(newsCard(h, n, i)));
+    });
+    return box;
+  }
+
   function render(root, h, rerender) {
     const cur = G.today.current();
     const wrap = h('div', { class: 'today', id: 'today' });
@@ -29611,12 +29792,13 @@ a.today-src:hover {
 
     put(wrap, 
       h('div', { class: 'today-head' }, h('h2', null, '오늘의 전기'), h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+      d.concept && d.concept.count ? h('p', { class: 'muted small', id: 'today-type' }, '기출 ' + d.concept.total.toLocaleString('en-US') + '문제 중 이 유형이 ' + d.concept.count + '문제 나왔어. 기출에 자주 나오는 개념을 요일 과목 안에서 번갈아 골라.') : null,
       d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
       d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,
       cur.source === 'imported' ? h('p', { class: 'muted small' }, '이 브라우저에서 바꾼 자료를 보고 있어.') : null,
 
       // ── 블록 1: 소식 ──
-      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), ...d.news.map((n, i) => newsCard(h, n, i))),
+      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), newsBox(h, d)),
       h('hr', { class: 'today-divider' }),
 
       // ── 블록 2: 문제 ──
@@ -29625,24 +29807,24 @@ a.today-src:hover {
         { class: 'today-block', id: 'today-quiz' },
         h('h3', { class: 'today-h3' }, '오늘의 전기기사 문제'),
         h('p', { class: 'muted small' }, '오늘의 과목: ' + (d.subject || expect)),
-        mainCard(h, d.mainProblem),
+        mainCard(h, d.mainProblem, d.auto),
         d.extraProblems.length ? h('h4', { class: 'today-h4' }, '더 연습해 보기 · ' + d.extraProblems.length + '문제') : null,
         h('p', { class: 'muted small' }, d.extraProblems.length ? '문제만 먼저 보여. 풀어 본 다음 "정답 보기"를 눌러 확인해.' : ''),
-        ...d.extraProblems.map((e, i) => extraCard(h, e, i))
+        ...d.extraProblems.map((e, i) => extraCard(h, e, i, d.auto))
       ),
       toolsBox(h, rerender)
     );
   }
 
   // 메인 문제: ① 원리 → ② 문제 → 구분선 → ③ 정답·풀이·핵심 개념, 모두 펼쳐서 보여 준다.
-  function mainCard(h, p) {
+  function mainCard(h, p, auto) {
     return h(
       'article',
       { class: 'today-main', id: 'today-main' },
       h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '1'), h('b', null, '원리부터')),
       h('div', { class: 'today-principle' }, ...paras(h, p.principle)),
       h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '2'), h('b', null, '문제')),
-      h('div', { class: 'today-question' }, ...paras(h, p.question, 'today-qtext'), choiceList(h, p.choices, p.answerIndex, true)),
+      h('div', { class: 'today-question' }, ...paras(h, p.question, 'today-qtext'), auto && p.svg ? h('div', { class: 'figure', html: p.svg }) : null, choiceList(h, p.choices, p.answerIndex, true)),
       h('hr', { class: 'today-sep' }),
       h('div', { class: 'today-step' }, h('span', { class: 'today-stepno ok' }, '3'), h('b', null, '정답과 풀이')),
       h('p', { class: 'today-answer', id: 'today-main-answer' }, h('b', null, '정답'), ' ', NUMS[p.answerIndex] + ' ' + p.choices[p.answerIndex]),

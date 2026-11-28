@@ -123,6 +123,22 @@
     }
   }
 
+  // 공유 문서 하나를 읽는다(예: 매일 올라오는 뉴스 'news/2026-11-28'). 못 읽는 환경이면 null
+  async function readDoc(path, ms) {
+    try {
+      if (typeof window === 'undefined' || !window.claude || typeof window.claude.use !== 'function') return null;
+      const work = (async () => {
+        const db = await window.claude.use('db');
+        if (!db) return null;
+        const snap = await db.doc(path).get();
+        return snap && snap.exists ? snap.data() : null;
+      })();
+      return await Promise.race([work, new Promise((r) => setTimeout(() => r(null), ms || 3000))]);
+    } catch (e) {
+      return null;
+    }
+  }
+
   async function init(h) {
     hooks = h;
     try {
@@ -159,5 +175,5 @@
     else set('off');
   }
 
-  G.sync = { userDoc, peek, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
+  G.sync = { userDoc, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
 })(globalThis.GISA);
