@@ -384,6 +384,115 @@
         .catch(() => (cloudLast = ''));
     }, 1500);
   }
+  // ───────── 마지막으로 연 곳(기기가 바뀌어도 이어서) ─────────
+  // 머리글의 "이어보기" 아이콘이 쓴다. 내가 직접 다른 화면으로 옮겼을 때만 계정 문서 'last' 에 적어서,
+  // 새 기기가 열리며 자기 화면을 복원하는 것이 다른 기기의 기록을 덮어쓰지 않게 한다.
+  const DEV_KEY = 'gisa-dev';
+  function devInfo() {
+    let d = lsGet(DEV_KEY);
+    if (!d || !d.id) {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+      const mobile = !!(navigator.userAgentData && navigator.userAgentData.mobile) || /Mobi|Android|iPhone/i.test(ua);
+      d = { id: Math.random().toString(36).slice(2, 8), n: /iPad|Tablet/i.test(ua) ? '태블릿' : mobile ? '폰' : 'PC' };
+      lsSet(DEV_KEY, d);
+    }
+    return d;
+  }
+  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
+  function pageLabel() {
+    const t = TAB_NAME[view.tab] || '';
+    if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) return t + ' · ' + G.lessonMap[view.lessonId].title;
+    if (view.tab === 'units' && view.unitCid && G.conceptMap[view.unitCid]) return t + ' · ' + G.conceptMap[view.unitCid].name;
+    if (view.tab === 'units' && view.restTopic) return t + ' · 단락 없는 기출';
+    if (view.tab === 'practice') {
+      if (view.mode === 'kigeum') return '기출 CBT 반복';
+      if (view.mode === 'exam') return '모의고사';
+      if (view.mode === 'drill' && view.drill && G.conceptMap[view.drill.cid]) return t + ' · ' + G.conceptMap[view.drill.cid].name + ' 반복';
+      if (view.mode === 'review') return '복습 문제';
+      if (view.q && G.conceptMap[view.q.conceptId]) return t + ' · ' + G.conceptMap[view.q.conceptId].name;
+    }
+    return t;
+  }
+  // 같은 "자리"인지 비교하는 열쇠(스크롤 위치·시각은 빼고)
+  const pageKeyOf = (r) => JSON.stringify([r.tab, r.lessonId || null, r.unitCid || null, r.unitSubject || null, r.q || null, r.mode || null, r.kg && r.kg.id ? r.kg.id : null, r.rt ? r.rt.id || r.rt.s : null, r.drill ? r.drill.cid + ':' + (r.drill.pid || '') : null]);
+  let bootKey = null; // 앱이 열릴 때 복원된 자리(이 자리에 그대로 있는 동안은 계정에 안 적음)
+  let bootKeyPending = false;
+  let moved = false;
+  let lastTimer = null;
+  let lastWritten = '';
+  function cloudSaveLast(rec) {
+    if (!G.sync || !G.sync.userDoc || S.settings.syncOn === false) return;
+    const doc = G.sync.userDoc('last');
+    if (!doc) return;
+    const key = pageKeyOf(rec) + '|' + Math.round((rec.y || 0) / 200);
+    if (key === lastWritten) return;
+    clearTimeout(lastTimer);
+    lastTimer = setTimeout(() => {
+      lastWritten = key;
+      const d = devInfo();
+      Promise.resolve()
+        .then(() => doc.set(Object.assign({}, rec, { t: Date.now(), dev: d.id, dn: d.n, lbl: pageLabel() })))
+        .then(() => {
+          resume.rec = null; // 내가 방금 적은 것이니, 다음에 다시 읽을 때 새로 가져온다
+          paintResume();
+        })
+        .catch(() => (lastWritten = ''));
+    }, 1500);
+  }
+  // 계정에 적힌 "마지막으로 연 곳"(다른 기기가 적었을 수도 있음)을 읽어 두고, 머리글 아이콘에 표시한다
+  const resume = { rec: null, busy: false };
+  const nowRec = () => ({ tab: view.tab, lessonId: view.lessonId, unitCid: view.unitCid, unitSubject: view.unitSubject, q: view.tab === 'practice' && view.q ? view.q.key : null, mode: view.tab === 'practice' ? view.mode : null, kg: view.tab === 'practice' && view.mode === 'kigeum' && view.kg && view.kg.q ? { id: view.kg.q.id } : null, rt: view.tab === 'units' && !view.unitCid ? view.restTopic : null, drill: view.mode === 'drill' ? view.drill : null });
+  const resumeNew = () => !!(resume.rec && resume.rec.dev !== devInfo().id && pageKeyOf(resume.rec) !== pageKeyOf(nowRec()));
+  function paintResume() {
+    const b = document.getElementById('resume-btn');
+    if (!b) return;
+    const r = resume.rec;
+    b.classList.toggle('has-new', resumeNew());
+    b.title = r && r.lbl ? '이어보기: ' + r.lbl + (r.dn ? ' (' + r.dn + '에서 마지막으로 연 곳)' : '') : '마지막으로 열어 본 곳으로 이어보기';
+    b.setAttribute('aria-label', b.title);
+  }
+  async function refreshResume() {
+    if (resume.busy || !G.sync || !G.sync.peek || S.settings.syncOn === false) return null;
+    resume.busy = true;
+    try {
+      const r = await G.sync.peek('last', 2500);
+      if (r && typeof r === 'object' && r.tab) resume.rec = r;
+    } finally {
+      resume.busy = false;
+    }
+    paintResume();
+    return resume.rec;
+  }
+  // 그 자리로 옮기기(앱이 열릴 때 보던 화면을 되살리는 것과 같은 방식)
+  function jumpTo(rec) {
+    const go = () => {
+      restoring = true;
+      Object.assign(view, { lessonId: null, unitCid: null, restTopic: null, mode: 'normal', drill: null, kg: null, basics: null, resetArmed: false, ulogOpen: false, ulogItems: {} });
+      const back = restoreView(rec);
+      if (back && back.kg && back.kg.id && KG() && KG().get(back.kg.id)) {
+        const q = KG().get(back.kg.id);
+        view.mode = 'kigeum';
+        view.kg = { filter: Object.assign({ s: 0, cid: null, from: 0 }, back.kg.f || {}), q, answered: !!back.kg.a, chosen: typeof back.kg.c === 'number' ? back.kg.c : -1, expl: null };
+        if (view.kg.answered) kgxLoad(q, view.kg.chosen);
+      } else if (view.tab === 'practice' && !view.q) nextQuestion();
+      render();
+      restoring = false;
+      window.scrollTo(0, (back && back.y) || 0);
+      if (back && back.y) setTimeout(() => window.scrollTo(0, back.y), 60);
+      rememberView();
+    };
+    if (((rec.kg && rec.kg.id) || rec.rt) && G.kigeum) G.kigeum.load().then(go, go);
+    else go();
+  }
+  async function resumeLast() {
+    if (S.settings.syncOn === false) return toast('계정 동기화가 꺼져 있어서 이어보기를 쓸 수 없어. 설정에서 켜 줘.');
+    const r = await refreshResume();
+    if (!r) return toast('아직 마지막으로 연 곳 기록이 없어. 몇 군데 열어 보면 기록되고, 다른 기기에서도 이어져.');
+    if (pageKeyOf(r) === pageKeyOf(nowRec())) return toast('지금 있는 곳이 마지막으로 연 곳이야' + (r.lbl ? ' · ' + r.lbl : ''));
+    jumpTo(r);
+    toast('이어서 볼게 · ' + (r.lbl || '마지막으로 연 곳') + (r.dn && r.dev !== devInfo().id ? ' (' + r.dn + '에서 연 곳)' : ''));
+  }
+
   function rememberView() {
     if (restoring || booting) return;
     const rec = {
@@ -405,6 +514,12 @@
     };
     lsSet(VIEW_KEY, rec);
     cloudSaveView(rec);
+    const pk = pageKeyOf(rec);
+    if (bootKeyPending) {
+      bootKey = pk;
+      bootKeyPending = false;
+    } else if (pk !== bootKey) moved = true;
+    if (moved) cloudSaveLast(rec);
   }
   // 불러온 값이 지금 데이터와 맞을 때만 복원(없어진 레슨·문제는 무시)
   function restoreView(rec) {
@@ -551,6 +666,15 @@
             'aria-label': '처음 화면으로',
             onclick: goHome,
             html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.8V20h4.5v-5.5h4V20h4.5V9.8"/></svg>',
+          }),
+          h('button', {
+            class: 'resume-btn' + (resumeNew() ? ' has-new' : ''),
+            id: 'resume-btn',
+            type: 'button',
+            title: resume.rec && resume.rec.lbl ? '이어보기: ' + resume.rec.lbl : '마지막으로 열어 본 곳으로 이어보기',
+            'aria-label': '마지막으로 열어 본 곳으로 이어보기',
+            onclick: resumeLast,
+            html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1z"/><path d="m10.2 8.2 4 2.3-4 2.3z" fill="currentColor"/></svg>',
           }),
           buildStamp(),
           h('span', { class: 'streak', title: '현재 연속 정답' }, '연속 ' + S.streak.cur, h('span', { class: 'syncdot', id: 'sync-dot' })),
@@ -2995,7 +3119,9 @@
     if (back && back.exam && G.exam && G.exam.cur.load() && G.exam.remaining(G.exam.cur.load()) > 0) startExam(true);
     if (back && back.y) setTimeout(() => window.scrollTo(0, back.y), 60);
     announceUpdate();
+    bootKeyPending = true;
     rememberView();
+    setTimeout(refreshResume, 2500);
   }
 
   // 배경: 천천히 흘러가는 3상 교류 파형(120°씩 어긋난 사인파 세 개)과 은은한 빛무리. 글을 가리지 않게 아주 옅게 깐다.
@@ -3068,6 +3194,12 @@
         },
       });
     }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !booting) refreshResume();
+    });
+    setInterval(() => {
+      if (!document.hidden && !booting) refreshResume();
+    }, 120000);
     if (G.aiTutor) {
       G.aiTutor.mountSide(aiContext);
       G.aiTutor.onReady(() => render());

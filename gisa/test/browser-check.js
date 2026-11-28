@@ -1505,6 +1505,58 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-17u. 이어보기 아이콘: 다른 기기에서 마지막으로 연 곳으로 ──
+  {
+    const server = new Map();
+    const errors = [];
+    const device = async (seedTab) => {
+      const ctx = await browser.newContext(Object.assign({ colorScheme: 'light' }, iphone));
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      if (seedTab) await ctx.addInitScript((t) => { try { if (!localStorage.getItem('gisa-view')) localStorage.setItem('gisa-view', JSON.stringify({ tab: t, t: Date.now() })); } catch (e) { /* 무시 */ } }, seedTab);
+      await ctx.exposeFunction('__dbGet', async (p) => (server.has(p) ? JSON.parse(JSON.stringify(server.get(p))) : null));
+      await ctx.exposeFunction('__dbSet', async (p, d) => {
+        server.set(p, d);
+      });
+      await ctx.addInitScript(() => {
+        const db = { doc: (path) => ({ get: async () => { const v = await window.__dbGet(path); return { exists: v !== null, data: () => v || undefined }; }, set: async (d) => window.__dbSet(path, JSON.parse(JSON.stringify(d))) }) };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u-resume' } : null) };
+      });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#resume-btn');
+      await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
+      return { ctx, page };
+    };
+    check(true, '이어보기 준비');
+    const A = await device();
+    check(await A.page.isVisible('#resume-btn'), '머리글에 이어보기 아이콘');
+    await A.page.evaluate(() => GISA.ui._openLesson(GISA.lessons[2].id));
+    const lessonId = await A.page.evaluate(() => GISA.lessons[2].id);
+    await A.page.waitForFunction(() => document.querySelector('.lesson'), null, { timeout: 5000 });
+    await A.page.waitForTimeout(2200);
+    const last = () => server.get('data/users/u-resume/last');
+    check(last() && last().lessonId === lessonId && last().tab === 'learn' && last().dn && last().lbl.startsWith('배우기 · '), '직접 옮겨 간 자리가 계정에 "마지막으로 연 곳"으로 적힘: ' + JSON.stringify(last() && last().lbl));
+    await A.page.click('#resume-btn');
+    check(await A.page.isVisible('.toast:has-text("지금 있는 곳")'), '이미 그 자리면 "지금 있는 곳이 마지막"이라고 알려 줌');
+
+    // 새 기기 B: 열릴 때 자기 화면을 복원해도 A의 기록을 덮어쓰지 않음
+    const t0 = last().t;
+    const B = await device('stats'); // B는 예전에 기록 탭에서 닫았던 기기
+    await B.page.waitForTimeout(3600);
+    check(last().t === t0 && last().lessonId === lessonId, 'B가 열려도 마지막으로 연 곳 기록이 그대로');
+    check((await B.page.evaluate(() => GISA.ui._view.lessonId)) !== lessonId, 'B는 처음엔 자기 화면에 있음');
+    check(await B.page.evaluate(() => document.getElementById('resume-btn').classList.contains('has-new')), '다른 기기에서 연 곳이 있으면 아이콘에 점이 켜짐');
+    await B.page.click('#resume-btn');
+    await B.page.waitForFunction((id) => GISA.ui._view.lessonId === id, lessonId, { timeout: 5000 });
+    check((await B.page.evaluate(() => GISA.ui._view.tab)) === 'learn' && (await B.page.isVisible('.lesson')), '아이콘을 누르면 A에서 마지막으로 연 레슨으로 이동');
+    check(await B.page.isVisible('.toast:has-text("이어서 볼게")'), '"이어서 볼게" 안내');
+    check(!(await B.page.evaluate(() => document.getElementById('resume-btn').classList.contains('has-new'))), '이동하고 나면 점이 꺼짐');
+    check(errors.length === 0, '이어보기 오류: ' + errors.join(' | '));
+    await A.ctx.close();
+    await B.ctx.close();
+  }
+
   // ── 2-17z. 오늘의 전기 탭 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'light' });
