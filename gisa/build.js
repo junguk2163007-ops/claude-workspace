@@ -29,6 +29,16 @@ const KST = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2
 const BUILD_LABEL = KST.month + '/' + KST.day + ' ' + (KST.hour === '24' ? '00' : KST.hour) + ':' + KST.minute;
 const BUILD_SCRIPT = '<script>window.GISA_BUILD=' + JSON.stringify({ t: NOW.getTime(), label: BUILD_LABEL }) + ';</script>\n';
 
+// "오늘의 전기" 탭 자료: data/today-electric.json 을 매일 갈아끼우고 다시 빌드한다(뉴스는 앱이 가져오지 않음).
+let todayJson = null;
+try {
+  todayJson = JSON.parse(read('data/today-electric.json'));
+} catch (e) {
+  console.error('data/today-electric.json 을 읽지 못했어: ' + e.message);
+  process.exit(1);
+}
+const TODAY_SCRIPT = '<script>window.GISA_TODAY=' + JSON.stringify(todayJson).replace(/</g, '\\u003c') + ';</script>\n';
+
 const body =
   '<header class="appbar" id="bar"></header>\n' +
   '<main><div class="wrap" id="view"></div></main>\n' +
@@ -36,6 +46,7 @@ const body =
   '<aside id="side" aria-label="AI에게 묻기"></aside>\n' +
   '<noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>\n' +
   BUILD_SCRIPT +
+  TODAY_SCRIPT +
   '<script>\n' + js + '\n</script>\n';
 
 const index =

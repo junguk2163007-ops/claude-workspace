@@ -179,12 +179,20 @@ button:disabled {
   display: flex;
   gap: 6px;
   margin-top: 8px;
+  /* 탭이 일곱 개라 좁은 화면에서는 옆으로 밀어서 본다(지금 보는 탭은 자동으로 가운데로 옴) */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-bottom: 8px;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 /* 탭마다 테두리 있는 버튼 모양: 지금 보는 탭은 색이 꽉 차서 한눈에 구분됨 */
 .tab {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
-  padding: 11px 3px;
+  padding: 11px 12px;
   border: 1.5px solid var(--line);
   border-radius: 11px;
   background: var(--surface-2);
@@ -199,7 +207,7 @@ button:disabled {
   border-color: var(--accent);
 }
 .tab#tab-practice {
-  flex: 1.6; /* "∞ 문제풀이"는 다른 탭보다 글자가 길어서 조금 더 넓게 */
+  flex: 1.3 0 auto;
 }
 @media (max-width: 430px) {
   .tabs {
@@ -207,17 +215,8 @@ button:disabled {
   }
   .tab {
     font-size: 15px;
-    padding: 10px 1px;
+    padding: 10px 11px;
     letter-spacing: -0.4px;
-  }
-}
-@media (max-width: 360px) {
-  .tab {
-    font-size: 13.5px;
-    letter-spacing: -0.5px;
-  }
-  .tab#tab-practice {
-    flex: 2;
   }
 }
 .tab[aria-selected="true"] {
@@ -3868,4 +3867,306 @@ body.side-dragging {
 }
 .ai-presets {
   gap: 6px;
+}
+
+/* ── 오늘의 전기 탭 ── */
+.today {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.today-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.today-day {
+  font-weight: 700;
+  color: var(--muted);
+}
+.today-summary {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--gold-soft);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.today-block {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.today-h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(19px * var(--fs, 1));
+  letter-spacing: -0.01em;
+}
+.today-h4 {
+  margin: 10px 0 0;
+  font-size: calc(16px * var(--fs, 1));
+}
+.today-news {
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.today-news-title {
+  margin: 0;
+  font-size: calc(17px * var(--fs, 1));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.today-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: calc(13px * var(--fs, 1));
+  color: var(--muted);
+}
+.today-src {
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+}
+a.today-src:hover {
+  text-decoration: underline;
+}
+.today-p,
+.today-qtext {
+  margin: 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.today-point {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: calc(14.5px * var(--fs, 1));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.today-point b {
+  color: var(--accent);
+}
+.today-divider {
+  width: 100%;
+  height: 0;
+  margin: 14px 0 6px;
+  border: 0;
+  border-top: 2px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--gold), transparent) 1;
+}
+.today-main {
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.today-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: calc(15px * var(--fs, 1));
+}
+.today-stepno {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--grad-accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+.today-stepno.ok {
+  background: var(--ok);
+  color: var(--surface);
+}
+.today-principle,
+.today-question,
+.today-expl {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.today-principle {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.today-qtext {
+  font-weight: 600;
+}
+.today-choices {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.today-choices li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  transition: background-color 0.25s, border-color 0.25s;
+}
+.today-no {
+  flex: none;
+  color: var(--accent);
+  font-weight: 800;
+}
+.today-choices li.is-correct {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.today-choices li.is-correct .today-no {
+  color: var(--ok);
+}
+.today-sep {
+  width: 100%;
+  margin: 8px 0 2px;
+  border: 0;
+  border-top: 2px dashed var(--line);
+}
+.today-answer {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.today-key {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--gold-soft);
+}
+.today-key ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.today-extra {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.today-q {
+  display: grid;
+  gap: 8px;
+}
+.today-q .tag {
+  justify-self: start;
+}
+/* 정답을 보기 전: 흐린 막대만 보임. 누르면 흐림이 걷히며 펼쳐짐 */
+.today-mask {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  filter: blur(5px);
+  opacity: 0.7;
+  user-select: none;
+}
+.today-mask i {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--line);
+}
+.today-mask i:nth-child(2) {
+  width: 78%;
+}
+.today-mask i:nth-child(3) {
+  width: 54%;
+}
+.today-ans {
+  display: grid;
+  gap: 8px;
+}
+.today-ans:not([hidden]) {
+  animation: today-reveal 0.5s ease both;
+}
+@keyframes today-reveal {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+.today-reveal-row {
+  display: flex;
+}
+.today-extra.is-open {
+  border-color: color-mix(in srgb, var(--ok) 50%, var(--line));
+}
+.today-tools {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.today-tools textarea {
+  width: 100%;
+  min-height: 120px;
+  font-family: var(--font-mono);
+  font-size: calc(12.5px * var(--fs, 1));
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-ans:not([hidden]) {
+    animation: none;
+  }
+}
+
+.today-when .tag {
+  border-radius: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }

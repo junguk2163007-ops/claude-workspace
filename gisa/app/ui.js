@@ -410,7 +410,7 @@
   function restoreView(rec) {
     const r = rec || lsGet(VIEW_KEY);
     if (!r || typeof r !== 'object') return null;
-    const tabs = ['learn', 'units', 'practice', 'review', 'stats', 'settings'];
+    const tabs = ['learn', 'units', 'today', 'practice', 'review', 'stats', 'settings'];
     if (tabs.indexOf(r.tab) === -1) return null;
     view.tab = r.tab;
     if (r.unitSubject && G.subjects.some((x) => x.id === r.unitSubject)) view.unitSubject = r.unitSubject;
@@ -526,6 +526,7 @@
     const tabs = [
       ['learn', '배우기'],
       ['units', '과목별'],
+      ['today', '오늘의 전기'],
       ['practice', '∞ 문제풀이'],
       ['review', '복습'],
       ['stats', '기록'],
@@ -577,6 +578,10 @@
         )
       )
     );
+    // 탭이 좁은 화면을 넘치면 지금 보는 탭을 가운데로
+    const tb = bar.querySelector('.tabs');
+    const at = bar.querySelector('.tab[aria-selected="true"]');
+    if (tb && at && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = at.getBoundingClientRect().left - tb.getBoundingClientRect().left + tb.scrollLeft - (tb.clientWidth - at.offsetWidth) / 2;
     paintSyncDot();
   }
 
@@ -2509,6 +2514,11 @@
   }
 
   // ───────── 기록 탭 ─────────
+  // ───────── 오늘의 전기 탭 ─────────
+  function renderToday(root) {
+    if (G.todayUi) G.todayUi.render(root, h, render);
+  }
+
   function renderStats(root) {
     const recent = S.history.slice(-30);
     root.appendChild(
@@ -2897,7 +2907,7 @@
       const c = concept(view.unitCid);
       return { kind: 'unit', concept: c, points: G.pointsFor(c.id), label: '단락 · ' + c.name };
     }
-    const names = { learn: '배우기 목록', units: '과목별 단원 목록', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
+    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
     return { kind: 'general', label: names[view.tab] || '', stats: statsSummary() };
   }
 
@@ -2909,7 +2919,7 @@
     renderBar();
     const root = document.getElementById('view');
     root.textContent = '';
-    const fn = { learn: renderLearn, units: renderUnits, practice: renderPractice, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
+    const fn = { learn: renderLearn, units: renderUnits, today: renderToday, practice: renderPractice, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
     fn(root);
     if (G.mathUi) G.mathUi.typeset(root);
     if (G.wikiUi) G.wikiUi.link(root);

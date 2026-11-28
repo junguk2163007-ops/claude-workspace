@@ -1,0 +1,141 @@
+// "오늘의 전기" 탭의 자료 처리: 하루치 JSON(data/today-electric.json)을 읽고 검사하고, 요일별 과목을 알려 준다.
+//  - 기본 자료는 빌드할 때 window.GISA_TODAY 로 화면에 들어간다(뉴스는 앱이 가져오지 않고, 이 파일을 손으로 갈아끼운다).
+//  - 파일을 빌드해서 다시 올리지 않고도, 탭 맨 아래 "자료 바꾸기"에서 JSON 을 붙여넣어 이 브라우저의 자료를 바꿀 수 있다.
+//  - 형식: { date, summary, news:[{title,date,source,url,summary,point}], subject,
+//            mainProblem:{principle,question,choices[4],answerIndex,explanation,keyPoints[]},
+//            extraProblems:[{question,choices[4],answerIndex,explanation}] }
+(function (G) {
+  'use strict';
+
+  const OVERRIDE_KEY = 'gisa-today';
+  const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+  // 요일별 과목(일요일=0). 토·일은 수변전설비 실무.
+  const ROTATION = {
+    0: '수변전설비 실무(보호계전기·차단기·변압기·접지 등)',
+    1: '전기자기학',
+    2: '전력공학',
+    3: '전기기기',
+    4: '회로이론 및 제어공학',
+    5: '전기설비기술기준(KEC)',
+    6: '수변전설비 실무(보호계전기·차단기·변압기·접지 등)',
+  };
+
+  const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+  const weekdayOf = (dateStr) => new Date(dateStr + 'T00:00:00Z').getUTCDay(); // 날짜 글자(한국 달력) 그대로의 요일
+  const subjectFor = (dateStr) => ROTATION[weekdayOf(dateStr)];
+  const kstToday = (now) => new Date((now == null ? Date.now() : now) + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const label = (dateStr) => {
+    const d = new Date(dateStr + 'T00:00:00Z');
+    return d.getUTCFullYear() + '년 ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 (' + WEEK[d.getUTCDay()] + ')';
+  };
+
+  const str = (v, max) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim().slice(0, max || 2000) : '');
+  const httpUrl = (u) => {
+    const s = str(u, 500);
+    return /^https?:\/\/[^\s]+$/i.test(s) ? s : '';
+  };
+
+  // 검사 + 정리. 문제가 있으면 errors 에 사람이 읽을 말로 담고 ok=false.
+  function normalize(raw) {
+    const errors = [];
+    const bad = (m) => errors.push(m);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['JSON 맨 바깥이 { } 객체여야 해.'] };
+    const data = { date: str(raw.date, 10), summary: str(raw.summary, 300), subject: str(raw.subject, 80), news: [], mainProblem: null, extraProblems: [] };
+    if (!isDateStr(data.date)) bad('date 는 "2026-11-28" 같은 날짜여야 해.');
+    if (!data.subject && isDateStr(data.date)) data.subject = subjectFor(data.date);
+
+    if (!Array.isArray(raw.news) || !raw.news.length) bad('news 에 뉴스가 1건 이상 있어야 해.');
+    else {
+      raw.news.slice(0, 5).forEach((n, i) => {
+        const x = { title: str(n && n.title, 200), date: str(n && n.date, 20), source: str(n && n.source, 60), url: httpUrl(n && n.url), summary: str(n && n.summary, 700), point: str(n && n.point, 300) };
+        if (!x.title || !x.summary) bad('news[' + i + '] 에 title, summary 가 필요해.');
+        if (!x.source) bad('news[' + i + '] 에 source(매체명)가 필요해.');
+        if (!x.point) bad('news[' + i + '] 에 point(현업 포인트)가 필요해.');
+        data.news.push(x);
+      });
+    }
+
+    const mp = raw.mainProblem;
+    if (!mp || typeof mp !== 'object') bad('mainProblem 이 필요해.');
+    else {
+      const p = { principle: str(mp.principle, 4000), question: str(mp.question, 1200), choices: [], answerIndex: mp.answerIndex, explanation: str(mp.explanation, 3000), keyPoints: [] };
+      if (!p.principle) bad('mainProblem.principle(원리 설명)이 필요해.');
+      if (!p.question) bad('mainProblem.question 이 필요해.');
+      if (!Array.isArray(mp.choices) || mp.choices.length !== 4 || !mp.choices.every((c) => str(c, 300))) bad('mainProblem.choices 는 글자 4개여야 해.');
+      else p.choices = mp.choices.map((c) => str(c, 300));
+      if (!Number.isInteger(p.answerIndex) || p.answerIndex < 0 || p.answerIndex > 3) bad('mainProblem.answerIndex 는 0~3 이어야 해.');
+      if (!p.explanation) bad('mainProblem.explanation(풀이)이 필요해.');
+      p.keyPoints = (Array.isArray(mp.keyPoints) ? mp.keyPoints : []).map((k) => str(k, 300)).filter(Boolean).slice(0, 4);
+      if (!p.keyPoints.length) bad('mainProblem.keyPoints(핵심 개념)가 1개 이상 필요해.');
+      data.mainProblem = p;
+    }
+
+    (Array.isArray(raw.extraProblems) ? raw.extraProblems : []).slice(0, 5).forEach((e, i) => {
+      const x = { question: str(e && e.question, 1200), choices: [], answerIndex: e && e.answerIndex, explanation: str(e && e.explanation, 1500) };
+      if (!x.question) bad('extraProblems[' + i + '] 에 question 이 필요해.');
+      if (!x.explanation) bad('extraProblems[' + i + '] 에 explanation(짧은 풀이)이 필요해.');
+      if (e && Array.isArray(e.choices) && e.choices.length) {
+        if (e.choices.length !== 4 || !e.choices.every((c) => str(c, 300))) bad('extraProblems[' + i + '].choices 는 글자 4개여야 해.');
+        else {
+          x.choices = e.choices.map((c) => str(c, 300));
+          if (!Number.isInteger(x.answerIndex) || x.answerIndex < 0 || x.answerIndex > 3) bad('extraProblems[' + i + '].answerIndex 는 0~3 이어야 해.');
+        }
+      }
+      data.extraProblems.push(x);
+    });
+    return { ok: errors.length === 0, errors, data };
+  }
+
+  // ───────── 불러오기 ─────────
+  const builtin = () => {
+    try {
+      return typeof window !== 'undefined' && window.GISA_TODAY ? normalize(window.GISA_TODAY) : { ok: false, errors: ['내장 자료가 없어.'] };
+    } catch (e) {
+      return { ok: false, errors: ['내장 자료를 읽지 못했어.'] };
+    }
+  };
+  function readOverride() {
+    try {
+      const raw = localStorage.getItem(OVERRIDE_KEY);
+      if (!raw) return null;
+      const r = normalize(JSON.parse(raw));
+      return r.ok ? r : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // 지금 보여 줄 자료: 이 브라우저에서 바꾼 자료가 내장 자료보다 같거나 최신이면 그걸 쓴다
+  function current() {
+    const b = builtin();
+    const o = readOverride();
+    if (o && (!b.ok || o.data.date >= b.data.date)) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
+    if (b.ok) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
+    return { ok: false, errors: b.errors, source: 'builtin', builtinDate: '' };
+  }
+  // 붙여넣은 JSON 글을 검사해서 저장. 실패하면 { ok:false, errors }
+  function importText(text) {
+    let raw;
+    try {
+      raw = JSON.parse(String(text || ''));
+    } catch (e) {
+      return { ok: false, errors: ['JSON 모양이 아니야. 따옴표·쉼표·중괄호를 확인해 줘.'] };
+    }
+    const r = normalize(raw);
+    if (!r.ok) return r;
+    try {
+      localStorage.setItem(OVERRIDE_KEY, JSON.stringify(raw));
+    } catch (e) {
+      return { ok: false, errors: ['이 브라우저에 저장하지 못했어(저장소가 막혀 있을 수 있어).'] };
+    }
+    return r;
+  }
+  function clearImported() {
+    try {
+      localStorage.removeItem(OVERRIDE_KEY);
+    } catch (e) {
+      /* 못 지워도 다음에 내장 자료가 최신이면 그게 쓰임 */
+    }
+  }
+
+  G.today = { ROTATION, WEEK, normalize, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+})(globalThis.GISA);

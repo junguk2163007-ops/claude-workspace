@@ -183,12 +183,20 @@ button:disabled {
   display: flex;
   gap: 6px;
   margin-top: 8px;
+  /* 탭이 일곱 개라 좁은 화면에서는 옆으로 밀어서 본다(지금 보는 탭은 자동으로 가운데로 옴) */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-bottom: 8px;
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 /* 탭마다 테두리 있는 버튼 모양: 지금 보는 탭은 색이 꽉 차서 한눈에 구분됨 */
 .tab {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
-  padding: 11px 3px;
+  padding: 11px 12px;
   border: 1.5px solid var(--line);
   border-radius: 11px;
   background: var(--surface-2);
@@ -203,7 +211,7 @@ button:disabled {
   border-color: var(--accent);
 }
 .tab#tab-practice {
-  flex: 1.6; /* "∞ 문제풀이"는 다른 탭보다 글자가 길어서 조금 더 넓게 */
+  flex: 1.3 0 auto;
 }
 @media (max-width: 430px) {
   .tabs {
@@ -211,17 +219,8 @@ button:disabled {
   }
   .tab {
     font-size: 15px;
-    padding: 10px 1px;
+    padding: 10px 11px;
     letter-spacing: -0.4px;
-  }
-}
-@media (max-width: 360px) {
-  .tab {
-    font-size: 13.5px;
-    letter-spacing: -0.5px;
-  }
-  .tab#tab-practice {
-    flex: 2;
   }
 }
 .tab[aria-selected="true"] {
@@ -3874,13 +3873,316 @@ body.side-dragging {
   gap: 6px;
 }
 
+/* ── 오늘의 전기 탭 ── */
+.today {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.today-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.today-day {
+  font-weight: 700;
+  color: var(--muted);
+}
+.today-summary {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--gold-soft);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
+  font-weight: 700;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.today-block {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.today-h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(19px * var(--fs, 1));
+  letter-spacing: -0.01em;
+}
+.today-h4 {
+  margin: 10px 0 0;
+  font-size: calc(16px * var(--fs, 1));
+}
+.today-news {
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.today-news-title {
+  margin: 0;
+  font-size: calc(17px * var(--fs, 1));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.today-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: calc(13px * var(--fs, 1));
+  color: var(--muted);
+}
+.today-src {
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: none;
+}
+a.today-src:hover {
+  text-decoration: underline;
+}
+.today-p,
+.today-qtext {
+  margin: 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.today-point {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  font-size: calc(14.5px * var(--fs, 1));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.today-point b {
+  color: var(--accent);
+}
+.today-divider {
+  width: 100%;
+  height: 0;
+  margin: 14px 0 6px;
+  border: 0;
+  border-top: 2px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--gold), transparent) 1;
+}
+.today-main {
+  display: grid;
+  gap: 12px;
+  padding: 18px 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.today-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: calc(15px * var(--fs, 1));
+}
+.today-stepno {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--grad-accent);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+.today-stepno.ok {
+  background: var(--ok);
+  color: var(--surface);
+}
+.today-principle,
+.today-question,
+.today-expl {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.today-principle {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+.today-qtext {
+  font-weight: 600;
+}
+.today-choices {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.today-choices li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  transition: background-color 0.25s, border-color 0.25s;
+}
+.today-no {
+  flex: none;
+  color: var(--accent);
+  font-weight: 800;
+}
+.today-choices li.is-correct {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.today-choices li.is-correct .today-no {
+  color: var(--ok);
+}
+.today-sep {
+  width: 100%;
+  margin: 8px 0 2px;
+  border: 0;
+  border-top: 2px dashed var(--line);
+}
+.today-answer {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.today-key {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--gold-soft);
+}
+.today-key ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.today-extra {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.today-q {
+  display: grid;
+  gap: 8px;
+}
+.today-q .tag {
+  justify-self: start;
+}
+/* 정답을 보기 전: 흐린 막대만 보임. 누르면 흐림이 걷히며 펼쳐짐 */
+.today-mask {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  filter: blur(5px);
+  opacity: 0.7;
+  user-select: none;
+}
+.today-mask i {
+  display: block;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--line);
+}
+.today-mask i:nth-child(2) {
+  width: 78%;
+}
+.today-mask i:nth-child(3) {
+  width: 54%;
+}
+.today-ans {
+  display: grid;
+  gap: 8px;
+}
+.today-ans:not([hidden]) {
+  animation: today-reveal 0.5s ease both;
+}
+@keyframes today-reveal {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+.today-reveal-row {
+  display: flex;
+}
+.today-extra.is-open {
+  border-color: color-mix(in srgb, var(--ok) 50%, var(--line));
+}
+.today-tools {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.today-tools textarea {
+  width: 100%;
+  min-height: 120px;
+  font-family: var(--font-mono);
+  font-size: calc(12.5px * var(--fs, 1));
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-ans:not([hidden]) {
+    animation: none;
+  }
+}
+
+.today-when .tag {
+  border-radius: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 </style>
 <header class="appbar" id="bar"></header>
 <main><div class="wrap" id="view"></div></main>
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1794960643590,"label":"11/18 09:10"};</script>
+<script>window.GISA_BUILD={"t":1795825173896,"label":"11/28 09:19"};</script>
+<script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[{"title":"[예시] 여기에 오늘의 전기 소식 제목 1을 적어 주세요","date":"2026-11-28","source":"예시(매체명)","url":"","summary":"이 칸은 예시야. 전기설비·수변전·전기안전·데이터센터 전력 관련 기사 한 건을 2~3문장으로 요약해서 넣어 줘. 이 파일(data/today-electric.json)이나 탭 맨 아래 '자료 바꾸기'로 매일 갈아끼우면 돼.","point":"현업 포인트: 그 소식이 현장 설비·점검·설계에 주는 의미를 한 줄로."},{"title":"[예시] 오늘의 전기 소식 제목 2","date":"2026-11-28","source":"예시(매체명)","url":"","summary":"뉴스는 앱이 가져오지 않아. 직접 고른 기사의 제목·날짜·출처·링크를 적고, 요약은 내 말로 다시 써 주면 좋아.","point":"현업 포인트: 점검 항목이나 법규·기준과 연결되면 더 좋아."},{"title":"[예시] 오늘의 전기 소식 제목 3","date":"2026-11-28","source":"예시(매체명)","url":"","summary":"출처 링크(url)를 넣으면 제목 아래에 매체명이 링크로 보여. 링크가 없으면 글자로만 보여.","point":"현업 포인트: 오늘의 문제 주제와 이어지는 뉴스면 가장 좋아."}],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>
 /* ── engine/core.js ── */
 // 전역 네임스페이스. 브라우저(단일 HTML)와 node(테스트) 양쪽에서 같은 파일을 그대로 쓴다.
@@ -28145,7 +28447,7 @@ body.side-dragging {
   // (진행 표시 "16/44", "연속 2/3", "열린 개념 17/42" 같은 화면 장식 글자도 건드리지 않는다)
   const SKIP =
     'script,style,svg,input,textarea,select,option,#calc,#side,.ai-msg,.mxo,.mf,.mf-r,.mf-sup,.cele,.toast,.qid,code.expr,' +
-    '#update-log,.eyebrow,.stat-line,.state,.banner,.lockbar,.tabs,.tag,.chip,.streak,.lesson-no,.bar,.progress-tile,.field,.switch,.msg,.stat-sub,.nowrap,button.row,.row-head,.ex-head,.ex-result,.ex-sec,.exam-entry,.ex-confirm,#bookmark-panel,#weak-panel,#exam-history,.bm-btn,.cfig';
+    '#update-log,.today-news,.today-tools,.today-meta,.eyebrow,.stat-line,.state,.banner,.lockbar,.tabs,.tag,.chip,.streak,.lesson-no,.bar,.progress-tile,.field,.switch,.msg,.stat-sub,.nowrap,button.row,.row-head,.ex-head,.ex-result,.ex-sec,.exam-entry,.ex-confirm,#bookmark-panel,#weak-panel,#exam-history,.bm-btn,.cfig';
 
   const plain = (nodes) =>
     nodes
@@ -28687,6 +28989,17 @@ body.side-dragging {
   'use strict';
   G.changelog = [
     {
+      date: '11/28',
+      title: '새 탭 "오늘의 전기"',
+      items: [
+        '매일 한 장 보는 카드야. 위에는 전기설비·수변전·전기안전·데이터센터 전력 소식 3건(제목·날짜·출처 링크·요약·현업 포인트), 아래에는 오늘의 전기기사 문제가 있어.',
+        '오늘의 문제는 ① 원리부터 → ② 문제 → 구분선 → ③ 정답·풀이·핵심 개념 순서로 다 펼쳐서 보여 줘. 과목은 요일마다 돌아가: 월 전기자기학, 화 전력공학, 수 전기기기, 목 회로·제어, 금 기술기준(KEC), 토·일 수변전설비 실무.',
+        '연습문제 3개는 문제만 먼저 보이고, "정답 보기"를 누르면 그 문제의 정답과 짧은 풀이만 흐림이 걷히며 펼쳐져. 문제마다 따로 열고 닫아.',
+        '뉴스는 앱이 가져오지 않고 직접 갈아끼우는 방식이야. 지금 들어 있는 소식 3건은 "예시"라서 실제 기사로 바꿔야 해. 탭 맨 아래 "자료 바꾸기"에 하루치 JSON을 붙여넣으면 다시 올리지 않아도 바뀌어.',
+        '탭이 일곱 개가 되어서 좁은 화면에서는 탭 줄을 옆으로 밀어서 봐(지금 보는 탭은 자동으로 가운데에 와).',
+      ],
+    },
+    {
       date: '11/18',
       title: 'AI 창 더 깔끔하게',
       items: [
@@ -28978,6 +29291,312 @@ body.side-dragging {
       ],
     },
   ];
+})(globalThis.GISA);
+
+/* ── app/today.js ── */
+// "오늘의 전기" 탭의 자료 처리: 하루치 JSON(data/today-electric.json)을 읽고 검사하고, 요일별 과목을 알려 준다.
+//  - 기본 자료는 빌드할 때 window.GISA_TODAY 로 화면에 들어간다(뉴스는 앱이 가져오지 않고, 이 파일을 손으로 갈아끼운다).
+//  - 파일을 빌드해서 다시 올리지 않고도, 탭 맨 아래 "자료 바꾸기"에서 JSON 을 붙여넣어 이 브라우저의 자료를 바꿀 수 있다.
+//  - 형식: { date, summary, news:[{title,date,source,url,summary,point}], subject,
+//            mainProblem:{principle,question,choices[4],answerIndex,explanation,keyPoints[]},
+//            extraProblems:[{question,choices[4],answerIndex,explanation}] }
+(function (G) {
+  'use strict';
+
+  const OVERRIDE_KEY = 'gisa-today';
+  const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+  // 요일별 과목(일요일=0). 토·일은 수변전설비 실무.
+  const ROTATION = {
+    0: '수변전설비 실무(보호계전기·차단기·변압기·접지 등)',
+    1: '전기자기학',
+    2: '전력공학',
+    3: '전기기기',
+    4: '회로이론 및 제어공학',
+    5: '전기설비기술기준(KEC)',
+    6: '수변전설비 실무(보호계전기·차단기·변압기·접지 등)',
+  };
+
+  const isDateStr = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+  const weekdayOf = (dateStr) => new Date(dateStr + 'T00:00:00Z').getUTCDay(); // 날짜 글자(한국 달력) 그대로의 요일
+  const subjectFor = (dateStr) => ROTATION[weekdayOf(dateStr)];
+  const kstToday = (now) => new Date((now == null ? Date.now() : now) + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const label = (dateStr) => {
+    const d = new Date(dateStr + 'T00:00:00Z');
+    return d.getUTCFullYear() + '년 ' + (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 (' + WEEK[d.getUTCDay()] + ')';
+  };
+
+  const str = (v, max) => (typeof v === 'string' ? v.replace(/\r\n/g, '\n').trim().slice(0, max || 2000) : '');
+  const httpUrl = (u) => {
+    const s = str(u, 500);
+    return /^https?:\/\/[^\s]+$/i.test(s) ? s : '';
+  };
+
+  // 검사 + 정리. 문제가 있으면 errors 에 사람이 읽을 말로 담고 ok=false.
+  function normalize(raw) {
+    const errors = [];
+    const bad = (m) => errors.push(m);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, errors: ['JSON 맨 바깥이 { } 객체여야 해.'] };
+    const data = { date: str(raw.date, 10), summary: str(raw.summary, 300), subject: str(raw.subject, 80), news: [], mainProblem: null, extraProblems: [] };
+    if (!isDateStr(data.date)) bad('date 는 "2026-11-28" 같은 날짜여야 해.');
+    if (!data.subject && isDateStr(data.date)) data.subject = subjectFor(data.date);
+
+    if (!Array.isArray(raw.news) || !raw.news.length) bad('news 에 뉴스가 1건 이상 있어야 해.');
+    else {
+      raw.news.slice(0, 5).forEach((n, i) => {
+        const x = { title: str(n && n.title, 200), date: str(n && n.date, 20), source: str(n && n.source, 60), url: httpUrl(n && n.url), summary: str(n && n.summary, 700), point: str(n && n.point, 300) };
+        if (!x.title || !x.summary) bad('news[' + i + '] 에 title, summary 가 필요해.');
+        if (!x.source) bad('news[' + i + '] 에 source(매체명)가 필요해.');
+        if (!x.point) bad('news[' + i + '] 에 point(현업 포인트)가 필요해.');
+        data.news.push(x);
+      });
+    }
+
+    const mp = raw.mainProblem;
+    if (!mp || typeof mp !== 'object') bad('mainProblem 이 필요해.');
+    else {
+      const p = { principle: str(mp.principle, 4000), question: str(mp.question, 1200), choices: [], answerIndex: mp.answerIndex, explanation: str(mp.explanation, 3000), keyPoints: [] };
+      if (!p.principle) bad('mainProblem.principle(원리 설명)이 필요해.');
+      if (!p.question) bad('mainProblem.question 이 필요해.');
+      if (!Array.isArray(mp.choices) || mp.choices.length !== 4 || !mp.choices.every((c) => str(c, 300))) bad('mainProblem.choices 는 글자 4개여야 해.');
+      else p.choices = mp.choices.map((c) => str(c, 300));
+      if (!Number.isInteger(p.answerIndex) || p.answerIndex < 0 || p.answerIndex > 3) bad('mainProblem.answerIndex 는 0~3 이어야 해.');
+      if (!p.explanation) bad('mainProblem.explanation(풀이)이 필요해.');
+      p.keyPoints = (Array.isArray(mp.keyPoints) ? mp.keyPoints : []).map((k) => str(k, 300)).filter(Boolean).slice(0, 4);
+      if (!p.keyPoints.length) bad('mainProblem.keyPoints(핵심 개념)가 1개 이상 필요해.');
+      data.mainProblem = p;
+    }
+
+    (Array.isArray(raw.extraProblems) ? raw.extraProblems : []).slice(0, 5).forEach((e, i) => {
+      const x = { question: str(e && e.question, 1200), choices: [], answerIndex: e && e.answerIndex, explanation: str(e && e.explanation, 1500) };
+      if (!x.question) bad('extraProblems[' + i + '] 에 question 이 필요해.');
+      if (!x.explanation) bad('extraProblems[' + i + '] 에 explanation(짧은 풀이)이 필요해.');
+      if (e && Array.isArray(e.choices) && e.choices.length) {
+        if (e.choices.length !== 4 || !e.choices.every((c) => str(c, 300))) bad('extraProblems[' + i + '].choices 는 글자 4개여야 해.');
+        else {
+          x.choices = e.choices.map((c) => str(c, 300));
+          if (!Number.isInteger(x.answerIndex) || x.answerIndex < 0 || x.answerIndex > 3) bad('extraProblems[' + i + '].answerIndex 는 0~3 이어야 해.');
+        }
+      }
+      data.extraProblems.push(x);
+    });
+    return { ok: errors.length === 0, errors, data };
+  }
+
+  // ───────── 불러오기 ─────────
+  const builtin = () => {
+    try {
+      return typeof window !== 'undefined' && window.GISA_TODAY ? normalize(window.GISA_TODAY) : { ok: false, errors: ['내장 자료가 없어.'] };
+    } catch (e) {
+      return { ok: false, errors: ['내장 자료를 읽지 못했어.'] };
+    }
+  };
+  function readOverride() {
+    try {
+      const raw = localStorage.getItem(OVERRIDE_KEY);
+      if (!raw) return null;
+      const r = normalize(JSON.parse(raw));
+      return r.ok ? r : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // 지금 보여 줄 자료: 이 브라우저에서 바꾼 자료가 내장 자료보다 같거나 최신이면 그걸 쓴다
+  function current() {
+    const b = builtin();
+    const o = readOverride();
+    if (o && (!b.ok || o.data.date >= b.data.date)) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
+    if (b.ok) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
+    return { ok: false, errors: b.errors, source: 'builtin', builtinDate: '' };
+  }
+  // 붙여넣은 JSON 글을 검사해서 저장. 실패하면 { ok:false, errors }
+  function importText(text) {
+    let raw;
+    try {
+      raw = JSON.parse(String(text || ''));
+    } catch (e) {
+      return { ok: false, errors: ['JSON 모양이 아니야. 따옴표·쉼표·중괄호를 확인해 줘.'] };
+    }
+    const r = normalize(raw);
+    if (!r.ok) return r;
+    try {
+      localStorage.setItem(OVERRIDE_KEY, JSON.stringify(raw));
+    } catch (e) {
+      return { ok: false, errors: ['이 브라우저에 저장하지 못했어(저장소가 막혀 있을 수 있어).'] };
+    }
+    return r;
+  }
+  function clearImported() {
+    try {
+      localStorage.removeItem(OVERRIDE_KEY);
+    } catch (e) {
+      /* 못 지워도 다음에 내장 자료가 최신이면 그게 쓰임 */
+    }
+  }
+
+  G.today = { ROTATION, WEEK, normalize, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+})(globalThis.GISA);
+
+/* ── app/todayui.js ── */
+// "오늘의 전기" 탭 화면. 자료 처리는 app/today.js, 여기는 그리기만 한다(글자는 전부 textContent 로 넣어서 붙여넣은 JSON 이 화면을 깨지 못함).
+(function (G) {
+  'use strict';
+
+  const NUMS = ['①', '②', '③', '④'];
+  // 비어 있는 자리(null)는 건너뛰며 붙인다(맨 DOM append 는 null 을 "null" 글자로 찍어 버림)
+  const put = (el, ...kids) => {
+    kids.flat(Infinity).forEach((k) => {
+      if (k != null && k !== false) el.append(k);
+    });
+    return el;
+  };
+
+  // 줄바꿈이 있는 글을 문단으로
+  function paras(h, text, cls) {
+    return String(text)
+      .split(/\n{2,}/)
+      .map((blk) => h('p', { class: cls || 'today-p' }, ...blk.split('\n').flatMap((ln, i) => (i ? [h('br'), ln] : [ln]))));
+  }
+
+  function choiceList(h, choices, answerIndex, mark) {
+    return h(
+      'ol',
+      { class: 'today-choices' },
+      choices.map((c, i) => h('li', { class: mark && i === answerIndex ? 'is-correct' : '', 'data-i': i }, h('span', { class: 'today-no' }, NUMS[i]), h('span', { class: 'today-ct' }, c)))
+    );
+  }
+
+  function newsCard(h, n, i) {
+    const src = n.url ? h('a', { class: 'today-src', href: n.url, target: '_blank', rel: 'noopener noreferrer' }, n.source + ' ↗') : h('span', { class: 'today-src' }, n.source);
+    return h(
+      'article',
+      { class: 'today-news', 'data-ni': i },
+      h('h4', { class: 'today-news-title' }, n.title),
+      h('div', { class: 'today-meta' }, n.date ? h('span', { class: 'today-date' }, n.date) : null, src),
+      ...paras(h, n.summary),
+      h('p', { class: 'today-point' }, h('b', null, '현업 포인트'), ' ', n.point.replace(/^현업\s*포인트\s*[:：]\s*/, ''))
+    );
+  }
+
+  // 정답 보기 버튼 하나 = 문제 하나. 열기 전에는 정답이 화면에도 문서에도 없다(흐린 막대만 보임).
+  function extraCard(h, e, i) {
+    const open = { v: false };
+    const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true });
+    const mask = h('div', { class: 'today-mask', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+    const list = e.choices.length ? choiceList(h, e.choices, e.answerIndex, false) : null;
+    const btn = h('button', { class: 'btn small today-reveal', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'today-ans-' + i }, '정답 보기');
+    const card = h('div', { class: 'today-extra', 'data-xi': i });
+    btn.onclick = () => {
+      open.v = !open.v;
+      if (open.v) {
+        panel.textContent = '';
+        put(panel, 
+          h('p', { class: 'today-answer' }, h('b', null, '정답'), ' ', e.choices.length ? NUMS[e.answerIndex] + ' ' + e.choices[e.answerIndex] : ''),
+          ...paras(h, e.explanation)
+        );
+        if (G.mathUi) G.mathUi.typeset(panel);
+        if (list) [...list.children].forEach((li, k) => li.classList.toggle('is-correct', k === e.answerIndex));
+      } else if (list) [...list.children].forEach((li) => li.classList.remove('is-correct'));
+      panel.hidden = !open.v;
+      mask.hidden = open.v;
+      card.classList.toggle('is-open', open.v);
+      btn.setAttribute('aria-expanded', String(open.v));
+      btn.textContent = open.v ? '정답 숨기기' : '정답 보기';
+    };
+    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
+    return card;
+  }
+
+  function toolsBox(h, rerender) {
+    const ta = h('textarea', { id: 'today-json', rows: 6, placeholder: '여기에 하루치 JSON 을 붙여넣어', spellcheck: 'false' });
+    const file = h('input', { type: 'file', id: 'today-file', accept: 'application/json,.json' });
+    const msg = h('p', { class: 'msg', id: 'today-msg', role: 'status', hidden: true });
+    const say = (ok, lines) => {
+      msg.hidden = false;
+      msg.className = 'msg ' + (ok ? 'ok' : 'err');
+      msg.textContent = lines.join(' ');
+    };
+    const apply = (text) => {
+      const r = G.today.importText(text);
+      if (!r.ok) return say(false, r.errors.slice(0, 3));
+      say(true, ['적용했어. ' + r.data.date + ' 자료야.']);
+      rerender();
+    };
+    file.onchange = async () => {
+      const f = file.files && file.files[0];
+      if (f) apply(await f.text());
+    };
+    return h(
+      'details',
+      { class: 'today-tools' },
+      h('summary', null, '자료 바꾸기 (하루치 JSON)'),
+      h('p', { class: 'muted small' }, '뉴스는 앱이 가져오지 않아. 매일 data/today-electric.json 형식의 JSON 을 붙여넣거나 파일로 고르면 이 브라우저의 오늘 자료가 바뀌어.'),
+      h('div', { class: 'field' }, ta),
+      h('div', { class: 'field' }, h('label', { for: 'today-file' }, 'JSON 파일 고르기'), file),
+      h(
+        'div',
+        { class: 'inline' },
+        h('button', { class: 'btn small primary', type: 'button', id: 'today-apply', onclick: () => apply(ta.value) }, '적용'),
+        h('button', { class: 'btn small', type: 'button', id: 'today-reset', onclick: () => { G.today.clearImported(); rerender(); } }, '내장 자료로 되돌리기')
+      ),
+      msg
+    );
+  }
+
+  function render(root, h, rerender) {
+    const cur = G.today.current();
+    const wrap = h('div', { class: 'today', id: 'today' });
+    root.appendChild(wrap);
+    if (!cur.ok) {
+      put(wrap, h('h2', null, '오늘의 전기'), h('div', { class: 'banner' }, '오늘 자료를 읽지 못했어: ' + cur.errors.slice(0, 2).join(' ')), toolsBox(h, rerender));
+      return;
+    }
+    const d = cur.data;
+    const today = G.today.kstToday();
+    const expect = G.today.subjectFor(d.date);
+
+    put(wrap, 
+      h('div', { class: 'today-head' }, h('h2', null, '오늘의 전기'), h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+      d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
+      d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,
+      cur.source === 'imported' ? h('p', { class: 'muted small' }, '이 브라우저에서 바꾼 자료를 보고 있어.') : null,
+
+      // ── 블록 1: 소식 ──
+      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), ...d.news.map((n, i) => newsCard(h, n, i))),
+      h('hr', { class: 'today-divider' }),
+
+      // ── 블록 2: 문제 ──
+      h(
+        'section',
+        { class: 'today-block', id: 'today-quiz' },
+        h('h3', { class: 'today-h3' }, '오늘의 전기기사 문제'),
+        h('p', { class: 'muted small' }, '오늘의 과목: ' + (d.subject || expect)),
+        mainCard(h, d.mainProblem),
+        d.extraProblems.length ? h('h4', { class: 'today-h4' }, '더 연습해 보기 · ' + d.extraProblems.length + '문제') : null,
+        h('p', { class: 'muted small' }, d.extraProblems.length ? '문제만 먼저 보여. 풀어 본 다음 "정답 보기"를 눌러 확인해.' : ''),
+        ...d.extraProblems.map((e, i) => extraCard(h, e, i))
+      ),
+      toolsBox(h, rerender)
+    );
+  }
+
+  // 메인 문제: ① 원리 → ② 문제 → 구분선 → ③ 정답·풀이·핵심 개념, 모두 펼쳐서 보여 준다.
+  function mainCard(h, p) {
+    return h(
+      'article',
+      { class: 'today-main', id: 'today-main' },
+      h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '1'), h('b', null, '원리부터')),
+      h('div', { class: 'today-principle' }, ...paras(h, p.principle)),
+      h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '2'), h('b', null, '문제')),
+      h('div', { class: 'today-question' }, ...paras(h, p.question, 'today-qtext'), choiceList(h, p.choices, p.answerIndex, true)),
+      h('hr', { class: 'today-sep' }),
+      h('div', { class: 'today-step' }, h('span', { class: 'today-stepno ok' }, '3'), h('b', null, '정답과 풀이')),
+      h('p', { class: 'today-answer', id: 'today-main-answer' }, h('b', null, '정답'), ' ', NUMS[p.answerIndex] + ' ' + p.choices[p.answerIndex]),
+      h('div', { class: 'today-expl' }, ...paras(h, p.explanation)),
+      h('div', { class: 'today-key' }, h('b', null, '핵심 개념'), h('ul', null, p.keyPoints.map((k) => h('li', null, k))))
+    );
+  }
+
+  G.todayUi = { render };
 })(globalThis.GISA);
 
 /* ── app/anim3d.js ── */
@@ -33015,7 +33634,7 @@ body.side-dragging {
   function restoreView(rec) {
     const r = rec || lsGet(VIEW_KEY);
     if (!r || typeof r !== 'object') return null;
-    const tabs = ['learn', 'units', 'practice', 'review', 'stats', 'settings'];
+    const tabs = ['learn', 'units', 'today', 'practice', 'review', 'stats', 'settings'];
     if (tabs.indexOf(r.tab) === -1) return null;
     view.tab = r.tab;
     if (r.unitSubject && G.subjects.some((x) => x.id === r.unitSubject)) view.unitSubject = r.unitSubject;
@@ -33131,6 +33750,7 @@ body.side-dragging {
     const tabs = [
       ['learn', '배우기'],
       ['units', '과목별'],
+      ['today', '오늘의 전기'],
       ['practice', '∞ 문제풀이'],
       ['review', '복습'],
       ['stats', '기록'],
@@ -33182,6 +33802,10 @@ body.side-dragging {
         )
       )
     );
+    // 탭이 좁은 화면을 넘치면 지금 보는 탭을 가운데로
+    const tb = bar.querySelector('.tabs');
+    const at = bar.querySelector('.tab[aria-selected="true"]');
+    if (tb && at && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = at.getBoundingClientRect().left - tb.getBoundingClientRect().left + tb.scrollLeft - (tb.clientWidth - at.offsetWidth) / 2;
     paintSyncDot();
   }
 
@@ -35114,6 +35738,11 @@ body.side-dragging {
   }
 
   // ───────── 기록 탭 ─────────
+  // ───────── 오늘의 전기 탭 ─────────
+  function renderToday(root) {
+    if (G.todayUi) G.todayUi.render(root, h, render);
+  }
+
   function renderStats(root) {
     const recent = S.history.slice(-30);
     root.appendChild(
@@ -35502,7 +36131,7 @@ body.side-dragging {
       const c = concept(view.unitCid);
       return { kind: 'unit', concept: c, points: G.pointsFor(c.id), label: '단락 · ' + c.name };
     }
-    const names = { learn: '배우기 목록', units: '과목별 단원 목록', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
+    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
     return { kind: 'general', label: names[view.tab] || '', stats: statsSummary() };
   }
 
@@ -35514,7 +36143,7 @@ body.side-dragging {
     renderBar();
     const root = document.getElementById('view');
     root.textContent = '';
-    const fn = { learn: renderLearn, units: renderUnits, practice: renderPractice, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
+    const fn = { learn: renderLearn, units: renderUnits, today: renderToday, practice: renderPractice, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
     fn(root);
     if (G.mathUi) G.mathUi.typeset(root);
     if (G.wikiUi) G.wikiUi.link(root);

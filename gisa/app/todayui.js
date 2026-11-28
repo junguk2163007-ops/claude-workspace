@@ -1,0 +1,161 @@
+// "오늘의 전기" 탭 화면. 자료 처리는 app/today.js, 여기는 그리기만 한다(글자는 전부 textContent 로 넣어서 붙여넣은 JSON 이 화면을 깨지 못함).
+(function (G) {
+  'use strict';
+
+  const NUMS = ['①', '②', '③', '④'];
+  // 비어 있는 자리(null)는 건너뛰며 붙인다(맨 DOM append 는 null 을 "null" 글자로 찍어 버림)
+  const put = (el, ...kids) => {
+    kids.flat(Infinity).forEach((k) => {
+      if (k != null && k !== false) el.append(k);
+    });
+    return el;
+  };
+
+  // 줄바꿈이 있는 글을 문단으로
+  function paras(h, text, cls) {
+    return String(text)
+      .split(/\n{2,}/)
+      .map((blk) => h('p', { class: cls || 'today-p' }, ...blk.split('\n').flatMap((ln, i) => (i ? [h('br'), ln] : [ln]))));
+  }
+
+  function choiceList(h, choices, answerIndex, mark) {
+    return h(
+      'ol',
+      { class: 'today-choices' },
+      choices.map((c, i) => h('li', { class: mark && i === answerIndex ? 'is-correct' : '', 'data-i': i }, h('span', { class: 'today-no' }, NUMS[i]), h('span', { class: 'today-ct' }, c)))
+    );
+  }
+
+  function newsCard(h, n, i) {
+    const src = n.url ? h('a', { class: 'today-src', href: n.url, target: '_blank', rel: 'noopener noreferrer' }, n.source + ' ↗') : h('span', { class: 'today-src' }, n.source);
+    return h(
+      'article',
+      { class: 'today-news', 'data-ni': i },
+      h('h4', { class: 'today-news-title' }, n.title),
+      h('div', { class: 'today-meta' }, n.date ? h('span', { class: 'today-date' }, n.date) : null, src),
+      ...paras(h, n.summary),
+      h('p', { class: 'today-point' }, h('b', null, '현업 포인트'), ' ', n.point.replace(/^현업\s*포인트\s*[:：]\s*/, ''))
+    );
+  }
+
+  // 정답 보기 버튼 하나 = 문제 하나. 열기 전에는 정답이 화면에도 문서에도 없다(흐린 막대만 보임).
+  function extraCard(h, e, i) {
+    const open = { v: false };
+    const panel = h('div', { class: 'today-ans', id: 'today-ans-' + i, hidden: true });
+    const mask = h('div', { class: 'today-mask', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
+    const list = e.choices.length ? choiceList(h, e.choices, e.answerIndex, false) : null;
+    const btn = h('button', { class: 'btn small today-reveal', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'today-ans-' + i }, '정답 보기');
+    const card = h('div', { class: 'today-extra', 'data-xi': i });
+    btn.onclick = () => {
+      open.v = !open.v;
+      if (open.v) {
+        panel.textContent = '';
+        put(panel, 
+          h('p', { class: 'today-answer' }, h('b', null, '정답'), ' ', e.choices.length ? NUMS[e.answerIndex] + ' ' + e.choices[e.answerIndex] : ''),
+          ...paras(h, e.explanation)
+        );
+        if (G.mathUi) G.mathUi.typeset(panel);
+        if (list) [...list.children].forEach((li, k) => li.classList.toggle('is-correct', k === e.answerIndex));
+      } else if (list) [...list.children].forEach((li) => li.classList.remove('is-correct'));
+      panel.hidden = !open.v;
+      mask.hidden = open.v;
+      card.classList.toggle('is-open', open.v);
+      btn.setAttribute('aria-expanded', String(open.v));
+      btn.textContent = open.v ? '정답 숨기기' : '정답 보기';
+    };
+    put(card, h('div', { class: 'today-q' }, h('span', { class: 'tag plain' }, '연습 ' + (i + 1)), ...paras(h, e.question, 'today-qtext')), list, mask, panel, h('div', { class: 'today-reveal-row' }, btn));
+    return card;
+  }
+
+  function toolsBox(h, rerender) {
+    const ta = h('textarea', { id: 'today-json', rows: 6, placeholder: '여기에 하루치 JSON 을 붙여넣어', spellcheck: 'false' });
+    const file = h('input', { type: 'file', id: 'today-file', accept: 'application/json,.json' });
+    const msg = h('p', { class: 'msg', id: 'today-msg', role: 'status', hidden: true });
+    const say = (ok, lines) => {
+      msg.hidden = false;
+      msg.className = 'msg ' + (ok ? 'ok' : 'err');
+      msg.textContent = lines.join(' ');
+    };
+    const apply = (text) => {
+      const r = G.today.importText(text);
+      if (!r.ok) return say(false, r.errors.slice(0, 3));
+      say(true, ['적용했어. ' + r.data.date + ' 자료야.']);
+      rerender();
+    };
+    file.onchange = async () => {
+      const f = file.files && file.files[0];
+      if (f) apply(await f.text());
+    };
+    return h(
+      'details',
+      { class: 'today-tools' },
+      h('summary', null, '자료 바꾸기 (하루치 JSON)'),
+      h('p', { class: 'muted small' }, '뉴스는 앱이 가져오지 않아. 매일 data/today-electric.json 형식의 JSON 을 붙여넣거나 파일로 고르면 이 브라우저의 오늘 자료가 바뀌어.'),
+      h('div', { class: 'field' }, ta),
+      h('div', { class: 'field' }, h('label', { for: 'today-file' }, 'JSON 파일 고르기'), file),
+      h(
+        'div',
+        { class: 'inline' },
+        h('button', { class: 'btn small primary', type: 'button', id: 'today-apply', onclick: () => apply(ta.value) }, '적용'),
+        h('button', { class: 'btn small', type: 'button', id: 'today-reset', onclick: () => { G.today.clearImported(); rerender(); } }, '내장 자료로 되돌리기')
+      ),
+      msg
+    );
+  }
+
+  function render(root, h, rerender) {
+    const cur = G.today.current();
+    const wrap = h('div', { class: 'today', id: 'today' });
+    root.appendChild(wrap);
+    if (!cur.ok) {
+      put(wrap, h('h2', null, '오늘의 전기'), h('div', { class: 'banner' }, '오늘 자료를 읽지 못했어: ' + cur.errors.slice(0, 2).join(' ')), toolsBox(h, rerender));
+      return;
+    }
+    const d = cur.data;
+    const today = G.today.kstToday();
+    const expect = G.today.subjectFor(d.date);
+
+    put(wrap, 
+      h('div', { class: 'today-head' }, h('h2', null, '오늘의 전기'), h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+      d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
+      d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,
+      cur.source === 'imported' ? h('p', { class: 'muted small' }, '이 브라우저에서 바꾼 자료를 보고 있어.') : null,
+
+      // ── 블록 1: 소식 ──
+      h('section', { class: 'today-block', id: 'today-news' }, h('h3', { class: 'today-h3' }, '오늘의 전기 소식'), ...d.news.map((n, i) => newsCard(h, n, i))),
+      h('hr', { class: 'today-divider' }),
+
+      // ── 블록 2: 문제 ──
+      h(
+        'section',
+        { class: 'today-block', id: 'today-quiz' },
+        h('h3', { class: 'today-h3' }, '오늘의 전기기사 문제'),
+        h('p', { class: 'muted small' }, '오늘의 과목: ' + (d.subject || expect)),
+        mainCard(h, d.mainProblem),
+        d.extraProblems.length ? h('h4', { class: 'today-h4' }, '더 연습해 보기 · ' + d.extraProblems.length + '문제') : null,
+        h('p', { class: 'muted small' }, d.extraProblems.length ? '문제만 먼저 보여. 풀어 본 다음 "정답 보기"를 눌러 확인해.' : ''),
+        ...d.extraProblems.map((e, i) => extraCard(h, e, i))
+      ),
+      toolsBox(h, rerender)
+    );
+  }
+
+  // 메인 문제: ① 원리 → ② 문제 → 구분선 → ③ 정답·풀이·핵심 개념, 모두 펼쳐서 보여 준다.
+  function mainCard(h, p) {
+    return h(
+      'article',
+      { class: 'today-main', id: 'today-main' },
+      h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '1'), h('b', null, '원리부터')),
+      h('div', { class: 'today-principle' }, ...paras(h, p.principle)),
+      h('div', { class: 'today-step' }, h('span', { class: 'today-stepno' }, '2'), h('b', null, '문제')),
+      h('div', { class: 'today-question' }, ...paras(h, p.question, 'today-qtext'), choiceList(h, p.choices, p.answerIndex, true)),
+      h('hr', { class: 'today-sep' }),
+      h('div', { class: 'today-step' }, h('span', { class: 'today-stepno ok' }, '3'), h('b', null, '정답과 풀이')),
+      h('p', { class: 'today-answer', id: 'today-main-answer' }, h('b', null, '정답'), ' ', NUMS[p.answerIndex] + ' ' + p.choices[p.answerIndex]),
+      h('div', { class: 'today-expl' }, ...paras(h, p.explanation)),
+      h('div', { class: 'today-key' }, h('b', null, '핵심 개념'), h('ul', null, p.keyPoints.map((k) => h('li', null, k))))
+    );
+  }
+
+  G.todayUi = { render };
+})(globalThis.GISA);
