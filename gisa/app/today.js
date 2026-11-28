@@ -114,6 +114,28 @@
       return null;
     }
   }
+  // 새로고침 버튼으로 바꿔 본 횟수(이 브라우저, 그날만 유효). 0 이면 오늘의 기본 카드.
+  const SHIFT_KEY = 'gisa-today-shift';
+  function shiftGet(today) {
+    try {
+      const v = JSON.parse(localStorage.getItem(SHIFT_KEY) || 'null');
+      return v && v.date === today && v.k > 0 ? Math.floor(v.k) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function shiftSet(today, k) {
+    try {
+      if (k > 0) localStorage.setItem(SHIFT_KEY, JSON.stringify({ date: today, k }));
+      else localStorage.removeItem(SHIFT_KEY);
+    } catch (e) {
+      /* 저장이 막혀도 화면은 바뀐다 */
+    }
+    return k > 0 ? k : 0;
+  }
+  const shiftNext = (todayStr) => { const t = todayStr || kstToday(); return shiftSet(t, shiftGet(t) + 1); };
+  const shiftReset = (todayStr) => shiftSet(todayStr || kstToday(), 0);
+
   // 지금 보여 줄 자료(오늘 한국 날짜 기준):
   //  ① 이 브라우저에서 붙여넣은 자료가 오늘 날짜면 그것, ② 내장 JSON(data/today-electric.json)이 오늘 날짜면 그것,
   //  ③ 아니면 자동 카드(app/today-auto.js: 요일 과목 안에서 기출 빈출 개념을 번갈아 고름)
@@ -121,6 +143,14 @@
     const today = todayStr || kstToday();
     const b = builtin();
     const o = readOverride();
+    const k = G.todayAuto ? shiftGet(today) : 0;
+    if (k) {
+      try {
+        return { ok: true, data: G.todayAuto.build(today, k), source: 'auto', shift: k, builtinDate: b.ok ? b.data.date : '' };
+      } catch (e) {
+        /* 못 만들면 기본 카드로 */
+      }
+    }
     if (o && o.data.date === today) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
     if (b.ok && b.data.date === today) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
     if (G.todayAuto) {
@@ -136,6 +166,7 @@
   }
   // 그날의 뉴스: ① 자료에 직접 적은 것, ② 계정 문서 news/<날짜>(매일 알아서 찾아 올리는 곳), ③ 내장 표(window.GISA_NEWS)
   async function newsFor(data) {
+    if (data.shifted) return { items: [], from: 'shifted' }; // 바꿔 본 유형에는 따로 찾은 소식이 없다
     if (data.news && data.news.length) return { items: data.news, from: 'card' };
     const clean = (list) => normalizeNews(list).items.filter((x) => x.title && x.summary && x.source && x.point);
     if (G.sync && G.sync.readDoc) {
@@ -178,5 +209,5 @@
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
 })(globalThis.GISA);

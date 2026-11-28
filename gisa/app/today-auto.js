@@ -49,6 +49,21 @@
 
   const seedOf = (dateStr, cid, i) => 1 + (G.rng.hashString(dateStr + ':' + cid + ':' + i) % 999983);
 
+  // "새로고침"으로 바꿔 보는 순서: 오늘 기본 개념을 뺀 모든 과목의 빈출 개념을 날짜로 섞은 줄. shift=1 이면 이 줄의 첫 번째, 끝까지 가면 처음부터 다시.
+  function shiftOrder(dateStr) {
+    const base = pick(dateStr).cid;
+    const all = [];
+    ['em', 'power', 'machine', 'circuit', 'code', 'ops'].forEach((sid) => pool(sid).forEach((id) => all.indexOf(id) < 0 && id !== base && all.push(id)));
+    return G.rng.create(G.rng.hashString('shift-' + dateStr), 'shift').shuffle(all);
+  }
+  function pickShift(dateStr, shift) {
+    if (!shift) return pick(dateStr);
+    const ord = shiftOrder(dateStr);
+    const cid = ord[mod(shift - 1, ord.length)];
+    const sid = G.conceptMap[cid].subject;
+    return { sid, subject: SUBJECT_NAME[sid] || sid, cid, cycle: ord.length };
+  }
+
   function explanationOf(q, maxSteps) {
     const e = q.explain || {};
     const steps = (e.steps || []).slice(0, maxSteps || 9).map((s, i) => NUMS[i] + ' ' + s);
@@ -56,10 +71,13 @@
   }
   const asProblem = (q, maxSteps) => ({ question: q.text, choices: q.choices.map((c) => c.label), answerIndex: q.answerIndex, explanation: explanationOf(q, maxSteps), svg: q.svg || '' });
 
-  function build(dateStr) {
-    const p = pick(dateStr);
+  function build(dateStr, shift) {
+    shift = shift > 0 ? Math.floor(shift) : 0;
+    const p = pickShift(dateStr, shift);
     const c = G.conceptMap[p.cid];
-    const tpls = G.rng.create(G.rng.hashString(dateStr), 'tpl:' + p.cid).shuffle(G.templatesFor(p.cid));
+    const key = shift ? dateStr + '#' + shift : dateStr; // 바꿔 본 카드는 문제 숫자도 새로 뽑는다
+    const seedOf = (d, cid, i) => 1 + (G.rng.hashString(key + ':' + cid + ':' + i) % 999983);
+    const tpls = G.rng.create(G.rng.hashString(key), 'tpl:' + p.cid).shuffle(G.templatesFor(p.cid));
     const main = G.generate(tpls[0].id, seedOf(dateStr, p.cid, 0));
     const seen = new Set([main.text]);
     const extras = [];
@@ -84,14 +102,15 @@
     return {
       date: dateStr,
       auto: true,
+      shifted: shift,
       concept: { id: p.cid, name: c.name, count: cnt, total: G.kgFreq && G.kgFreq.meta ? G.kgFreq.meta.total : 0 },
       subject: p.subject + ' · ' + c.name,
-      summary: '오늘의 기출 유형: ' + c.name + '. ' + first,
+      summary: (shift ? '바꿔 본 기출 유형: ' : '오늘의 기출 유형: ') + c.name + '. ' + first,
       news: [],
       mainProblem: Object.assign(asProblem(main), { principle, keyPoints: traps.length ? traps : [first] }),
       extraProblems: extras.slice(0, 3).map((q) => asProblem(q, 3)),
     };
   }
 
-  G.todayAuto = { build, pick, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
+  G.todayAuto = { build, pick, pickShift, shiftOrder, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
 })(globalThis.GISA);

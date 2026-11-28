@@ -4228,6 +4228,29 @@ a.today-src:hover {
   }
 }
 
+/* 오늘의 전기: 제목 옆 "다른 유형" 새로고침 */
+.today-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.today-title h2 {
+  margin: 0;
+}
+.today-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.today-refresh span {
+  display: inline-block;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
 </style>
 </head>
 <body>
@@ -4236,7 +4259,7 @@ a.today-src:hover {
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1795845218886,"label":"11/28 14:53"};</script>
+<script>window.GISA_BUILD={"t":1795846532995,"label":"11/28 15:15"};</script>
 <script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>window.GISA_NEWS={};</script>
 <script>
@@ -29062,6 +29085,15 @@ a.today-src:hover {
   G.changelog = [
     {
       date: '11/28',
+      title: '"다른 유형" 새로고침 · 보관함 파일 저장',
+      items: [
+        '오늘의 전기 제목 옆 "↻ 다른 유형" 버튼을 누르면 다른 기출 빈출 개념(과목 상관없이)으로 카드가 바뀌어. 누를 때마다 새 유형이고, 한 바퀴 돌기 전에는 같은 유형이 안 나와.',
+        '바꾼 카드는 그날 이 브라우저에서 유지되고, "처음 카드로"를 누르면 오늘의 기본 유형으로 돌아가. 바꿔 본 유형에는 소식이 따로 붙지 않아.',
+        '설정 → 내 기출 보관함에 "보관함 파일로 저장" 버튼이 생겼어. 가진 문제를 가져오기 파일과 같은 모양의 JSON 으로 저장해(드라이브 백업, 다른 기기에서 가져오기용).',
+      ],
+    },
+    {
+      date: '11/28',
       title: '오늘의 전기: 매일 기출 유형이 바뀌어',
       items: [
         '오늘의 전기가 날짜만으로 저절로 채워져. 기출에서 자주 나온 개념(10문제 이상) 중 하나를 요일 과목 안에서 골라 카드를 만들어 — 한 과목의 개념을 한 바퀴 다 돌기 전에는 같은 개념이 다시 안 나와.',
@@ -29501,6 +29533,28 @@ a.today-src:hover {
       return null;
     }
   }
+  // 새로고침 버튼으로 바꿔 본 횟수(이 브라우저, 그날만 유효). 0 이면 오늘의 기본 카드.
+  const SHIFT_KEY = 'gisa-today-shift';
+  function shiftGet(today) {
+    try {
+      const v = JSON.parse(localStorage.getItem(SHIFT_KEY) || 'null');
+      return v && v.date === today && v.k > 0 ? Math.floor(v.k) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+  function shiftSet(today, k) {
+    try {
+      if (k > 0) localStorage.setItem(SHIFT_KEY, JSON.stringify({ date: today, k }));
+      else localStorage.removeItem(SHIFT_KEY);
+    } catch (e) {
+      /* 저장이 막혀도 화면은 바뀐다 */
+    }
+    return k > 0 ? k : 0;
+  }
+  const shiftNext = (todayStr) => { const t = todayStr || kstToday(); return shiftSet(t, shiftGet(t) + 1); };
+  const shiftReset = (todayStr) => shiftSet(todayStr || kstToday(), 0);
+
   // 지금 보여 줄 자료(오늘 한국 날짜 기준):
   //  ① 이 브라우저에서 붙여넣은 자료가 오늘 날짜면 그것, ② 내장 JSON(data/today-electric.json)이 오늘 날짜면 그것,
   //  ③ 아니면 자동 카드(app/today-auto.js: 요일 과목 안에서 기출 빈출 개념을 번갈아 고름)
@@ -29508,6 +29562,14 @@ a.today-src:hover {
     const today = todayStr || kstToday();
     const b = builtin();
     const o = readOverride();
+    const k = G.todayAuto ? shiftGet(today) : 0;
+    if (k) {
+      try {
+        return { ok: true, data: G.todayAuto.build(today, k), source: 'auto', shift: k, builtinDate: b.ok ? b.data.date : '' };
+      } catch (e) {
+        /* 못 만들면 기본 카드로 */
+      }
+    }
     if (o && o.data.date === today) return { ok: true, data: o.data, source: 'imported', builtinDate: b.ok ? b.data.date : '' };
     if (b.ok && b.data.date === today) return { ok: true, data: b.data, source: 'builtin', builtinDate: b.data.date };
     if (G.todayAuto) {
@@ -29523,6 +29585,7 @@ a.today-src:hover {
   }
   // 그날의 뉴스: ① 자료에 직접 적은 것, ② 계정 문서 news/<날짜>(매일 알아서 찾아 올리는 곳), ③ 내장 표(window.GISA_NEWS)
   async function newsFor(data) {
+    if (data.shifted) return { items: [], from: 'shifted' }; // 바꿔 본 유형에는 따로 찾은 소식이 없다
     if (data.news && data.news.length) return { items: data.news, from: 'card' };
     const clean = (list) => normalizeNews(list).items.filter((x) => x.title && x.summary && x.source && x.point);
     if (G.sync && G.sync.readDoc) {
@@ -29565,7 +29628,7 @@ a.today-src:hover {
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
 })(globalThis.GISA);
 
 /* ── app/today-auto.js ── */
@@ -29620,6 +29683,21 @@ a.today-src:hover {
 
   const seedOf = (dateStr, cid, i) => 1 + (G.rng.hashString(dateStr + ':' + cid + ':' + i) % 999983);
 
+  // "새로고침"으로 바꿔 보는 순서: 오늘 기본 개념을 뺀 모든 과목의 빈출 개념을 날짜로 섞은 줄. shift=1 이면 이 줄의 첫 번째, 끝까지 가면 처음부터 다시.
+  function shiftOrder(dateStr) {
+    const base = pick(dateStr).cid;
+    const all = [];
+    ['em', 'power', 'machine', 'circuit', 'code', 'ops'].forEach((sid) => pool(sid).forEach((id) => all.indexOf(id) < 0 && id !== base && all.push(id)));
+    return G.rng.create(G.rng.hashString('shift-' + dateStr), 'shift').shuffle(all);
+  }
+  function pickShift(dateStr, shift) {
+    if (!shift) return pick(dateStr);
+    const ord = shiftOrder(dateStr);
+    const cid = ord[mod(shift - 1, ord.length)];
+    const sid = G.conceptMap[cid].subject;
+    return { sid, subject: SUBJECT_NAME[sid] || sid, cid, cycle: ord.length };
+  }
+
   function explanationOf(q, maxSteps) {
     const e = q.explain || {};
     const steps = (e.steps || []).slice(0, maxSteps || 9).map((s, i) => NUMS[i] + ' ' + s);
@@ -29627,10 +29705,13 @@ a.today-src:hover {
   }
   const asProblem = (q, maxSteps) => ({ question: q.text, choices: q.choices.map((c) => c.label), answerIndex: q.answerIndex, explanation: explanationOf(q, maxSteps), svg: q.svg || '' });
 
-  function build(dateStr) {
-    const p = pick(dateStr);
+  function build(dateStr, shift) {
+    shift = shift > 0 ? Math.floor(shift) : 0;
+    const p = pickShift(dateStr, shift);
     const c = G.conceptMap[p.cid];
-    const tpls = G.rng.create(G.rng.hashString(dateStr), 'tpl:' + p.cid).shuffle(G.templatesFor(p.cid));
+    const key = shift ? dateStr + '#' + shift : dateStr; // 바꿔 본 카드는 문제 숫자도 새로 뽑는다
+    const seedOf = (d, cid, i) => 1 + (G.rng.hashString(key + ':' + cid + ':' + i) % 999983);
+    const tpls = G.rng.create(G.rng.hashString(key), 'tpl:' + p.cid).shuffle(G.templatesFor(p.cid));
     const main = G.generate(tpls[0].id, seedOf(dateStr, p.cid, 0));
     const seen = new Set([main.text]);
     const extras = [];
@@ -29655,16 +29736,17 @@ a.today-src:hover {
     return {
       date: dateStr,
       auto: true,
+      shifted: shift,
       concept: { id: p.cid, name: c.name, count: cnt, total: G.kgFreq && G.kgFreq.meta ? G.kgFreq.meta.total : 0 },
       subject: p.subject + ' · ' + c.name,
-      summary: '오늘의 기출 유형: ' + c.name + '. ' + first,
+      summary: (shift ? '바꿔 본 기출 유형: ' : '오늘의 기출 유형: ') + c.name + '. ' + first,
       news: [],
       mainProblem: Object.assign(asProblem(main), { principle, keyPoints: traps.length ? traps : [first] }),
       extraProblems: extras.slice(0, 3).map((q) => asProblem(q, 3)),
     };
   }
 
-  G.todayAuto = { build, pick, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
+  G.todayAuto = { build, pick, pickShift, shiftOrder, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
 })(globalThis.GISA);
 
 /* ── app/todayui.js ── */
@@ -29780,6 +29862,10 @@ a.today-src:hover {
       if (!box.isConnected) return;
       box.textContent = '';
       if (!r.items.length) {
+        if (d.shifted) {
+          box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '바꿔 본 유형이라 따로 찾은 소식은 없어. 소식은 오늘의 기본 유형(처음 카드)에만 올라와.'));
+          return;
+        }
         box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '오늘은 ' + (d.concept ? '"' + d.concept.name + '"' : '이 주제') + '와 이어지는 새 소식을 따로 찾지 못했어. 챙길 만한 소식이 있는 날에만 올라와.'));
         return;
       }
@@ -29801,7 +29887,17 @@ a.today-src:hover {
     const expect = G.today.subjectFor(d.date);
 
     put(wrap, 
-      h('div', { class: 'today-head' }, h('h2', null, '오늘의 전기'), h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+      h(
+        'div',
+        { class: 'today-head' },
+        h(
+          'div',
+          { class: 'today-title' },
+          h('h2', null, '오늘의 전기'),
+          h('button', { class: 'btn small today-refresh', type: 'button', id: 'today-refresh', title: '새로운 기출 유형으로 바꾸기', 'aria-label': '새로운 기출 유형으로 바꾸기', onclick: () => { G.today.shiftNext(); rerender(); } }, h('span', { 'aria-hidden': 'true' }, '↻'), ' 다른 유형'),
+          cur.shift ? h('button', { class: 'btn small ghost', type: 'button', id: 'today-home', onclick: () => { G.today.shiftReset(); rerender(); } }, '처음 카드로') : null
+        ),
+        h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
       d.concept && d.concept.count ? h('p', { class: 'muted small', id: 'today-type' }, '기출 ' + d.concept.total.toLocaleString('en-US') + '문제 중 이 유형이 ' + d.concept.count + '문제 나왔어. 기출에 자주 나오는 개념을 요일 과목 안에서 번갈아 골라.') : null,
       d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
       d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,
@@ -33265,6 +33361,8 @@ a.today-src:hover {
     summary,
     get: (id) => byId[id] || null,
     count: () => items.length,
+    // 보관함 전체를 가져오기 파일과 같은 모양(JSON)으로 내보낸다. 개념 연결·내 풀이 기록은 빼고 문제 자체만.
+    exportText: () => JSON.stringify(items.map((x) => { const o = { id: x.id, exam: x.exam, s: x.s, n: x.n, q: x.q, c: x.c, a: x.a }; if (x.p != null) o.p = x.p; if (x.f != null) o.f = x.f; return o; })),
     // 보관함 전체 현황: 과목별·연도별 문제 수, 개념에 이어진 문제 수
     overview() {
       const bySubject = { 1: 0, 2: 0, 3: 0, 4: 0 };
@@ -35291,11 +35389,43 @@ a.today-src:hover {
         ? h(
             'div',
             { class: 'actions' },
+            h('button', { class: 'btn', id: 'kg-export', onclick: () => exportBank() }, '보관함 파일로 저장'),
             h('button', { class: 'btn', id: 'kg-reclass', onclick: async () => { await KG().reclassify(); view.kgMsg = { ok: true, text: '개념 연결을 다시 계산했어.' }; render(); } }, '개념 연결 다시 계산'),
             h('button', { class: 'btn', id: 'kg-clear', onclick: async () => { await KG().clear(); view.kgMsg = { ok: true, text: '보관함을 비웠어.' }; render(); } }, '보관함 비우기')
           )
         : null
     );
+  }
+
+  // 보관함을 JSON 파일로 저장(드라이브에 올려서 다른 곳에서 쓰거나 백업). 앱의 downloads 기능이 있으면 그걸로, 없으면 브라우저 저장.
+  async function exportBank() {
+    const name = 'gisa-kigeum-' + G.today.kstToday() + '.json';
+    const text = KG().exportText();
+    let ok = false;
+    try {
+      const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+      if (dl && dl.save) {
+        await dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) });
+        ok = true;
+      }
+    } catch (e) {
+      /* 아래 방법으로 */
+    }
+    if (!ok) {
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        ok = true;
+      } catch (e) {
+        /* 막혔을 때 */
+      }
+    }
+    view.kgMsg = { ok, text: ok ? '보관함 ' + KG().count() + '문제를 ' + name + ' 로 저장했어. 파일을 구글드라이브에 올려 주면 돼.' : '이 환경에서는 파일 저장이 막혀 있어. 원래 가져왔던 JSON 파일을 올려 줘.' };
+    render();
   }
 
   function renderPractice(root) {

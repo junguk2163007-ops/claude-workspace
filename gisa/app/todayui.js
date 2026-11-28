@@ -110,6 +110,10 @@
       if (!box.isConnected) return;
       box.textContent = '';
       if (!r.items.length) {
+        if (d.shifted) {
+          box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '바꿔 본 유형이라 따로 찾은 소식은 없어. 소식은 오늘의 기본 유형(처음 카드)에만 올라와.'));
+          return;
+        }
         box.append(h('p', { class: 'today-news-none', id: 'today-news-none' }, '오늘은 ' + (d.concept ? '"' + d.concept.name + '"' : '이 주제') + '와 이어지는 새 소식을 따로 찾지 못했어. 챙길 만한 소식이 있는 날에만 올라와.'));
         return;
       }
@@ -131,7 +135,17 @@
     const expect = G.today.subjectFor(d.date);
 
     put(wrap, 
-      h('div', { class: 'today-head' }, h('h2', null, '오늘의 전기'), h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+      h(
+        'div',
+        { class: 'today-head' },
+        h(
+          'div',
+          { class: 'today-title' },
+          h('h2', null, '오늘의 전기'),
+          h('button', { class: 'btn small today-refresh', type: 'button', id: 'today-refresh', title: '새로운 기출 유형으로 바꾸기', 'aria-label': '새로운 기출 유형으로 바꾸기', onclick: () => { G.today.shiftNext(); rerender(); } }, h('span', { 'aria-hidden': 'true' }, '↻'), ' 다른 유형'),
+          cur.shift ? h('button', { class: 'btn small ghost', type: 'button', id: 'today-home', onclick: () => { G.today.shiftReset(); rerender(); } }, '처음 카드로') : null
+        ),
+        h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
       d.concept && d.concept.count ? h('p', { class: 'muted small', id: 'today-type' }, '기출 ' + d.concept.total.toLocaleString('en-US') + '문제 중 이 유형이 ' + d.concept.count + '문제 나왔어. 기출에 자주 나오는 개념을 요일 과목 안에서 번갈아 골라.') : null,
       d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
       d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,

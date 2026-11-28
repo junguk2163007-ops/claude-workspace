@@ -106,6 +106,31 @@ ok(T.importText('{깨진 json').ok === false, '깨진 JSON 거르기');
 T.clearImported();
 ok(T.current('2026-11-29').source === 'auto', '되돌리기');
 
+// ───── 새로고침(다른 유형) ─────
+{
+  const D = '2026-12-02';
+  const base = A.build(D);
+  const seen = new Set([base.concept.id]);
+  const ord = A.shiftOrder(D);
+  ok(!ord.includes(base.concept.id) && new Set(ord).size === ord.length && ord.length >= 20, '바꿔 보는 줄: 기본 개념 제외, 중복 없음(' + ord.length + '개)');
+  for (let k = 1; k <= ord.length; k++) {
+    const x = A.build(D, k);
+    ok(x.shifted === k && x.mainProblem.choices.length === 4 && x.extraProblems.length === 3, 'shift ' + k + ' 카드 모양');
+    ok((G.kgFreq.c[x.concept.id] || 0) >= A.MIN_FREQ || G.conceptMap[x.concept.id].subject === 'code' || A.OPS.includes(x.concept.id), 'shift ' + k + ' 개념은 빈출/실무 후보여야 함');
+    if (k < ord.length) ok(!seen.has(x.concept.id), 'shift ' + k + ' 한 바퀴 안에 같은 개념 없음');
+    seen.add(x.concept.id);
+    ok(JSON.stringify(A.build(D, k)) === JSON.stringify(x), 'shift ' + k + ' 같은 번호는 같은 카드');
+  }
+  ok(A.build(D, ord.length + 1).concept.id === A.build(D, 1).concept.id, '끝까지 가면 처음부터 다시');
+  ok(JSON.stringify(A.build(D, 0)) === JSON.stringify(base), 'shift 0 은 기본 카드');
+  ok(T.shiftGet(D) === 0 && T.shiftNext(D) === 1 && T.shiftNext(D) === 2 && T.shiftGet(D) === 2, '바꾼 횟수 저장');
+  const cur = T.current(D);
+  ok(cur.source === 'auto' && cur.shift === 2 && cur.data.shifted === 2 && cur.data.concept.id === A.build(D, 2).concept.id, '저장된 횟수대로 카드가 나옴');
+  ok(T.current('2026-12-03').shift === undefined && T.current('2026-12-03').data.shifted === 0, '다음 날에는 다시 기본 카드');
+  T.shiftReset(D);
+  ok(T.shiftGet(D) === 0 && T.current(D).data.concept.id === base.concept.id, '처음 카드로 되돌리기');
+}
+
 // ───── 소식 ─────
 const item = (t) => ({ title: t, date: '2026-11-29', source: '매체', url: 'https://example.com/a', summary: '요약', point: '포인트' });
 (async () => {
@@ -117,6 +142,7 @@ const item = (t) => ({ title: t, date: '2026-11-29', source: '매체', url: 'htt
   const r2 = await T.newsFor(d);
   ok(r2.from === 'db' && r2.items.length === 1 && r2.items[0].title === '계정 소식', '계정 문서(news/날짜)의 소식이 내장 표보다 우선, 불완전한 항목은 걸러짐');
   ok((await T.newsFor({ ...d, news: [item('카드 소식')] })).from === 'card', '카드에 직접 적은 소식이 최우선');
+  ok((await T.newsFor(A.build('2026-11-29', 1))).from === 'shifted', '바꿔 본 유형에는 소식을 붙이지 않음');
   console.log('검사 항목 ' + checks + '개');
   if (failures.length) {
     console.log('\n실패 ' + failures.length + '건:\n  ✗ ' + failures.slice(0, 30).join('\n  ✗ '));

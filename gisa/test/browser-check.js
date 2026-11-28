@@ -1069,6 +1069,12 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.setInputFiles('#kg-file', { name: 'bank.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fake)) });
     await page.waitForFunction(() => /이미 있던 5문제/.test(document.getElementById('kg-msg').textContent));
     check((await page.evaluate(() => GISA.kigeum.count())) === 5 && (await page.textContent('#kg-msg')).includes('총 5문제'), '기출: 같은 파일을 또 가져와도 중복 없이 합쳐져 총 5문제');
+    const dl = page.waitForEvent('download');
+    await page.click('#kg-export');
+    const dlf = await dl;
+    const exported = JSON.parse(require('fs').readFileSync(await dlf.path(), 'utf8'));
+    check(/^gisa-kigeum-\d{4}-\d{2}-\d{2}\.json$/.test(dlf.suggestedFilename()) && exported.length === 5 && exported.every((x) => x.id && x.q && x.c.length === 4 && x.a >= 1 && !('cids' in x)), '기출: "보관함 파일로 저장"이 가져오기 모양의 JSON 5문제를 내려줌');
+    check((await page.textContent('#kg-msg')).includes('저장했어'), '기출: 저장 안내');
     // 개념 연결
     const cids = await page.evaluate(() => GISA.kigeum.get('t-1').cids);
     check(cids.includes('ac-power'), '기출: 글 속 용어로 개념에 이어 붙임 (' + cids.join(',') + ')');
@@ -1606,6 +1612,29 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#tab-today');
     await page.waitForSelector('#today-main');
     check((await page.textContent('#today-main .today-question')) === q1, '같은 날짜는 같은 카드(다른 기기에서도 같음)');
+    // 새로고침: 다른 기출 유형으로
+    const subj0 = await page.textContent('#today-subject');
+    check((await page.isVisible('#today-refresh')) && !(await page.$('#today-home')), '제목 옆에 "다른 유형" 버튼, 처음에는 "처음 카드로"가 없음');
+    await page.click('#today-refresh');
+    await page.waitForSelector('#today-home');
+    const subj1 = await page.textContent('#today-subject');
+    check(subj1 !== subj0 && (await page.textContent('#today-main .today-question')) !== q1, '누르면 다른 기출 유형(개념·문제)으로 바뀜: ' + subj0 + ' → ' + subj1);
+    check((await page.textContent('#today-summary')).startsWith('바꿔 본 기출 유형'), '바꿔 본 카드 표시');
+    await page.waitForSelector('#today-news-none');
+    check((await page.textContent('#today-news-none')).includes('바꿔 본 유형'), '바꿔 본 유형에는 소식이 없다고 알려 줌');
+    check((await page.$$('#today-main .today-choices li')).length === 4 && (await page.$$('.today-extra')).length === 3 && (await noOverflow(page)), '바꾼 카드도 문제 4개·넘침 없음');
+    await page.click('#today-refresh');
+    await page.waitForFunction((s) => document.getElementById('today-subject').textContent !== s, subj1);
+    const subj2 = await page.textContent('#today-subject');
+    check(subj2 !== subj0 && subj2 !== subj1, '또 누르면 또 다른 유형');
+    await page.reload();
+    await page.waitForSelector('#bar .tab');
+    await page.click('#tab-today');
+    await page.waitForSelector('#today-home');
+    check((await page.textContent('#today-subject')) === subj2, '새로고침해도 그날은 바꾼 유형 유지');
+    await page.click('#today-home');
+    await page.waitForFunction((s) => document.getElementById('today-subject').textContent === s, subj0);
+    check(!(await page.$('#today-home')) && (await page.textContent('#today-main .today-question')) === q1, '"처음 카드로"를 누르면 기본 카드로 돌아옴');
     await page.click('.today-tools summary');
     const next = await page.evaluate(() => { const x = JSON.parse(JSON.stringify(window.GISA_TODAY)); x.date = '2026-12-02'; x.summary = '붙여넣은 자료 확인'; x.subject = '전기기기'; x.news = []; return JSON.stringify(x); });
     await page.fill('#today-json', next);

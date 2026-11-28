@@ -4215,3 +4215,26 @@ a.today-src:hover {
     gap: 6px;
   }
 }
+
+/* 오늘의 전기: 제목 옆 "다른 유형" 새로고침 */
+.today-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.today-title h2 {
+  margin: 0;
+}
+.today-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.today-refresh span {
+  display: inline-block;
+  font-size: 1.1em;
+  line-height: 1;
+}

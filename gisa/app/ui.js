@@ -1820,11 +1820,43 @@
         ? h(
             'div',
             { class: 'actions' },
+            h('button', { class: 'btn', id: 'kg-export', onclick: () => exportBank() }, '보관함 파일로 저장'),
             h('button', { class: 'btn', id: 'kg-reclass', onclick: async () => { await KG().reclassify(); view.kgMsg = { ok: true, text: '개념 연결을 다시 계산했어.' }; render(); } }, '개념 연결 다시 계산'),
             h('button', { class: 'btn', id: 'kg-clear', onclick: async () => { await KG().clear(); view.kgMsg = { ok: true, text: '보관함을 비웠어.' }; render(); } }, '보관함 비우기')
           )
         : null
     );
+  }
+
+  // 보관함을 JSON 파일로 저장(드라이브에 올려서 다른 곳에서 쓰거나 백업). 앱의 downloads 기능이 있으면 그걸로, 없으면 브라우저 저장.
+  async function exportBank() {
+    const name = 'gisa-kigeum-' + G.today.kstToday() + '.json';
+    const text = KG().exportText();
+    let ok = false;
+    try {
+      const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
+      if (dl && dl.save) {
+        await dl.save({ filename: name, data: new Blob([text], { type: 'application/json' }) });
+        ok = true;
+      }
+    } catch (e) {
+      /* 아래 방법으로 */
+    }
+    if (!ok) {
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        ok = true;
+      } catch (e) {
+        /* 막혔을 때 */
+      }
+    }
+    view.kgMsg = { ok, text: ok ? '보관함 ' + KG().count() + '문제를 ' + name + ' 로 저장했어. 파일을 구글드라이브에 올려 주면 돼.' : '이 환경에서는 파일 저장이 막혀 있어. 원래 가져왔던 JSON 파일을 올려 줘.' };
+    render();
   }
 
   function renderPractice(root) {

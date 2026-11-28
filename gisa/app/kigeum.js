@@ -230,6 +230,8 @@
     summary,
     get: (id) => byId[id] || null,
     count: () => items.length,
+    // 보관함 전체를 가져오기 파일과 같은 모양(JSON)으로 내보낸다. 개념 연결·내 풀이 기록은 빼고 문제 자체만.
+    exportText: () => JSON.stringify(items.map((x) => { const o = { id: x.id, exam: x.exam, s: x.s, n: x.n, q: x.q, c: x.c, a: x.a }; if (x.p != null) o.p = x.p; if (x.f != null) o.f = x.f; return o; })),
     // 보관함 전체 현황: 과목별·연도별 문제 수, 개념에 이어진 문제 수
     overview() {
       const bySubject = { 1: 0, 2: 0, 3: 0, 4: 0 };
