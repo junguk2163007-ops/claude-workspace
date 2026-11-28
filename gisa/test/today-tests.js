@@ -131,6 +131,23 @@ ok(T.current('2026-11-29').source === 'auto', '되돌리기');
   ok(T.shiftGet(D) === 0 && T.current(D).data.concept.id === base.concept.id, '처음 카드로 되돌리기');
 }
 
+// ───── 내장 소식 모음(data/today-news.json): 개념별로 확인한 기사 ─────
+{
+  const bank = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'today-news.json'), 'utf8'));
+  Object.keys(bank).forEach((key) => {
+    const isConcept = /^c-/.test(key);
+    ok(isConcept ? G.conceptMap[key.slice(2)] : T.isDateStr(key), '소식 모음 키가 개념(c-<id>)이나 날짜가 아님: ' + key);
+    const r = G.today.normalizeNews(bank[key]);
+    ok(r.errors.length === 0 && r.items.length >= 1, key + ' 소식 형식 오류: ' + r.errors.join(' / '));
+    r.items.forEach((n, i) => {
+      ok(/^https:\/\//.test(n.url), key + '[' + i + '] 원문 링크는 https 여야 함');
+      ok(/^\d{4}-\d{2}-\d{2}$/.test(n.date) && T.isDateStr(n.date), key + '[' + i + '] 날짜 형식: ' + n.date);
+      ok(n.summary.length >= 60 && n.point.length >= 20, key + '[' + i + '] 요약과 현업 포인트가 너무 짧음');
+    });
+    ok(new Set(r.items.map((n) => n.url)).size === r.items.length, key + ' 같은 기사가 두 번 들어감');
+  });
+}
+
 // ───── 소식 ─────
 const item = (t) => ({ title: t, date: '2026-11-29', source: '매체', url: 'https://example.com/a', summary: '요약', point: '포인트' });
 (async () => {
