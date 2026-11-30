@@ -158,11 +158,45 @@
 
   // ───────── 문제 고르기 ─────────
   const year = (x) => Number(String(x.exam).slice(0, 4)) || 0;
+  // "최신 기출만": 켜면 올해(한국 시간)를 포함해 최근 N개 연도의 기출만 쓴다(문제 풀이·개념별 기출 수·빈출 별 모두).
+  const recent = { on: false, years: 7 };
+  const thisYear = () => new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
+  const recentFrom = () => (recent.on ? thisYear() - recent.years + 1 : 0);
+  function setRecent(on, years) {
+    recent.on = !!on;
+    recent.years = [3, 5, 7].indexOf(Number(years)) >= 0 ? Number(years) : 7;
+  }
+  // 지금 범위(최신 기출만이 꺼져 있으면 전체)의 과목별·개념별 기출 수. 문제가 너무 적으면(30개 미만) null → 호출하는 쪽이 기본 빈도표를 쓴다.
+  function freq() {
+    if (!recent.on) return null;
+    const from = recentFrom();
+    const total = {};
+    const count = {};
+    let n = 0;
+    let y0 = 9999;
+    let y1 = 0;
+    items.forEach((x) => {
+      const y = year(x);
+      const s = SUBJECT_KEY[x.s];
+      if (!s || !y || y < from) return;
+      n++;
+      total[s] = (total[s] || 0) + 1;
+      (x.cids || []).forEach((c) => (count[c] = (count[c] || 0) + 1));
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    });
+    if (n < 30) return null;
+    const c = {};
+    G.concepts.forEach((k) => {
+      if (total[k.subject]) c[k.id] = count[k.id] || 0;
+    });
+    return { meta: { total: n, from: y0, to: y1 }, subjectTotal: total, c };
+  }
   // filter: { s: 과목(1~4, 0/없음=전체), cid: 개념, from: 이 연도 이후, rest: 개념 단락에 안 이어진 문제만, topic: rest 안의 주제 id }
   const topicOf = (x) => (G.kgRestTopic ? G.kgRestTopic(x) : { id: 'etc', name: '기타' });
   function pool(f) {
     const o = f || {};
-    return items.filter((x) => (!o.s || x.s === o.s) && (!o.cid || x.cids.indexOf(o.cid) >= 0) && (!o.from || year(x) >= o.from) && (!o.rest || !x.cids.length) && (!o.topic || topicOf(x).id === o.topic));
+    return items.filter((x) => (!o.s || x.s === o.s) && (!o.cid || x.cids.indexOf(o.cid) >= 0) && (!Math.max(o.from || 0, recentFrom()) || year(x) >= Math.max(o.from || 0, recentFrom())) && (!o.rest || !x.cids.length) && (!o.topic || topicOf(x).id === o.topic));
   }
   // 개념 단락에 안 이어진 기출을 과목(1~4)별로 주제로 묶어 개수를 센다
   function restTopics(s) {
@@ -246,6 +280,11 @@
       return { total: items.length, bySubject, byYear: Object.keys(byYear).sort().map((y) => [Number(y), byYear[y]]), linked, rest: items.length - linked };
     },
     isLoaded: () => loaded,
+    setRecent,
+    getRecent: () => ({ on: recent.on, years: recent.years, from: recentFrom() }),
+    freq,
+    // 지금 범위에 들어가는 문제 수와 전체 문제 수
+    recentCount: () => ({ inRange: recent.on ? items.filter((x) => year(x) >= recentFrom()).length : items.length, total: items.length }),
     conceptCount: (cid) => pool({ cid }).length,
     stat: (id) => stats[id] || null,
     years: () => {

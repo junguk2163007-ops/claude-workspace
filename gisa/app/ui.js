@@ -106,6 +106,23 @@
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
     document.documentElement.style.setProperty('--fs', String(fs >= 0.8 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(계정별 저장)
+    if (G.kigeum && G.kigeum.setRecent) G.kigeum.setRecent(!!S.settings.recentOnly, S.settings.recentYears); // "최신 기출만"(계정별 저장)
+  }
+
+  // "최신 기출만" 켜고 끄기(머리글 아이콘). 기출 문제 풀이·개념별 기출 수·빈출 별이 최근 N년 범위로 바뀐다.
+  const RECENT_YEARS = [3, 5, 7];
+  function recentLabel() {
+    const r = G.kigeum && G.kigeum.getRecent ? G.kigeum.getRecent() : { years: 7, from: 0 };
+    return '최근 ' + r.years + '년(' + r.from + '년~)';
+  }
+  function toggleRecent() {
+    S.settings.recentOnly = !S.settings.recentOnly;
+    if (RECENT_YEARS.indexOf(Number(S.settings.recentYears)) < 0) S.settings.recentYears = 7;
+    save();
+    applyTheme();
+    toast(S.settings.recentOnly ? '최신 기출만 보기 켰어 · ' + recentLabel() : '최신 기출만 보기 껐어 · 전체 기출을 써');
+    if (view.kg) kigeumNext();
+    render();
   }
 
   // ───────── 문제 고르기 ─────────
@@ -294,7 +311,7 @@
   // 가져온 기출(2003~2022) 중 그 개념으로 이어진 문제가 과목 전체 문제의 몇 %인지로 등급을 매긴다.
   //  ★★★ 8% 이상(아주 자주) / ★★ 3.5% 이상(자주) / ★ 1.5% 이상(가끔) / 별 없음 = 기출에서 드문 편
   function kgStar(cid) {
-    const f = G.kgFreq;
+    const f = (G.kigeum && G.kigeum.freq && G.kigeum.freq()) || G.kgFreq;
     const c = G.conceptMap[cid];
     if (!f || !c || f.c[cid] === undefined || !f.subjectTotal[c.subject]) return null;
     const n = f.c[cid];
@@ -315,7 +332,8 @@
     );
   }
   function starLegend() {
-    const f = G.kgFreq;
+    const rf = G.kigeum && G.kigeum.freq ? G.kigeum.freq() : null;
+    const f = rf || G.kgFreq;
     if (!f) return null;
     const on = starsOn();
     const toggle = h(
@@ -332,7 +350,7 @@
       h(
       'p',
       { class: 'kgstar-legend muted small', id: 'kgstar-legend' },
-      h('span', { class: 'kgstar s3' }, '★★★'), ' 아주 자주  ', h('span', { class: 'kgstar s2' }, '★★'), ' 자주  ', h('span', { class: 'kgstar s1' }, '★'), ' 가끔 — 기출 ' + f.meta.total.toLocaleString() + '문제(' + f.meta.from + '~' + f.meta.to + '년, 글로 된 문제)에서 이 개념이 나온 비율 기준이야. 별이 없으면 기출에서 드문 편이고, 기술기준은 아직 기출 자료가 없어.'
+      h('span', { class: 'kgstar s3' }, '★★★'), ' 아주 자주  ', h('span', { class: 'kgstar s2' }, '★★'), ' 자주  ', h('span', { class: 'kgstar s1' }, '★'), ' 가끔 — ' + (rf ? '최신 기출만 보기(' + recentLabel() + ')라서 ' : '') + '기출 ' + f.meta.total.toLocaleString() + '문제(' + f.meta.from + '~' + f.meta.to + '년, 글로 된 문제)에서 이 개념이 나온 비율 기준이야. 별이 없으면 기출에서 드문 편이고, 기술기준은 아직 기출 자료가 없어.'
       )
     );
   }
@@ -666,6 +684,16 @@
             'aria-label': '처음 화면으로',
             onclick: goHome,
             html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.8V20h4.5v-5.5h4V20h4.5V9.8"/></svg>',
+          }),
+          h('button', {
+            class: 'recent-btn' + (S.settings.recentOnly ? ' on' : ''),
+            id: 'recent-btn',
+            type: 'button',
+            title: S.settings.recentOnly ? '최신 기출만 보는 중 (' + recentLabel() + ') · 누르면 전체 기출' : '최신 기출만 보기 (최근 ' + (S.settings.recentYears || 7) + '년)',
+            'aria-label': '최신 기출만 보기',
+            'aria-pressed': String(!!S.settings.recentOnly),
+            onclick: toggleRecent,
+            html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/><path d="m12 12.2.9 1.9 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3z" fill="currentColor" stroke="none"/></svg>',
           }),
           h('button', {
             class: 'resume-btn' + (resumeNew() ? ' has-new' : ''),
@@ -1570,6 +1598,7 @@
     if (f.rest) parts.push('단락 없는 기출' + (f.topic ? ' · ' + KG().topicName(f.topic) : ''));
     if (f.s) parts.push(KG().SUBJECTS[f.s]);
     if (f.from) parts.push(f.from + '년 이후');
+    if (G.kigeum.getRecent().on) parts.push('최신 기출만 · ' + recentLabel());
     return parts.length ? parts.join(' · ') : '전체 기출';
   }
 
@@ -1782,6 +1811,7 @@
       'div',
       { class: 'kg-overview', id: 'kg-overview' },
       h('div', { class: 'kg-subj' }, [1, 2, 3, 4].map((k) => h('span', { class: 'tag plain', 'data-subj': k }, SJ[k] + ' ' + (o.bySubject[k] || 0)))),
+      S.settings.recentOnly ? h('p', { class: 'note', id: 'kg-recent-note' }, '최신 기출만 보기가 켜져 있어. ' + recentLabel() + ' 범위의 ' + G.kigeum.recentCount().inRange + '문제만 풀이와 빈출 별에 써.') : null,
       h('p', { class: 'muted small' }, '단락(개념)에 이어진 기출 ' + o.linked + '문제 · 단락이 없는 기출 ' + o.rest + '문제. 같은 문제를 여러 번 가져와도 한 번만 세어서 합쳐져.'),
       h(
         'details',
@@ -1823,6 +1853,16 @@
       h('p', { class: 'muted small' }, '기출·CBT 문제 파일(JSON)을 가져오면 이 브라우저에만 저장돼. 사이트나 서버에는 올라가지 않고, 공유 링크로도 새지 않아. 다른 기기에서 쓰려면 거기서도 가져와야 해.'),
       h('p', { id: 'kg-total' }, n ? h('strong', null, '보관함 총 ' + n + '문제' + (yr ? ' · ' + yr.min + '~' + yr.max + '년' : '')) : '보관함이 비어 있어.'),
       n ? kigeumOverview() : null,
+      h(
+        'div',
+        { class: 'field' },
+        h('label', { for: 'recent-years' }, h('strong', null, '최신 기출 범위'), h('br'), h('span', { class: 'muted small' }, '머리글의 달력 아이콘으로 켜고 끄고, 켰을 때 쓸 범위를 여기서 골라. 계정에 저장돼.')),
+        (() => {
+          const sel = h('select', { id: 'recent-years', onchange: (e) => { S.settings.recentYears = Number(e.target.value); save(); applyTheme(); if (view.kg) kigeumNext(); render(); } }, RECENT_YEARS.map((y) => h('option', { value: String(y) }, '최근 ' + y + '년')));
+          sel.value = String(RECENT_YEARS.indexOf(Number(S.settings.recentYears)) >= 0 ? Number(S.settings.recentYears) : 7);
+          return sel;
+        })()
+      ),
       h('div', { class: 'field' }, h('label', { for: 'kg-file' }, '기출 문제 파일 가져오기'), file),
       m && m.text ? h('p', { class: 'msg ' + (m.ok ? 'ok' : 'err'), id: 'kg-msg', role: 'status' }, m.text) : null,
       n

@@ -4306,13 +4306,36 @@ a.today-src:hover {
   font-weight: 600;
 }
 
+/* 머리글 "최신 기출만" 토글(홈 버튼 바로 오른쪽) */
+.recent-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  margin-left: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.recent-btn svg {
+  width: 100%;
+  height: 100%;
+}
+.recent-btn.on {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
 </style>
 <header class="appbar" id="bar"></header>
 <main><div class="wrap" id="view"></div></main>
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1795860252418,"label":"11/28 19:04"};</script>
+<script>window.GISA_BUILD={"t":1795998935640,"label":"11/30 09:35"};</script>
 <script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>window.GISA_NEWS={"c-pw-loss":[{"title":"LS전선, '동해-신가평' 국내 최대 HVDC 송전망 구축","date":"2025-11-25","source":"한경BUSINESS","url":"https://magazine.hankyung.com/business/article/202511253881b","summary":"한전의 동해안~신가평 송전망 사업에 LS전선이 500kV 90℃ 고온형 HVDC 케이블을 적용해 공사를 시작했다는 기사야. 기존 70℃ 제품보다 도체가 견디는 온도를 높여 송전 용량을 최대 50%까지 늘릴 수 있는 제품이라고 해. HVDC는 교류(HVAC)보다 송전 손실이 적고 장거리·대용량 송전에 유리하다고 기사가 설명해.","point":"전선이 허용하는 온도가 올라가면 더 큰 전류(전력)를 흘릴 수 있어. 장거리 송전에서 손실을 줄이려고 직류 송전을 쓰고, 양끝에는 교류와 직류를 바꾸는 변환 설비(정류·인버터)가 꼭 필요하다는 점도 같이 기억해 둬."},{"title":"법적 결정에도…동해안~수도권 전력 송전선로, 하남시 님비에 ‘진통’","date":"2025-04-25","source":"쿠키뉴스(다음)","url":"https://v.daum.net/v/20250425173603039","summary":"동해안~수도권 HVDC(초고압 직류송전) 송전망의 종착점인 동서울변전소 증설이 하남시의 반대로 막혀 있다는 기사야. 한전은 약 7,000억 원을 들여 기존 변전시설을 옥내화하고 남는 땅에 HVDC 변환소를 지으려는데 인허가가 늦어지고 있어. 기사에 따르면 동해안 발전 용량은 17.8GW인데 송전용량은 14.5GW라서, 일부 발전소는 전기를 보낼 방법이 없어 가동을 멈추기도 했대.","point":"발전소가 있어도 보낼 선로가 모자라면 전기를 못 써. 송전용량(허용 전류·계통 안정도)이 곧 보낼 수 있는 전력의 한계라는 걸 보여 주는 사례야."}],"c-pw-stability":[{"title":"법적 결정에도…동해안~수도권 전력 송전선로, 하남시 님비에 ‘진통’","date":"2025-04-25","source":"쿠키뉴스(다음)","url":"https://v.daum.net/v/20250425173603039","summary":"동해안~수도권 HVDC(초고압 직류송전) 송전망의 종착점인 동서울변전소 증설이 하남시의 반대로 막혀 있다는 기사야. 한전은 약 7,000억 원을 들여 기존 변전시설을 옥내화하고 남는 땅에 HVDC 변환소를 지으려는데 인허가가 늦어지고 있어. 기사에 따르면 동해안 발전 용량은 17.8GW인데 송전용량은 14.5GW라서, 일부 발전소는 전기를 보낼 방법이 없어 가동을 멈추기도 했대.","point":"발전소가 있어도 보낼 선로가 모자라면 전기를 못 써. 송전용량(허용 전류·계통 안정도)이 곧 보낼 수 있는 전력의 한계라는 걸 보여 주는 사례야."},{"title":"LS전선, '동해-신가평' 국내 최대 HVDC 송전망 구축","date":"2025-11-25","source":"한경BUSINESS","url":"https://magazine.hankyung.com/business/article/202511253881b","summary":"한전의 동해안~신가평 송전망 사업에 LS전선이 500kV 90℃ 고온형 HVDC 케이블을 적용해 공사를 시작했다는 기사야. 기존 70℃ 제품보다 도체가 견디는 온도를 높여 송전 용량을 최대 50%까지 늘릴 수 있는 제품이라고 해. HVDC는 교류(HVAC)보다 송전 손실이 적고 장거리·대용량 송전에 유리하다고 기사가 설명해.","point":"전선이 허용하는 온도가 올라가면 더 큰 전류(전력)를 흘릴 수 있어. 장거리 송전에서 손실을 줄이려고 직류 송전을 쓰고, 양끝에는 교류와 직류를 바꾸는 변환 설비(정류·인버터)가 꼭 필요하다는 점도 같이 기억해 둬."}],"c-mc-rectifier":[{"title":"국정자원 화재 근본 원인…\"전산실에 서버·UPS 같이 있었다\"","date":"2025-09-27","source":"ZDNet Korea","url":"https://zdnet.co.kr/view/?no=20250927105149","summary":"대전 국가정보자원관리원 5층 전산실에서 UPS의 리튬이온 배터리를 지하로 옮기는 작업을 하던 중 불꽃이 튀며 화재가 났다는 정부 브리핑을 전한 기사야. 전원을 내리고 배터리와 케이블을 분리하는 작업을 40여 분 하던 중이었고, 배터리 192개가 있던 구역에서 옆 랙으로 번져 총 384개가 피해를 입었다고 해. KISTI 관계자는 UPS·발전기·배터리는 화재에 대비해 건물 지하에 따로 두는 게 기본이라고 말했어.","point":"UPS는 정류기·배터리·인버터로 정전 때 전기를 바로 이어 주는 설비야. 배터리 같은 직류 저장 설비는 전원을 내려도 에너지가 남아 있어서, 배치와 작업·소화 방식을 따로 설계해야 해. 기사 시점에는 최종 원인이 확정되기 전이었어."},{"title":"[기획]안전강화 대용량 UPS, 2027년 개발 완료…국산화 시동 건다","date":"2025-11-10","source":"전자신문","url":"https://www.etnews.com/20251110000134","summary":"국정자원 화재와 2022년 판교 데이터센터 화재가 모두 리튬이온 배터리 UPS에서 시작돼, 배터리가 연쇄적으로 과열되는 '열폭주'로 빠르게 번졌다고 정리한 기사야. 산업통상부·한국에너지기술평가원·한국전기안전공사가 1MVA급 안전강화형 UPS와 안전성 평가 시스템을 2027년까지 개발하는 사업을 진행 중이고, 4대 이상 UPS 병렬운전 기술도 포함돼 있어.","point":"UPS는 교류를 직류로 바꿔 배터리에 채웠다가 정전 때 다시 교류로 돌려주는 설비라 정류회로가 기본 부품이야. 대용량화되면서 안전성 평가 기준이 새로 만들어지고 있다는 게 이 기사의 요지야."},{"title":"LS전선, '동해-신가평' 국내 최대 HVDC 송전망 구축","date":"2025-11-25","source":"한경BUSINESS","url":"https://magazine.hankyung.com/business/article/202511253881b","summary":"한전의 동해안~신가평 송전망 사업에 LS전선이 500kV 90℃ 고온형 HVDC 케이블을 적용해 공사를 시작했다는 기사야. 기존 70℃ 제품보다 도체가 견디는 온도를 높여 송전 용량을 최대 50%까지 늘릴 수 있는 제품이라고 해. HVDC는 교류(HVAC)보다 송전 손실이 적고 장거리·대용량 송전에 유리하다고 기사가 설명해.","point":"전선이 허용하는 온도가 올라가면 더 큰 전류(전력)를 흘릴 수 있어. 장거리 송전에서 손실을 줄이려고 직류 송전을 쓰고, 양끝에는 교류와 직류를 바꾸는 변환 설비(정류·인버터)가 꼭 필요하다는 점도 같이 기억해 둬."}],"c-pw-demand":[{"title":"“韓데이터센터 전력 수요 폭증…3년뒤 1.5GW 돌파”","date":"2026-06-01","source":"전자신문","url":"https://www.etnews.com/20260601000377","summary":"한국데이터센터연합회 보고서에 따르면 국내 상업용 데이터센터의 IT 전력 공급 가능량이 2029년 1,569MW(약 1.5GW)에 이를 전망이야(냉각 등을 뺀 서버·스토리지용 전력). 2020년 398MW에서 지난해 1,000MW를 넘었어. 데이터센터의 73.4%가 수도권에 몰려 있고 수도권 상업용 데이터센터 가동률이 평균 92.43%라서 변전소·계통 포화가 문제로 꼽혔고, 초고압 송전망과 변전소를 새로 짓는 데는 보통 10년 이상 걸린다는 분석도 있어.","point":"24시간 꾸준히 쓰는(부하율이 높은) 시설이 늘면 같은 설비용량이라도 계통이 받는 부담이 커져. 수용률·부등률·부하율로 최대수요를 잡는 이유를 보여 주는 사례야."}],"c-cd-wind":[{"title":"태풍 '마이삭' 울산 곳곳 정전·강풍 피해","date":"2020-09-03","source":"경향신문","url":"https://www.khan.co.kr/article/202009030814001","summary":"태풍 마이삭이 지나간 울산에서 약 2시간 동안 초속 21~46m의 강풍이 불었고, 고압선이 끊어지는 등으로 2,900여 가구가 정전됐어. 날아간 공장 패널 지붕이 전신주 6개와 부딪혀 전신주가 쓰러지면서 주택 9채와 차량 3대가 파손됐고, 정전으로 엘리베이터에 20명이 갇혔다가 구조되고 신호기 작동이 멈춘 곳도 55건이었어.","point":"가공전선과 지지물은 풍압하중을 견디도록 설계하지만, 날아온 물체 같은 설계 밖의 충격이 오면 연쇄 피해가 날 수 있어. 풍압하중·지지물 기준이 왜 있는지, 정전이 엘리베이터·신호기까지 번진다는 점도 같이 봐 둬."}],"c-cd-support":[{"title":"태풍 '마이삭' 울산 곳곳 정전·강풍 피해","date":"2020-09-03","source":"경향신문","url":"https://www.khan.co.kr/article/202009030814001","summary":"태풍 마이삭이 지나간 울산에서 약 2시간 동안 초속 21~46m의 강풍이 불었고, 고압선이 끊어지는 등으로 2,900여 가구가 정전됐어. 날아간 공장 패널 지붕이 전신주 6개와 부딪혀 전신주가 쓰러지면서 주택 9채와 차량 3대가 파손됐고, 정전으로 엘리베이터에 20명이 갇혔다가 구조되고 신호기 작동이 멈춘 곳도 55건이었어.","point":"가공전선과 지지물은 풍압하중을 견디도록 설계하지만, 날아온 물체 같은 설계 밖의 충격이 오면 연쇄 피해가 날 수 있어. 풍압하중·지지물 기준이 왜 있는지, 정전이 엘리베이터·신호기까지 번진다는 점도 같이 봐 둬."}]};</script>
 <script>
@@ -25999,13 +26022,13 @@ a.today-src:hover {
   const HISTORY_MAX = 500;
   const MASTER_STREAK = 3; // 한 포인트에서 연속 3문제를 맞히면 "익숙해짐"
   // 기기를 넘나들며 합치는 설정. 나머지(화면 테마, 과목 필터, 동기화 켜기)는 기기마다 따로 둔다.
-  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'fontScale']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
+  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'fontScale', 'recentOnly', 'recentYears']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
   const DONE_MAX = 500;
 
   function emptyState() {
     return {
       v: 1,
-      settings: { skipOrder: false, mixStatic: true, subject: 'all', focus: 'auto', theme: 'system', fontScale: 1, allSubjects: true, syncOn: true },
+      settings: { skipOrder: false, mixStatic: true, subject: 'all', focus: 'auto', theme: 'system', fontScale: 1, recentOnly: false, recentYears: 7, allSubjects: true, syncOn: true },
       concepts: {},
       streak: { cur: 0, best: 0 },
       total: { n: 0, c: 0 },
@@ -29306,6 +29329,15 @@ a.today-src:hover {
 (function (G) {
   'use strict';
   G.changelog = [
+    {
+      date: '11/30',
+      title: '"최신 기출만" 토글',
+      items: [
+        '머리글 홈 버튼 바로 오른쪽에 달력 아이콘이 생겼어. 누르면 켜지고(금색) 기출 보관함의 최근 7년 문제만 쓰고, 다시 누르면 전체 기출로 돌아와.',
+        '켜 있는 동안 기출 CBT 반복·개념별 기출 수·"기출 빈출 별(★)"이 모두 그 범위의 문제로만 계산돼(범위 안 문제가 30개 미만이면 별은 기본 빈도표로 보여 줘).',
+        '설정 → 내 기출 보관함에서 범위를 최근 3년·5년·7년 중에 고를 수 있어. 켜고 끈 상태와 범위는 계정에 저장돼서 다른 기기에서도 같아.',
+      ],
+    },
     {
       date: '11/28',
       title: '유형별 실제 기사 소식 시작',
@@ -33641,11 +33673,45 @@ a.today-src:hover {
 
   // ───────── 문제 고르기 ─────────
   const year = (x) => Number(String(x.exam).slice(0, 4)) || 0;
+  // "최신 기출만": 켜면 올해(한국 시간)를 포함해 최근 N개 연도의 기출만 쓴다(문제 풀이·개념별 기출 수·빈출 별 모두).
+  const recent = { on: false, years: 7 };
+  const thisYear = () => new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
+  const recentFrom = () => (recent.on ? thisYear() - recent.years + 1 : 0);
+  function setRecent(on, years) {
+    recent.on = !!on;
+    recent.years = [3, 5, 7].indexOf(Number(years)) >= 0 ? Number(years) : 7;
+  }
+  // 지금 범위(최신 기출만이 꺼져 있으면 전체)의 과목별·개념별 기출 수. 문제가 너무 적으면(30개 미만) null → 호출하는 쪽이 기본 빈도표를 쓴다.
+  function freq() {
+    if (!recent.on) return null;
+    const from = recentFrom();
+    const total = {};
+    const count = {};
+    let n = 0;
+    let y0 = 9999;
+    let y1 = 0;
+    items.forEach((x) => {
+      const y = year(x);
+      const s = SUBJECT_KEY[x.s];
+      if (!s || !y || y < from) return;
+      n++;
+      total[s] = (total[s] || 0) + 1;
+      (x.cids || []).forEach((c) => (count[c] = (count[c] || 0) + 1));
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    });
+    if (n < 30) return null;
+    const c = {};
+    G.concepts.forEach((k) => {
+      if (total[k.subject]) c[k.id] = count[k.id] || 0;
+    });
+    return { meta: { total: n, from: y0, to: y1 }, subjectTotal: total, c };
+  }
   // filter: { s: 과목(1~4, 0/없음=전체), cid: 개념, from: 이 연도 이후, rest: 개념 단락에 안 이어진 문제만, topic: rest 안의 주제 id }
   const topicOf = (x) => (G.kgRestTopic ? G.kgRestTopic(x) : { id: 'etc', name: '기타' });
   function pool(f) {
     const o = f || {};
-    return items.filter((x) => (!o.s || x.s === o.s) && (!o.cid || x.cids.indexOf(o.cid) >= 0) && (!o.from || year(x) >= o.from) && (!o.rest || !x.cids.length) && (!o.topic || topicOf(x).id === o.topic));
+    return items.filter((x) => (!o.s || x.s === o.s) && (!o.cid || x.cids.indexOf(o.cid) >= 0) && (!Math.max(o.from || 0, recentFrom()) || year(x) >= Math.max(o.from || 0, recentFrom())) && (!o.rest || !x.cids.length) && (!o.topic || topicOf(x).id === o.topic));
   }
   // 개념 단락에 안 이어진 기출을 과목(1~4)별로 주제로 묶어 개수를 센다
   function restTopics(s) {
@@ -33729,6 +33795,11 @@ a.today-src:hover {
       return { total: items.length, bySubject, byYear: Object.keys(byYear).sort().map((y) => [Number(y), byYear[y]]), linked, rest: items.length - linked };
     },
     isLoaded: () => loaded,
+    setRecent,
+    getRecent: () => ({ on: recent.on, years: recent.years, from: recentFrom() }),
+    freq,
+    // 지금 범위에 들어가는 문제 수와 전체 문제 수
+    recentCount: () => ({ inRange: recent.on ? items.filter((x) => year(x) >= recentFrom()).length : items.length, total: items.length }),
     conceptCount: (cid) => pool({ cid }).length,
     stat: (id) => stats[id] || null,
     years: () => {
@@ -34027,6 +34098,23 @@ a.today-src:hover {
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
     document.documentElement.style.setProperty('--fs', String(fs >= 0.8 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(계정별 저장)
+    if (G.kigeum && G.kigeum.setRecent) G.kigeum.setRecent(!!S.settings.recentOnly, S.settings.recentYears); // "최신 기출만"(계정별 저장)
+  }
+
+  // "최신 기출만" 켜고 끄기(머리글 아이콘). 기출 문제 풀이·개념별 기출 수·빈출 별이 최근 N년 범위로 바뀐다.
+  const RECENT_YEARS = [3, 5, 7];
+  function recentLabel() {
+    const r = G.kigeum && G.kigeum.getRecent ? G.kigeum.getRecent() : { years: 7, from: 0 };
+    return '최근 ' + r.years + '년(' + r.from + '년~)';
+  }
+  function toggleRecent() {
+    S.settings.recentOnly = !S.settings.recentOnly;
+    if (RECENT_YEARS.indexOf(Number(S.settings.recentYears)) < 0) S.settings.recentYears = 7;
+    save();
+    applyTheme();
+    toast(S.settings.recentOnly ? '최신 기출만 보기 켰어 · ' + recentLabel() : '최신 기출만 보기 껐어 · 전체 기출을 써');
+    if (view.kg) kigeumNext();
+    render();
   }
 
   // ───────── 문제 고르기 ─────────
@@ -34215,7 +34303,7 @@ a.today-src:hover {
   // 가져온 기출(2003~2022) 중 그 개념으로 이어진 문제가 과목 전체 문제의 몇 %인지로 등급을 매긴다.
   //  ★★★ 8% 이상(아주 자주) / ★★ 3.5% 이상(자주) / ★ 1.5% 이상(가끔) / 별 없음 = 기출에서 드문 편
   function kgStar(cid) {
-    const f = G.kgFreq;
+    const f = (G.kigeum && G.kigeum.freq && G.kigeum.freq()) || G.kgFreq;
     const c = G.conceptMap[cid];
     if (!f || !c || f.c[cid] === undefined || !f.subjectTotal[c.subject]) return null;
     const n = f.c[cid];
@@ -34236,7 +34324,8 @@ a.today-src:hover {
     );
   }
   function starLegend() {
-    const f = G.kgFreq;
+    const rf = G.kigeum && G.kigeum.freq ? G.kigeum.freq() : null;
+    const f = rf || G.kgFreq;
     if (!f) return null;
     const on = starsOn();
     const toggle = h(
@@ -34253,7 +34342,7 @@ a.today-src:hover {
       h(
       'p',
       { class: 'kgstar-legend muted small', id: 'kgstar-legend' },
-      h('span', { class: 'kgstar s3' }, '★★★'), ' 아주 자주  ', h('span', { class: 'kgstar s2' }, '★★'), ' 자주  ', h('span', { class: 'kgstar s1' }, '★'), ' 가끔 — 기출 ' + f.meta.total.toLocaleString() + '문제(' + f.meta.from + '~' + f.meta.to + '년, 글로 된 문제)에서 이 개념이 나온 비율 기준이야. 별이 없으면 기출에서 드문 편이고, 기술기준은 아직 기출 자료가 없어.'
+      h('span', { class: 'kgstar s3' }, '★★★'), ' 아주 자주  ', h('span', { class: 'kgstar s2' }, '★★'), ' 자주  ', h('span', { class: 'kgstar s1' }, '★'), ' 가끔 — ' + (rf ? '최신 기출만 보기(' + recentLabel() + ')라서 ' : '') + '기출 ' + f.meta.total.toLocaleString() + '문제(' + f.meta.from + '~' + f.meta.to + '년, 글로 된 문제)에서 이 개념이 나온 비율 기준이야. 별이 없으면 기출에서 드문 편이고, 기술기준은 아직 기출 자료가 없어.'
       )
     );
   }
@@ -34587,6 +34676,16 @@ a.today-src:hover {
             'aria-label': '처음 화면으로',
             onclick: goHome,
             html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 3.5 20.5 11"/><path d="M5.5 9.8V20h4.5v-5.5h4V20h4.5V9.8"/></svg>',
+          }),
+          h('button', {
+            class: 'recent-btn' + (S.settings.recentOnly ? ' on' : ''),
+            id: 'recent-btn',
+            type: 'button',
+            title: S.settings.recentOnly ? '최신 기출만 보는 중 (' + recentLabel() + ') · 누르면 전체 기출' : '최신 기출만 보기 (최근 ' + (S.settings.recentYears || 7) + '년)',
+            'aria-label': '최신 기출만 보기',
+            'aria-pressed': String(!!S.settings.recentOnly),
+            onclick: toggleRecent,
+            html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.2v3.6M16 3.2v3.6"/><path d="m12 12.2.9 1.9 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3z" fill="currentColor" stroke="none"/></svg>',
           }),
           h('button', {
             class: 'resume-btn' + (resumeNew() ? ' has-new' : ''),
@@ -35491,6 +35590,7 @@ a.today-src:hover {
     if (f.rest) parts.push('단락 없는 기출' + (f.topic ? ' · ' + KG().topicName(f.topic) : ''));
     if (f.s) parts.push(KG().SUBJECTS[f.s]);
     if (f.from) parts.push(f.from + '년 이후');
+    if (G.kigeum.getRecent().on) parts.push('최신 기출만 · ' + recentLabel());
     return parts.length ? parts.join(' · ') : '전체 기출';
   }
 
@@ -35703,6 +35803,7 @@ a.today-src:hover {
       'div',
       { class: 'kg-overview', id: 'kg-overview' },
       h('div', { class: 'kg-subj' }, [1, 2, 3, 4].map((k) => h('span', { class: 'tag plain', 'data-subj': k }, SJ[k] + ' ' + (o.bySubject[k] || 0)))),
+      S.settings.recentOnly ? h('p', { class: 'note', id: 'kg-recent-note' }, '최신 기출만 보기가 켜져 있어. ' + recentLabel() + ' 범위의 ' + G.kigeum.recentCount().inRange + '문제만 풀이와 빈출 별에 써.') : null,
       h('p', { class: 'muted small' }, '단락(개념)에 이어진 기출 ' + o.linked + '문제 · 단락이 없는 기출 ' + o.rest + '문제. 같은 문제를 여러 번 가져와도 한 번만 세어서 합쳐져.'),
       h(
         'details',
@@ -35744,6 +35845,16 @@ a.today-src:hover {
       h('p', { class: 'muted small' }, '기출·CBT 문제 파일(JSON)을 가져오면 이 브라우저에만 저장돼. 사이트나 서버에는 올라가지 않고, 공유 링크로도 새지 않아. 다른 기기에서 쓰려면 거기서도 가져와야 해.'),
       h('p', { id: 'kg-total' }, n ? h('strong', null, '보관함 총 ' + n + '문제' + (yr ? ' · ' + yr.min + '~' + yr.max + '년' : '')) : '보관함이 비어 있어.'),
       n ? kigeumOverview() : null,
+      h(
+        'div',
+        { class: 'field' },
+        h('label', { for: 'recent-years' }, h('strong', null, '최신 기출 범위'), h('br'), h('span', { class: 'muted small' }, '머리글의 달력 아이콘으로 켜고 끄고, 켰을 때 쓸 범위를 여기서 골라. 계정에 저장돼.')),
+        (() => {
+          const sel = h('select', { id: 'recent-years', onchange: (e) => { S.settings.recentYears = Number(e.target.value); save(); applyTheme(); if (view.kg) kigeumNext(); render(); } }, RECENT_YEARS.map((y) => h('option', { value: String(y) }, '최근 ' + y + '년')));
+          sel.value = String(RECENT_YEARS.indexOf(Number(S.settings.recentYears)) >= 0 ? Number(S.settings.recentYears) : 7);
+          return sel;
+        })()
+      ),
       h('div', { class: 'field' }, h('label', { for: 'kg-file' }, '기출 문제 파일 가져오기'), file),
       m && m.text ? h('p', { class: 'msg ' + (m.ok ? 'ok' : 'err'), id: 'kg-msg', role: 'status' }, m.text) : null,
       n

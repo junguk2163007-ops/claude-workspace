@@ -1673,6 +1673,43 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await m.ctx.close();
   }
 
+  // ── 2-17zb. 최신 기출만 보기(머리글 토글) ──
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: { width: 390, height: 800 }, colorScheme: 'light' });
+    const yrNow = await page.evaluate(() => new Date(Date.now() + 9 * 3600e3).getUTCFullYear());
+    const bank = [];
+    for (let i = 0; i < 40; i++) {
+      const y = i < 34 ? yrNow - 1 - (i % 4) : 2010 + (i % 5); // 34문제는 최근 4년, 6문제는 오래된 것
+      bank.push({ id: 'r-' + i, exam: y + '-0' + (1 + (i % 3)) + '-0' + (1 + (i % 7)), s: 4, n: i + 1, q: '시험용 문제 ' + i + ': 피상 전력 100[VA], 역률 0.8일 때 유효 전력은?', c: ['40', '60', '80', '100'], a: 3, p: 70, f: 1 });
+    }
+    await page.evaluate((b) => GISA.kigeum.importText(JSON.stringify(b)), bank);
+    await page.reload();
+    await page.waitForSelector('#home-btn');
+    const next = await page.$eval('#home-btn', (e) => e.nextElementSibling && e.nextElementSibling.id);
+    check(next === 'recent-btn', '머리글: 홈 버튼 바로 오른쪽에 "최신 기출만" 버튼 (' + next + ')');
+    check((await page.getAttribute('#recent-btn', 'aria-pressed')) === 'false' && (await page.evaluate(() => GISA.kigeum.pool({}).length)) === 40, '처음에는 꺼져 있고 전체 기출 40문제를 씀');
+    check(await noOverflow(page), '머리글에 버튼이 늘어도 폰에서 가로 넘침 없음');
+    await page.click('#recent-btn');
+    check((await page.getAttribute('#recent-btn', 'aria-pressed')) === 'true' && (await page.$eval('#recent-btn', (e) => e.classList.contains('on'))), '누르면 켜짐 표시');
+    check((await page.textContent('#toast')).includes('최신 기출만 보기 켰어'), '켰다는 안내');
+    const r = await page.evaluate(() => { const g = GISA.kigeum; const o = g.getRecent(); const p = g.pool({}); return { from: o.from, n: p.length, ok: p.every((x) => Number(String(x.exam).slice(0, 4)) >= o.from), f: g.freq() }; });
+    check(r.from === yrNow - 6 && r.n === 34 && r.ok, '켜면 최근 7년 기출만 씀: ' + r.from + '년~ · ' + r.n + '문제');
+    check(r.f && r.f.meta.total === 34 && r.f.meta.from >= r.from, '빈출 별도 그 범위의 문제로 셈: ' + JSON.stringify(r.f && r.f.meta));
+    await page.reload();
+    await page.waitForSelector('#recent-btn');
+    check((await page.getAttribute('#recent-btn', 'aria-pressed')) === 'true', '새로고침해도 켜진 상태 유지(계정 설정으로 저장)');
+    await page.click('#tab-settings');
+    await page.waitForSelector('#recent-years');
+    check((await page.isVisible('#kg-recent-note')) && (await page.textContent('#kg-recent-note')).includes('34문제'), '설정의 기출 보관함에 지금 범위와 문제 수가 보임');
+    await page.selectOption('#recent-years', '3');
+    const r3 = await page.evaluate(() => ({ from: GISA.kigeum.getRecent().from, n: GISA.kigeum.pool({}).length }));
+    check(r3.from === yrNow - 2 && r3.n > 0 && r3.n < 34, '범위를 3년으로 바꾸면 더 좁아짐: ' + r3.from + '년~ · ' + r3.n + '문제');
+    await page.click('#recent-btn');
+    check((await page.getAttribute('#recent-btn', 'aria-pressed')) === 'false' && (await page.evaluate(() => GISA.kigeum.pool({}).length)) === 40 && (await page.evaluate(() => GISA.kigeum.freq())) === null, '다시 누르면 꺼지고 전체 기출로 돌아옴');
+    check(errors.length === 0, '최신 기출만 보기 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
   // ── 2-17x. 옆 AI 창: 잡아끌어 폭 조절, 보내기 버튼 작게 ──
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
