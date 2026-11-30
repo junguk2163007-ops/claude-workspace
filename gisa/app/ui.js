@@ -120,8 +120,10 @@
     if (RECENT_YEARS.indexOf(Number(S.settings.recentYears)) < 0) S.settings.recentYears = 7;
     save();
     applyTheme();
-    toast(S.settings.recentOnly ? '최신 기출만 보기 켰어 · ' + recentLabel() : '최신 기출만 보기 껐어 · 전체 기출을 써');
+    const f = G.kigeum && G.kigeum.freq ? G.kigeum.freq() : null;
+    toast(S.settings.recentOnly ? '최신 기출만 보기 켰어 · ' + recentLabel() + (f ? '' : ' (보관함에 이 범위 기출이 30문제 미만이라 개념은 가리지 않아)') : '최신 기출만 보기 껐어 · 전체 기출을 써');
     if (view.kg) kigeumNext();
+    else if (S.settings.recentOnly && view.mode === 'normal' && view.q && !view.answered && view.q.conceptId && !recentConceptOk(view.q.conceptId)) nextQuestion(); // 지금 문제가 최근 기출에 안 나오는 유형이면 바로 바꿈
     render();
   }
 
@@ -138,7 +140,16 @@
   }
   // 자동으로 뽑는 연습 문제에는 기초 수학 개념을 넣지 않는다(레슨의 "문제 풀기"나 기초로 내려가기로는 여전히 풀 수 있음)
   function openConcepts() {
-    return G.concepts.filter((c) => c.subject !== 'base' && inSubject(c) && P.isUnlocked(S, c.id)).map((c) => c.id);
+    const all = G.concepts.filter((c) => c.subject !== 'base' && inSubject(c) && P.isUnlocked(S, c.id)).map((c) => c.id);
+    const recent = all.filter(recentConceptOk); // "최신 기출만" 켜짐: 그 범위 기출에 나온 개념만(없으면 전부)
+    return recent.length ? recent : all;
+  }
+  // "최신 기출만"이 켜져 있으면 이 개념이 그 범위의 기출에 한 번이라도 나왔는지. 범위 기출이 부족하거나 기출 자료가 없는 과목(기술기준 등)이면 가리지 않는다.
+  function recentConceptOk(cid) {
+    const f = G.kigeum && G.kigeum.freq ? G.kigeum.freq() : null;
+    const c = concept(cid);
+    if (!f || !c || ['em', 'power', 'machine', 'circuit'].indexOf(c.subject) < 0) return true;
+    return (f.c[cid] || 0) > 0;
   }
   function unlockedSet() {
     return G.concepts.filter((c) => P.isUnlocked(S, c.id)).map((c) => c.id);
@@ -3304,7 +3315,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);

@@ -1706,6 +1706,23 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(r3.from === yrNow - 2 && r3.n > 0 && r3.n < 34, '범위를 3년으로 바꾸면 더 좁아짐: ' + r3.from + '년~ · ' + r3.n + '문제');
     await page.click('#recent-btn');
     check((await page.getAttribute('#recent-btn', 'aria-pressed')) === 'false' && (await page.evaluate(() => GISA.kigeum.pool({}).length)) === 40 && (await page.evaluate(() => GISA.kigeum.freq())) === null, '다시 누르면 꺼지고 전체 기출로 돌아옴');
+    // 문제풀이(생성 문제)도 최신 기출 범위를 따름: 최근에는 쿨롱(전기자기학)만, 예전에는 역률(회로)만 나온 보관함
+    const bank2 = [];
+    for (let i = 0; i < 36; i++) bank2.push({ id: 'n-' + i, exam: yrNow - 1 + '-0' + (1 + (i % 3)) + '-0' + (1 + (i % 7)), s: 1, n: i + 1, q: '시험용 ' + i + ': 쿨롱의 법칙에서 두 점전하 사이의 거리가 2배가 되면 힘은?', c: ['2배', '1/2배', '4배', '1/4배'], a: 4, p: 80, f: 1 });
+    for (let i = 0; i < 6; i++) bank2.push({ id: 'o-' + i, exam: '2008-0' + (1 + (i % 3)) + '-0' + (1 + (i % 7)), s: 4, n: i + 1, q: '시험용 ' + i + ': 피상 전력 100[VA], 역률 0.8일 때 유효 전력은?', c: ['40', '60', '80', '100'], a: 3, p: 70, f: 1 });
+    await page.evaluate(async (b) => { await GISA.kigeum.clear(); await GISA.kigeum.importText(JSON.stringify(b)); }, bank2);
+    await page.evaluate(() => { const S = GISA.ui._state(); S.settings.recentOnly = false; S.settings.skipOrder = true; S.settings.subject = 'all'; });
+    await page.click('#tab-practice');
+    await page.evaluate(() => { const v = GISA.ui._view; v.mode = 'normal'; v.answered = false; v.q = GISA.generate(GISA.templatesFor('ac-power')[0].id, 5); });
+    await page.click('#recent-btn');
+    check(await page.evaluate(() => GISA.ui._view.q.conceptId !== 'ac-power'), '켜는 순간, 풀던 문제가 최근 기출에 없던 유형이면 다른 유형의 문제로 바뀜');
+    const okc =await page.evaluate(() => ({ coulomb: GISA.ui._recentOk('em-coulomb'), pf: GISA.ui._recentOk('ac-power'), code: GISA.ui._recentOk('cd-earth') }));
+    check(okc.coulomb === true && okc.pf === false && okc.code === true, '켜면 최근 기출에 안 나온 유형(역률)은 빠지고, 나온 유형(쿨롱)·기출 자료 없는 과목(기술기준)은 남음: ' + JSON.stringify(okc));
+    const picked = await page.evaluate(() => { const out = new Set(); for (let i = 0; i < 60; i++) { GISA.ui._next(); out.add(GISA.ui._view.q.conceptId); } return [...out]; });
+    check(!picked.includes('ac-power') && picked.length > 3, '문제풀이가 최근 기출에 나온 유형에서만 나옴: ' + picked.length + '개 유형');
+    await page.click('#recent-btn');
+    const picked2 = await page.evaluate(() => { const out = new Set(); for (let i = 0; i < 200; i++) { GISA.ui._next(); out.add(GISA.ui._view.q.conceptId); } return out.has('ac-power'); });
+    check(picked2 === true, '끄면 다시 모든 유형에서 나옴');
     check(errors.length === 0, '최신 기출만 보기 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }

@@ -81,6 +81,7 @@
 
   // ───────── 가져오기 / 지우기 ─────────
   async function load() {
+    freqMemo = null;
     try {
       const db = await open();
       items = await wrap(tx(db, 'readonly').getAll());
@@ -99,6 +100,7 @@
       /* 저장소를 못 쓰면 이번 화면에서만 다시 계산한 값을 쓴다 */
     }
     index();
+    freqMemo = null;
     loaded = true;
     return items.length;
   }
@@ -133,6 +135,7 @@
   }
 
   async function clear() {
+    freqMemo = null;
     const db = await open();
     await wrap(tx(db, 'readwrite').clear());
     db.close();
@@ -144,6 +147,7 @@
 
   // 용어 사전이 늘었을 때 개념 연결을 다시 계산
   async function reclassify() {
+    freqMemo = null;
     items.forEach((x) => (x.cids = classify(x)));
     const db = await open();
     await new Promise((resolve, reject) => {
@@ -167,9 +171,17 @@
     recent.years = [3, 5, 7].indexOf(Number(years)) >= 0 ? Number(years) : 7;
   }
   // 지금 범위(최신 기출만이 꺼져 있으면 전체)의 과목별·개념별 기출 수. 문제가 너무 적으면(30개 미만) null → 호출하는 쪽이 기본 빈도표를 쓴다.
+  let freqMemo = null;
   function freq() {
     if (!recent.on) return null;
     const from = recentFrom();
+    const mk = from + '|' + items.length;
+    if (freqMemo && freqMemo.mk === mk) return freqMemo.v;
+    const v = freqCalc(from);
+    freqMemo = { mk, v };
+    return v;
+  }
+  function freqCalc(from) {
     const total = {};
     const count = {};
     let n = 0;
