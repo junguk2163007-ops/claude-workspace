@@ -1042,13 +1042,12 @@
     const notes = [];
     const rn = reviewNote();
     if (rn) notes.push(h('p', { class: 'note' }, rn));
-    if (view.kgNext) notes.push(h('p', { class: 'note', id: 'kg-bonus-note' }, '연속 3정답으로 이 포인트가 익숙해졌어. 이제 같은 개념의 기출·CBT 문제 ' + Math.min(3, KG().conceptCount(view.kgNext.cid)) + '개로 실전 감각을 확인해 보자.'));
+    if (view.kgNext) notes.push(h('p', { class: 'note', id: 'kg-bonus-note' }, '연속 3정답으로 이 포인트가 익숙해졌어. 원하면 같은 개념의 기출·CBT 문제 ' + Math.min(3, KG().conceptCount(view.kgNext.cid)) + '개로 실전 감각을 확인해 봐. 안 눌러도 되고, "다음 문제"는 지금 하던 그대로 이어져.'));
     if (view.unlocked.length) notes.push(h('p', { class: 'note' }, '새 개념이 열렸어: ' + view.unlocked.map((id) => concept(id).name).join(', ')));
     cards.push(notes);
     const actions = [
-      view.kgNext
-        ? h('button', { class: 'btn primary', id: 'next', onclick: () => startKigeumSet(view.kgNext.cid) }, '다음: 이 개념 기출·CBT ' + Math.min(3, KG().conceptCount(view.kgNext.cid)) + '문제')
-        : h('button', { class: 'btn primary', id: 'next', onclick: () => { nextQuestion(); render(); window.scrollTo(0, 0); } }, '다음 문제'),
+      h('button', { class: 'btn primary', id: 'next', onclick: () => { nextQuestion(); render(); window.scrollTo(0, 0); } }, '다음 문제'),
+      view.kgNext ? h('button', { class: 'btn soft', id: 'kg-bonus-go', onclick: () => startKigeumSet(view.kgNext.cid) }, '이 개념 기출·CBT ' + Math.min(3, KG().conceptCount(view.kgNext.cid)) + '문제 풀어보기') : null,
       h('button', { class: 'btn', id: 'retry', onclick: () => { resetCard(); view.q = G.fromKey(q.key); render(); window.scrollTo(0, 0); } }, '같은 문제 다시'),
     ];
     if (!ok) {

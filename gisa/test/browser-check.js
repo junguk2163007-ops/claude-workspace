@@ -1133,8 +1133,11 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate((b) => GISA.ui._load(b.key), bonus);
     await page.evaluate((b) => GISA.ui._answer(b.ans), bonus);
     check(await page.isVisible('#kg-bonus-note'), '기출: 연속 3정답 보너스 안내');
-    check((await page.textContent('#next')).includes('기출·CBT'), '기출: 다음 버튼이 기출·CBT로 이어짐');
+    check((await page.textContent('#next')).includes('다음 문제') && (await page.isVisible('#kg-bonus-go')), '기출: 다음 버튼은 그대로 "다음 문제", 기출·CBT는 따로 고르는 버튼');
     await page.click('#next');
+    check((await page.evaluate(() => GISA.ui._view.mode)) === 'normal' && !(await page.isVisible('#kg-set-note')), '기출: 다음 문제를 누르면 기출로 넘어가지 않고 하던 그대로');
+    await page.evaluate((b) => { const st = GISA.ui._state(); st.points[GISA.pointId(GISA.fromKey(b.key))] = { n: 2, c: 2, streak: 2 }; GISA.ui._load(b.key); GISA.ui._answer(b.ans); }, bonus);
+    await page.click('#kg-bonus-go');
     check((await page.evaluate(() => GISA.ui._view.mode)) === 'kigeum' && (await page.isVisible('#kg-set-note')), '기출: 보너스 세트 시작');
     await page.click('.kg-card .choice[data-i="0"]');
     await page.click('#kg-finish');
