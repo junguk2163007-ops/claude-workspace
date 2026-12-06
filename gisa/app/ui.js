@@ -786,11 +786,11 @@
   }
 
   // ───────── 연습 탭 ─────────
-  function subjectChips() {
+  function subjectChips(withKg) {
     const all = [{ id: 'all', short: '전체', ready: true }].concat(G.subjects.filter((x) => x.id !== 'base')); // 기초 수학은 연습 과목에서 뺌(배우기·과목별에는 그대로)
     return h(
       'div',
-      { class: 'chips', role: 'group', 'aria-label': '과목' },
+      { class: 'chips' + (withKg ? ' chips-wrap' : ''), role: 'group', 'aria-label': '과목' },
       all.map((s) =>
         h(
           'button',
@@ -810,7 +810,7 @@
           s.short,
           s.ready ? null : h('span', { class: 'soon' }, s.id === 'code' ? '나중에' : '준비 중')
         )
-      )
+      ).concat(withKg ? [kgOnlySwitch()] : [])
     );
   }
 
@@ -1607,12 +1607,23 @@
   function kgOnlySwitch() {
     if (!KG() || !KG().count()) return null;
     const noData = practiceSubject() === 'code';
+    // 과목 칩 줄의 맨 끝(기술기준 바로 옆)에 붙는 작은 스위치
     return h(
       'label',
-      { class: 'switch field kg-only', for: 'kg-only' },
+      {
+        'aria-label': '기출문제만 풀기',
+        class: 'switch kg-only kg-chip' + (S.settings.kgOnly ? ' on' : ''),
+        for: 'kg-only',
+        title: noData ? '기출문제만 풀기: 이 과목은 기출 자료가 없어서 지금은 제작 문제로 나와.' : '기출문제만 풀기: 켜면 앱이 만든 문제 대신 내 기출 보관함의 기출만 나와. 과목·개념은 그대로 고를 수 있어.',
+      },
       h('input', { type: 'checkbox', id: 'kg-only', checked: !!S.settings.kgOnly, onchange: (e) => setKgOnly(e.target.checked) }),
-      h('span', null, h('strong', null, '기출문제만 풀기'), h('br'), h('span', { class: 'muted small' }, noData ? '이 과목은 기출 자료가 없어서 지금은 제작 문제로 나와.' : '켜면 앱이 만든 문제 대신 내 기출 보관함의 기출만 나와. 과목·개념은 그대로 고를 수 있어.'))
+      h('span', null, '기출만')
     );
+  }
+  // 기술기준처럼 기출 자료가 없는 과목에서 스위치가 켜져 있을 때 이유를 알려 준다
+  function kgNoDataNote() {
+    if (!(KG() && KG().count()) || !S.settings.kgOnly || practiceSubject() !== 'code') return null;
+    return h('p', { class: 'muted small', id: 'kg-nodata-note' }, '기술기준은 기출 자료가 없어서 지금은 제작 문제로 나와.');
   }
 
   function startKigeum(filter) {
@@ -1814,8 +1825,8 @@
         'div',
         { class: 'panel' },
         h('h2', null, k.pin ? '문제풀이 · 기출만' : '기출 CBT 반복'),
-        k.pin ? subjectChips() : null,
-        k.pin ? kgOnlySwitch() : null,
+        k.pin ? subjectChips(true) : null,
+        k.pin ? kgNoDataNote() : null,
         h('p', { class: 'muted small' }, kgFilterLabel(f) + ' · 풀 수 있는 문제 ' + sum.total + '개 · 푼 문제 ' + sum.tried + '개 중 마지막에 맞힌 것 ' + sum.right + '개. 안 푼 문제 → 틀린 문제 순으로 먼저 나와.'),
         h('div', { class: 'field kg-filters' }, k.pin ? null : subjSel, yearSel),
         f.cid ? h('div', { class: 'chips' }, h('button', { class: 'chip', id: 'kg-clear-cid', onclick: () => { f.cid = null; kigeumNext(); render(); } }, concept(f.cid).name + ' ✕')) : null,
@@ -2009,7 +2020,7 @@
       enterKgOnly();
       return renderKigeum(root);
     }
-    root.appendChild(h('div', { class: 'panel' }, subjectChips(), lockBar(), subjectReady() && view.mode !== 'review' && view.mode !== 'drill' ? conceptPicker() : null, view.mode === 'normal' ? kgOnlySwitch() : null, view.mode === 'normal' ? kigeumEntry() : null));
+    root.appendChild(h('div', { class: 'panel' }, subjectChips(view.mode === 'normal'), view.mode === 'normal' ? kgNoDataNote() : null, lockBar(), subjectReady() && view.mode !== 'review' && view.mode !== 'drill' ? conceptPicker() : null, view.mode === 'normal' ? kigeumEntry() : null));
     const b = modeBanner();
     if (b) root.appendChild(b);
     root.appendChild(questionCard());

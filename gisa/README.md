@@ -65,7 +65,7 @@
 
 ## 내 기출 보관함 / 기출 CBT 반복
 - **오늘의 전기 유형 목록**(`#today-types-btn`, `typesPanel`): `G.todayAuto.catalog(date)` 가 과목별 후보 개념을 모으고, 누르면 `G.today.shiftTo(cid)` 가 `shiftIndexOf` 로 "바꿔 보기 순서"의 번호를 구해 저장한다(오늘의 기본 유형이면 0 = 처음 카드). 새 저장 형식은 없다.
-- **기출문제만 풀기**(`#kg-only`, 설정 `kgOnly` 는 계정에 동기화): 켜면 `renderPractice` 가 `normal` 모드일 때 `enterKgOnly()` 로 기출 화면(`view.kg.pin = true`)을 띄운다. 과목 칩·연도 선택만 쓰고, 끄면 `setKgOnly(false)` 가 제작 문제로 돌아간다. 기출 자료가 없는 과목(기술기준)이나 보관함이 비어 있으면 적용하지 않는다.
+- **기출문제만 풀기**(`#kg-only`, 설정 `kgOnly` 는 계정에 동기화; 스위치는 과목 칩 줄 맨 끝, 기술기준 바로 옆에 "기출만" 칩으로 붙는다 — `subjectChips(true)`, 줄바꿈 `.chips-wrap`): 켜면 `renderPractice` 가 `normal` 모드일 때 `enterKgOnly()` 로 기출 화면(`view.kg.pin = true`)을 띄운다. 과목 칩·연도 선택만 쓰고, 끄면 `setKgOnly(false)` 가 제작 문제로 돌아간다. 기출 자료가 없는 과목(기술기준)이나 보관함이 비어 있으면 적용하지 않는다.
 - **처음부터 쉽게**(`concepts/easy-*.js`, `G.conceptEasy[개념 id] = { talk:[문단…], words:[[이름, 뜻]…] }`): 개념 카드의 공식은 그대로 두고 배경지식 없이 읽어도 이해되게 풀어 쓴 글. 단락 화면·레슨 화면의 `easyBlock(cid)` 와 오늘의 전기 원리(`today-auto.js`)에 쓴다. `test/run-tests.js` 가 모든 개념에 있는지 검사한다. 아직 풀어 쓰지 않은 곳: 레슨 본문(`lessons/`), 포인트 설명(`lessons/points.js`), 용어 사전(`glossary/`).
 - **모의고사 탭**(`tab-exam`, `renderExamTab`): 시험모드는 문제풀이에서 분리된 별도 탭. `view.ex`(진행 중 시험)만으로 화면을 정하고 `view.mode` 는 건드리지 않는다. 입구(`#exam-entry`)·최근 기록(`examHistoryPanel`)이 있고, 결과에서 "틀린 문제 다시 풀기"·번호 누르기는 `goTab('practice')` 로 문제풀이로 넘어간다.
 - **문제 출처 표시**: 문제풀이 카드의 `#q-origin`("제작" — 앱이 만든 템플릿·이론형 문제), `#q-origin-line`(`G.kigeum.conceptYears(cid)` 로 보관함에서 그 개념에 이어진 기출의 연도를 세어 "이 유형의 기출: …"). 기출 CBT 카드는 `.tag.origin.kg` 로 "기출 연도·번호".
