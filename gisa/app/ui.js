@@ -42,6 +42,7 @@
     ulogItems: {},
     exSeeds: {},
     exOpen: {},
+    ptOpen: {}, // 익숙해져서 접어 둔 포인트 중 사용자가 펼친 것
     scrollMemo: {}, // 읽던 단락·레슨의 스크롤 위치(문제를 풀고 돌아오면 거기로)
   };
   const ptKey = (p) => (p.kind === 'static' ? 's:' + p.ref : p.ref);
@@ -427,7 +428,7 @@
     }
     return d;
   }
-  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
+  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', settings: '설정' };
   function pageLabel() {
     const t = TAB_NAME[view.tab] || '';
     if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) return t + ' · ' + G.lessonMap[view.lessonId].title;
@@ -435,7 +436,6 @@
     if (view.tab === 'units' && view.restTopic) return t + ' · 단락 없는 기출';
     if (view.tab === 'practice') {
       if (view.mode === 'kigeum') return '기출 CBT 반복';
-      if (view.mode === 'exam') return '모의고사';
       if (view.mode === 'drill' && view.drill && G.conceptMap[view.drill.cid]) return t + ' · ' + G.conceptMap[view.drill.cid].name + ' 반복';
       if (view.mode === 'review') return '복습 문제';
       if (view.q && G.conceptMap[view.q.conceptId]) return t + ' · ' + G.conceptMap[view.q.conceptId].name;
@@ -537,7 +537,7 @@
       kg: view.tab === 'practice' && view.mode === 'kigeum' && view.kg && view.kg.q ? { f: view.kg.filter, id: view.kg.q.id, a: view.kg.answered, c: view.kg.chosen } : null,
       rt: view.tab === 'units' && !view.unitCid ? view.restTopic : null,
       ulog: view.tab === 'settings' ? !!view.ulogOpen : false,
-      exam: view.mode === 'exam' && view.ex && !view.ex.result ? 1 : 0,
+      exam: view.ex && !view.ex.result ? 1 : 0,
       y: Math.round(window.scrollY || 0),
       t: Date.now(),
     };
@@ -554,7 +554,7 @@
   function restoreView(rec) {
     const r = rec || lsGet(VIEW_KEY);
     if (!r || typeof r !== 'object') return null;
-    const tabs = ['learn', 'units', 'today', 'practice', 'review', 'stats', 'settings'];
+    const tabs = ['learn', 'units', 'today', 'practice', 'exam', 'review', 'stats', 'settings'];
     if (tabs.indexOf(r.tab) === -1) return null;
     view.tab = r.tab;
     if (r.unitSubject && G.subjects.some((x) => x.id === r.unitSubject)) view.unitSubject = r.unitSubject;
@@ -672,6 +672,7 @@
       ['units', '과목별'],
       ['today', '오늘의 전기'],
       ['practice', '∞ 문제풀이'],
+      ['exam', '모의고사'],
       ['review', '복습'],
       ['stats', '기록'],
       ['settings', '설정'],
@@ -1043,6 +1044,16 @@
     return cards;
   }
 
+  // 직접 만든 문제 아래에 "이 유형이 어느 해 기출에 나왔는지" 한 줄 (내 기출 보관함에 이어진 기출이 있을 때만)
+  function originLine(q) {
+    const kg = KG();
+    if (!kg || !kg.count() || !kg.conceptYears) return null;
+    const cy = kg.conceptYears(q.conceptId);
+    if (!cy.n) return null;
+    const ys = cy.years.slice(0, 6).map((x) => x[0] + '년' + (x[1] > 1 ? '(' + x[1] + ')' : '')).join(' · ') + (cy.years.length > 6 ? ' 외' : '');
+    return h('p', { class: 'muted small origin-line', id: 'q-origin-line' }, '이 유형의 기출: ' + ys + ' (총 ' + cy.n + '문제) · ', h('button', { class: 'link-btn', type: 'button', id: 'q-origin-go', onclick: () => startKigeum({ cid: q.conceptId }) }, '기출로 풀기'));
+  }
+
   function questionCard() {
     if (!subjectReady()) {
       const s = G.subjects.find((x) => x.id === practiceSubject());
@@ -1066,10 +1077,12 @@
         { class: 'qmeta' },
         h('span', { class: 'tag' }, c.name),
         h('span', { class: 'tag plain' }, c.group + (q.source === 'static' ? ' · 이론형' : '')),
+        h('span', { class: 'tag origin', id: 'q-origin', title: q.source === 'static' ? '이 앱에서 직접 쓴 이론형 문제야 (기출 문제가 아니야)' : '이 앱이 직접 만든 문제야. 숫자는 풀 때마다 새로 만들어지고, 기출 문제를 그대로 옮긴 게 아니야.' }, '제작'),
         isReview ? h('span', { class: 'tag review' }, '복습') : null,
         h('span', { class: 'qid', title: '문제 번호 (설정에서 다시 불러올 수 있어)' }, q.key),
         bookmarkButton(q)
       ),
+      originLine(q),
       h('div', { class: 'qrow' }, h('p', { class: 'qtext' }, q.text), calcButton(q)),
       calcAsk(q),
       q.svg ? h('div', { class: 'figure', html: q.svg }) : null,
@@ -1134,17 +1147,14 @@
   function startExam(resume) {
     let c = resume ? X().cur.load() : null;
     if (!c) c = X().cur.start();
-    view.mode = 'exam';
     view.ex = { c, q: null, qIdx: -1, grid: false, confirm: false, result: null };
     startExamTimer();
-    goTab('practice');
+    goTab('exam');
     window.scrollTo(0, 0);
   }
   function exitExam() {
     stopExamTimer();
-    view.mode = 'normal';
     view.ex = null;
-    nextQuestion();
     render();
     window.scrollTo(0, 0);
   }
@@ -1356,7 +1366,7 @@
           'div',
           { class: 'actions' },
           g.wrong.length
-            ? h('button', { class: 'btn primary', id: 'ex-review-wrong', onclick: () => { stopExamTimer(); view.mode = 'review'; view.ex = null; view.reviewQueue = g.wrong.slice(); nextQuestion(); render(); window.scrollTo(0, 0); } }, '틀린 문제 다시 풀기 (' + g.wrong.length + ')')
+            ? h('button', { class: 'btn primary', id: 'ex-review-wrong', onclick: () => { stopExamTimer(); view.mode = 'review'; view.ex = null; view.reviewQueue = g.wrong.slice(); nextQuestion(); goTab('practice'); window.scrollTo(0, 0); } }, '틀린 문제 다시 풀기 (' + g.wrong.length + ')')
             : null,
           h('button', { class: 'btn', id: 'ex-new', onclick: () => startExam(false) }, '새 모의고사'),
           h('button', { class: 'btn soft', id: 'ex-close', onclick: exitExam }, '닫기')
@@ -1378,7 +1388,7 @@
           okk = false;
         }
         gr.appendChild(
-          h('button', { class: 'ex-no ' + (okk ? 'right' : 'wrong'), 'aria-label': i + 1 + '번 ' + (okk ? '정답' : '오답'), title: '눌러서 이 문제를 다시 풀기', onclick: () => { stopExamTimer(); view.mode = 'normal'; view.ex = null; loadKey(c.paper.keys[i]); render(); window.scrollTo(0, 0); } }, String(i + 1))
+          h('button', { class: 'ex-no ' + (okk ? 'right' : 'wrong'), 'aria-label': i + 1 + '번 ' + (okk ? '정답' : '오답'), title: '눌러서 이 문제를 다시 풀기', onclick: () => { stopExamTimer(); view.mode = 'normal'; view.ex = null; loadKey(c.paper.keys[i]); goTab('practice'); window.scrollTo(0, 0); } }, String(i + 1))
         );
       }
       grid.appendChild(gr);
@@ -1761,7 +1771,7 @@
           'div',
           { class: 'qmeta' },
           h('span', { class: 'tag' }, KG().SUBJECTS[q.s]),
-          h('span', { class: 'tag plain' }, '기출 ' + q.exam + ' · ' + q.n + '번'),
+          h('span', { class: 'tag origin kg' }, '기출 ' + q.exam + ' · ' + q.n + '번'),
           q.p !== null ? h('span', { class: 'tag plain' }, '정답률 ' + q.p + '%') : null,
           !k.answered ? h('button', { class: 'btn small soft kg-peek', id: 'kg-peek', onclick: kigeumPeek }, '해설 보기') : null,
           q.f > 1 ? h('span', { class: 'tag plain' }, q.f + '회 출제') : null,
@@ -1921,11 +1931,19 @@
 
   function renderPractice(root) {
     if (view.mode === 'kigeum' && view.kg) return renderKigeum(root);
-    if (view.mode === 'exam' && view.ex) return renderExam(root);
-    root.appendChild(h('div', { class: 'panel' }, subjectChips(), lockBar(), subjectReady() && view.mode !== 'review' && view.mode !== 'drill' ? conceptPicker() : null, view.mode === 'normal' ? examEntry() : null, view.mode === 'normal' ? kigeumEntry() : null));
+    root.appendChild(h('div', { class: 'panel' }, subjectChips(), lockBar(), subjectReady() && view.mode !== 'review' && view.mode !== 'drill' ? conceptPicker() : null, view.mode === 'normal' ? kigeumEntry() : null));
     const b = modeBanner();
     if (b) root.appendChild(b);
     root.appendChild(questionCard());
+  }
+
+  // ───────── 모의고사 탭 ─────────
+  function renderExamTab(root) {
+    if (view.ex) return renderExam(root);
+    root.appendChild(h('div', { class: 'panel' }, h('h2', null, '모의고사'), examEntry()));
+    const hp = examHistoryPanel();
+    if (hp) root.appendChild(hp);
+    else root.appendChild(h('p', { class: 'muted small' }, '아직 본 모의고사가 없어. 한 번 보면 과목별 점수가 여기 쌓여.'));
   }
 
   // ───────── 배우기 탭 ─────────
@@ -2616,10 +2634,10 @@
         const pid = ptKey(p);
         const stt = pointStatus(pid);
         const ps = P.pointStat(S, pid);
-        return h(
-          'section',
-          { class: 'point-card', 'data-point': pid },
-          h('div', { class: 'point-head' }, h('span', { class: 'lesson-no' }, i + 1), h('h3', null, p.t, animPointButton(p, c.id)), h('span', { class: 'state ' + stt.cls }, stt.text)),
+        const done = P.pointMastered(S, pid);
+        const headEl = h('div', { class: 'point-head' }, h('span', { class: 'lesson-no' }, i + 1), h('h3', null, p.t, done ? null : animPointButton(p, c.id)), h('span', { class: 'state ' + stt.cls }, stt.text));
+        const body = [
+          done ? h('div', { class: 'point-3d' }, animPointButton(p, c.id)) : null,
           h('p', { class: 'point-ask' }, p.ask),
           h('div', { class: 'box formula-box' }, h('div', { class: 'box-head' }, h('span', { class: 'eyebrow' }, '풀이 핵심'), h('button', { class: 'btn small soft why-btn', type: 'button', 'data-why': pid, 'aria-label': '풀이 핵심의 원리 자세히 보기', onclick: () => openWhy(p, c.id) }, 'Why?')), h('p', null, p.key)),
           h('div', { class: 'box trap-box' }, h('span', { class: 'eyebrow' }, '자주 틀리는 곳'), h('p', null, p.trap)),
@@ -2631,7 +2649,13 @@
             kigeumPointButton(c.id),
             h('span', { class: 'muted small' }, ps.n ? ps.n + '문제 풀이 · 정답 ' + ps.c + '개' : '아직 안 풀었어')
           )
-        );
+        ];
+        // 익숙해진 포인트는 기본으로 접어 둔다(제목·상태만 보임). 눌러서 펼치면 내용이 나오고, 펼친 상태는 이 화면을 다시 그려도 유지돼.
+        if (!done) return h('section', { class: 'point-card', 'data-point': pid }, headEl, body);
+        let det; // 요약을 누르는 순간(브라우저가 열기 전) 상태를 바로 기억해, 그 사이에 화면이 다시 그려져도 접히지 않게
+        det = h('details', { class: 'point-card point-done', 'data-point': pid, 'data-collapsed': '1' }, h('summary', { class: 'point-sum', onclick: () => { view.ptOpen[pid] = !det.open; } }, headEl, h('span', { class: 'point-toggle muted small' }, '눌러서 펼치기')), h('div', { class: 'point-body' }, body));
+        det.open = !!view.ptOpen[pid];
+        return det;
       }),
       h(
         'div',
@@ -3133,7 +3157,7 @@
       const c = concept(view.unitCid);
       return { kind: 'unit', concept: c, points: G.pointsFor(c.id), label: '단락 · ' + c.name };
     }
-    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', review: '복습', stats: '기록', settings: '설정' };
+    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', settings: '설정' };
     return { kind: 'general', label: names[view.tab] || '', stats: statsSummary() };
   }
 
@@ -3145,7 +3169,7 @@
     renderBar();
     const root = document.getElementById('view');
     root.textContent = '';
-    const fn = { learn: renderLearn, units: renderUnits, today: renderToday, practice: renderPractice, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
+    const fn = { learn: renderLearn, units: renderUnits, today: renderToday, practice: renderPractice, exam: renderExamTab, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
     fn(root);
     if (G.mathUi) G.mathUi.typeset(root);
     if (G.wikiUi) G.wikiUi.link(root);
@@ -3160,7 +3184,7 @@
 
   // 맥 키보드: 1~4 고르기, Enter/N 다음 문제
   document.addEventListener('keydown', (e) => {
-    if (view.tab === 'practice' && view.mode === 'exam' && view.ex && !view.ex.result && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (view.tab === 'exam' && view.ex && !view.ex.result && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const tg = (e.target && e.target.tagName) || '';
       if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || (e.target && e.target.closest && e.target.closest('#calc'))) return;
       if (/^[1-4]$/.test(e.key)) {

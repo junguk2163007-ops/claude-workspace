@@ -59,6 +59,9 @@
 - 수식 구간(식에 `=`나 분수·제곱근이 있는 한 줄)은 수학 글꼴(STIX Two Text)로 그리고 변수(I, V, ω₀)는 기울인다. 숫자 뒤의 단위(12 V, 5 mH), 함수 이름(sin, cos), `[대괄호]` 안 단위는 세워 쓴다. 제곱근은 윗줄이 글자에 붙고, 분수가 든 제곱근은 부호가 커진다.
 
 ## 내 기출 보관함 / 기출 CBT 반복
+- **모의고사 탭**(`tab-exam`, `renderExamTab`): 시험모드는 문제풀이에서 분리된 별도 탭. `view.ex`(진행 중 시험)만으로 화면을 정하고 `view.mode` 는 건드리지 않는다. 입구(`#exam-entry`)·최근 기록(`examHistoryPanel`)이 있고, 결과에서 "틀린 문제 다시 풀기"·번호 누르기는 `goTab('practice')` 로 문제풀이로 넘어간다.
+- **문제 출처 표시**: 문제풀이 카드의 `#q-origin`("제작" — 앱이 만든 템플릿·이론형 문제), `#q-origin-line`(`G.kigeum.conceptYears(cid)` 로 보관함에서 그 개념에 이어진 기출의 연도를 세어 "이 유형의 기출: …"). 기출 CBT 카드는 `.tag.origin.kg` 로 "기출 연도·번호".
+- **익숙해진 포인트 접기**: 단락 상세의 포인트 카드가 `P.pointMastered` 이면 `<details class="point-card point-done">`(기본 접힘, `view.ptOpen[pid]` 로 펼침 유지), 아니면 기존 `<section>`.
 - **최신 기출만 보기**(머리글 `#recent-btn`, 홈 버튼 바로 오른쪽): 켜면 올해 포함 최근 N년(3·5·7, 기본 7, 설정 `recentOnly`·`recentYears` 는 계정에 동기화) 기출만 쓴다. `G.kigeum.setRecent/getRecent`, `pool()` 이 연도로 거르고, `G.kigeum.freq()` 가 그 범위의 개념별 개수를 세어 빈출 별(★)에 쓴다(범위 안 문제가 30개 미만이면 기본 빈도표 `G.kgFreq`). 문제풀이(연습)의 `openConcepts` 도 `recentConceptOk` 로 그 범위 기출에 나온 개념(전기자기학·전력공학·전기기기·회로이론 중)만 고르고, 켜는 순간 풀던 문제가 범위 밖 유형이면 `nextQuestion` 으로 바꾼다. 오늘의 전기와 모의고사 시험지는 기기마다 같아야 해서 기본 빈도표·전체 개념을 그대로 쓴다.
 - 설정의 "보관함 파일로 저장"(`#kg-export`, `G.kigeum.exportText`)이 가져오기 파일과 같은 모양(`id, exam, s, n, q, c, a, p, f`)의 JSON 으로 내려준다(앱의 `downloads` 기능이 있으면 그걸로, 없으면 브라우저 저장).
 - `app/kigeum.js`: 사용자가 가진 기출·CBT 문제 파일(JSON: `{id, exam, s(과목 1~4), n, q, c[4], a(1~4), p(정답률), f(출제 횟수)}`)을 **이 브라우저의 IndexedDB에만** 저장한다. 사이트 코드·서버·GitHub에는 문제 원문을 넣지 않는다(공유 링크로 새지 않게).

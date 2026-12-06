@@ -4324,3 +4324,52 @@ a.today-src:hover {
   background: var(--gold-soft);
   color: var(--gold);
 }
+
+/* 문제 출처 표시: 제작(앱이 만든 문제) / 기출 */
+.tag.origin {
+  background: var(--accent-soft, var(--surface-2, #eef));
+  color: var(--accent, inherit);
+  font-weight: 700;
+}
+.tag.origin.kg {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.origin-line {
+  margin: 4px 0 8px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent, inherit);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 익숙해진 포인트: 기본 접힘 */
+details.point-card > summary.point-sum {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+details.point-card > summary.point-sum::-webkit-details-marker {
+  display: none;
+}
+details.point-card > summary .point-head {
+  flex: 1 1 auto;
+  margin: 0;
+}
+details.point-card[open] > summary .point-toggle {
+  display: none;
+}
+details.point-card .point-body {
+  margin-top: 10px;
+}
+details.point-card:not([open]) {
+  opacity: 0.92;
+}

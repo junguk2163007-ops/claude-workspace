@@ -37,6 +37,8 @@ async function newPage(browser, opts) {
 }
 
 // 모바일 에뮬레이션은 넘친 만큼 innerWidth를 키우므로, 설정한 화면 폭과 직접 비교한다
+// 익숙해져서 접힌 포인트 카드를 전부 펼친다(접힌 카드 안의 버튼은 화면에 안 보이므로)
+const openDonePoints = (page) => page.evaluate(() => document.querySelectorAll('details.point-card:not([open]) > summary.point-sum').forEach((x) => x.click()));
 const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrollWidth <= w, page.viewportSize().width);
 
 (async () => {
@@ -147,7 +149,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.evaluate(() => GISA.ui._view.q.conceptId)) === 'y-delta', '레슨에서 그 개념 문제 풀기');
 
     // 과목별 탭: 과목 → 단락 → 포인트 → 그 포인트 문제만 반복
-    check(await page.evaluate(() => { const bar = document.querySelector('.tabs').getBoundingClientRect(); return document.querySelectorAll('.tab').length === 7 && [...document.querySelectorAll('.tab')].every((t) => t.scrollWidth <= t.clientWidth + 1) && bar.left >= 0 && bar.right <= 390; }), '탭 7개: 글씨가 잘리지 않고, 폭이 모자라면 탭 줄 안에서 옆으로 밀어서 봄');
+    check(await page.evaluate(() => { const bar = document.querySelector('.tabs').getBoundingClientRect(); return document.querySelectorAll('.tab').length === 8 && [...document.querySelectorAll('.tab')].every((t) => t.scrollWidth <= t.clientWidth + 1) && bar.left >= 0 && bar.right <= 390; }), '탭 8개(모의고사 탭 포함): 글씨가 잘리지 않고, 폭이 모자라면 탭 줄 안에서 옆으로 밀어서 봄');
     await page.click('#tab-units');
     check((await page.$$('.chip[data-subject]')).length === 6, '과목 칩 6개(기초 수학·회로·전기자기학·전력·전기기기·기술기준)');
     check((await page.$$('.lesson-row[data-unit]')).length === (await page.evaluate(() => GISA.concepts.filter((c) => c.subject === 'circuit').length)), '회로 과목의 세부 단락 목록');
@@ -165,7 +167,12 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.$$('.pt-list li')).length === ohmPts, '포인트 한눈에 목록 ' + ohmPts + '개');
     check(await page.isVisible('.unit .box.analogy'), '개념 설명(비유) 표시');
     check(await noOverflow(page), '단락 상세 가로 넘침');
-    await page.click('.point-card[data-point="ohm-current"] summary');
+    const ohmDone = await page.evaluate(() => !!document.querySelector('details.point-card[data-point="ohm-current"]'));
+    if (ohmDone) await page.click('details.point-card[data-point="ohm-current"] > summary.point-sum');
+    await page.waitForTimeout(600); // 접힌 카드가 열리며 스크롤 위치가 자리 잡을 때까지
+    // 접힌 카드 안의 중첩 details라 Playwright의 보임 판정이 흔들려서, 눈에 보이는 걸 확인한 뒤 DOM 클릭으로 연다
+    check(await page.isVisible('.point-card[data-point="ohm-current"] .mini-example summary'), '펼친 카드 안의 예제 요약이 보임');
+    await page.evaluate(() => document.querySelector('.point-card[data-point="ohm-current"] .mini-example summary').click());
     check(await page.isVisible('.point-card[data-point="ohm-current"] .mini-example .steps'), '포인트 예제 풀이 펼침');
     const seedBefore = await page.evaluate(() => GISA.ui._view.exSeeds['ohm-current'] || 1);
     await page.click('[data-another="ohm-current"]');
@@ -1132,6 +1139,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#kg-finish');
     check((await page.evaluate(() => GISA.ui._view.mode)) === 'normal', '기출: 세트가 끝나면 원래 화면으로 돌아옴');
     await page.evaluate(() => GISA.ui._openUnit('ac-power'));
+    await openDonePoints(page);
     await page.click('[data-kg-point="ac-power"]');
     check(await noOverflow(page), '기출: 가로 넘침 없음');
     await page.screenshot({ path: path.join(SHOTS, '25-kigeum.png') });
@@ -1152,7 +1160,12 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'light' });
     await page.click('#tab-practice');
-    check(await page.isVisible('#exam-entry'), '문제풀이 화면에 모의고사 입구');
+    check(!(await page.$('#exam-entry')), '문제풀이 화면에는 더 이상 모의고사 입구가 없음(탭으로 분리)');
+    await page.click('#tab-exam');
+    check(await page.isVisible('#exam-entry') && (await page.getAttribute('#tab-exam', 'aria-selected')) === 'true', '모의고사 탭에 입구가 있음');
+    check(!(await page.isVisible('#kg-open')) && !(await page.isVisible('.qcard')), '모의고사 탭에는 문제풀이 카드가 섞여 있지 않음');
+    await page.click('#tab-practice');
+    await page.click('#tab-exam');
 
     // 모르겠어요: 오답으로 기록 + 정답과 풀이 보임
     await page.evaluate(() => GISA.ui._load('t:parallel-three#11'));
@@ -1174,8 +1187,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(!(await page.evaluate(() => GISA.exam.book.has('t:series-total#5'))), '북마크 해제');
 
     // 모의고사
+    await page.click('#tab-exam');
     await page.click('#exam-start');
-    check(await page.evaluate(() => GISA.ui._view.mode) === 'exam', '모의고사 시작');
+    check((await page.evaluate(() => GISA.ui._view.tab)) === 'exam' && (await page.isVisible('.ex-head')), '모의고사 시작(모의고사 탭)');
     check((await page.textContent('.ex-head')).includes('1/100'), '모의고사 1/100');
     check(await page.isVisible('#ex-timer'), '남은 시간 표시');
     check(await noOverflow(page), '모의고사 화면 가로 넘침');
@@ -1212,7 +1226,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(!(await page.evaluate(() => !!GISA.exam.cur.load())), '제출하면 진행 중 시험이 지워짐');
     check((await page.evaluate(() => GISA.exam.hist.list().length)) === 1, '시험 기록 저장');
     await page.click('#ex-close');
-    check(await page.evaluate(() => GISA.ui._view.mode) === 'normal', '결과 닫기');
+    check((await page.evaluate(() => GISA.ui._view.ex)) === null && (await page.isVisible('#exam-entry')), '결과 닫기 → 모의고사 탭 입구로');
     // 기록 탭: 모의고사 기록 + 약점
     await page.click('#tab-stats');
     check(await page.isVisible('#exam-history'), '기록 탭에 모의고사 기록');
@@ -1723,6 +1737,36 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#recent-btn');
     const picked2 = await page.evaluate(() => { const out = new Set(); for (let i = 0; i < 200; i++) { GISA.ui._next(); out.add(GISA.ui._view.q.conceptId); } return out.has('ac-power'); });
     check(picked2 === true, '끄면 다시 모든 유형에서 나옴');
+    // 문제 출처 표시: 직접 만든 문제는 "제작", 그 유형이 나온 기출 연도를 한 줄로
+    await page.evaluate(async () => { await GISA.kigeum.clear(); });
+    await page.evaluate(() => { const t = GISA.templatesFor('em-coulomb')[0]; GISA.ui._load('t:' + t.id + '#7'); });
+    await page.click('#tab-practice');
+    check((await page.textContent('#q-origin')).trim() === '제작', '문제풀이 카드에 "제작" 표시');
+    check(!(await page.$('#q-origin-line')), '기출 보관함이 비어 있으면 연도 줄은 없음');
+    await page.evaluate(async (b) => { await GISA.kigeum.importText(JSON.stringify(b)); }, bank2.filter((x) => x.id.startsWith('n-')).slice(0, 3).concat([{ id: 'n-old', exam: '2019-03-01', s: 1, n: 5, q: '시험용: 쿨롱의 법칙에서 두 점전하 사이의 거리가 2배가 되면 힘은?', c: ['2배', '1/2배', '4배', '1/4배'], a: 4, p: 80, f: 1 }]));
+    await page.click('#tab-stats');
+    await page.click('#tab-practice');
+    const ol = await page.evaluate(() => { const e = document.getElementById('q-origin-line'); return e ? e.textContent : ''; });
+    check(/이 유형의 기출: .*2019년/.test(ol) && /총 4문제/.test(ol), '가져온 기출이 있으면 이 유형이 나온 연도를 보여 줌: ' + ol);
+    // 기출 CBT 카드는 "기출 + 연도·번호" 배지
+    await page.click('#q-origin-go');
+    check((await page.textContent('.kg-card .tag.origin.kg')).includes('기출 '), '기출 카드에 "기출 연도 · 번호" 배지');
+    await page.evaluate(() => GISA.ui._state() && 0);
+    // 과목별: 익숙해진 포인트는 기본 접힘, 안 익숙한 포인트는 그대로 펼침
+    await page.evaluate(() => { const S = GISA.ui._state(); S.points = {}; S.points['ohm-current'] = { n: 4, c: 4, streak: 4 }; });
+    await page.click('#tab-units');
+    await page.evaluate(() => GISA.ui._openUnit('ohm'));
+    check(await page.evaluate(() => { const d = document.querySelector('details.point-card[data-point="ohm-current"]'); return !!d && !d.open; }), '익숙해진 포인트는 기본으로 접혀 있음');
+    check(!(await page.isVisible('details.point-card[data-point="ohm-current"] [data-drill]')), '접힌 포인트의 반복 버튼은 안 보임');
+    check(await page.isVisible('details.point-card[data-point="ohm-current"] summary .state.open'), '접혀 있어도 제목과 "익숙해짐" 표시는 보임');
+    const others = await page.evaluate(() => [...document.querySelectorAll('.point-card:not(.point-done)')].length);
+    check(others >= 1, '아직 익숙하지 않은 포인트는 펼쳐진 채 그대로: ' + others + '개');
+    await page.click('details.point-card[data-point="ohm-current"] > summary.point-sum');
+    await page.waitForTimeout(200);
+    check(await page.isVisible('details.point-card[data-point="ohm-current"] [data-drill]'), '눌러서 펼치면 내용이 보임');
+    await page.evaluate(() => GISA.ui._openUnit('ohm'));
+    check(await page.evaluate(() => document.querySelector('details.point-card[data-point="ohm-current"]').open), '다시 그려도 사용자가 펼친 건 유지');
+    await page.evaluate(() => { GISA.ui._state().points = {}; });
     check(errors.length === 0, '최신 기출만 보기 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }

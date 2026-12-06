@@ -298,6 +298,18 @@
     // 지금 범위에 들어가는 문제 수와 전체 문제 수
     recentCount: () => ({ inRange: recent.on ? items.filter((x) => year(x) >= recentFrom()).length : items.length, total: items.length }),
     conceptCount: (cid) => pool({ cid }).length,
+    // 이 개념(유형)이 보관함의 기출에 나온 연도: 최신 연도부터 [[연도, 문제 수], …]. "최신 기출만" 설정과 상관없이 전체에서 센다.
+    conceptYears(cid) {
+      const by = {};
+      let n = 0;
+      items.forEach((x) => {
+        if (x.cids.indexOf(cid) < 0) return;
+        n++;
+        const y = year(x);
+        if (y) by[y] = (by[y] || 0) + 1;
+      });
+      return { n, years: Object.keys(by).map(Number).sort((a, b) => b - a).map((y) => [y, by[y]]) };
+    },
     stat: (id) => stats[id] || null,
     years: () => {
       const ys = items.map(year).filter(Boolean);
