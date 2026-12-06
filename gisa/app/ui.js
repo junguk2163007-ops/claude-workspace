@@ -540,6 +540,14 @@
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
   const live = { on: false, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null };
   live.on = lsGet(FOLLOW_KEY) === true;
+  // 따라갈 곳: 'self' = 내 계정의 다른 기기 / 'shared' = 주인이 공개한 화면(다른 계정으로 구경)
+  const FOLLOW_SRC_KEY = 'gisa-follow-src';
+  live.src = lsGet(FOLLOW_SRC_KEY) === 'shared' ? 'shared' : 'self';
+  // 주인 계정이 켜는 "내 학습 화면 공개": 링크로 들어와 로그인한 다른 계정이 구경할 수 있게 공유 문서 watch/live 에 적는다.
+  // 기출 보관함 내용·기록·기기 이름은 올리지 않고, 화면 자리(탭·개념·문제·고른 답)만 올린다.
+  const SHARE_KEY = 'gisa-share';
+  const SHARE_PATH = 'watch/live';
+  const share = { on: lsGet(SHARE_KEY) === true };
   let lastTouch = 0; // 이 기기를 마지막으로 만진 시각(0 = 아직 안 만짐)
   let liveApplying = false;
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
@@ -572,7 +580,66 @@
       Promise.resolve()
         .then(() => doc.set(Object.assign(o, { t: Date.now() })))
         .catch(() => (liveWritten = ''));
+      shareWrite(o);
     }, 500);
+  }
+  function shareBody(o) {
+    const kg = !!o.kg; // 기출 보관함 문제는 내용이 내 브라우저에만 있어서 공유하지 않고 "기출 CBT 반복" 자리만 알린다
+    return {
+      tab: o.tab,
+      lessonId: o.lessonId || null,
+      unitCid: o.unitCid || null,
+      unitSubject: o.unitSubject || null,
+      q: kg ? null : o.q || null,
+      mode: kg ? null : o.mode || null,
+      drill: kg ? null : o.drill || null,
+      ans: kg ? null : o.ans == null ? null : o.ans,
+      lbl: kg ? '기출 CBT 반복' : o.lbl || '',
+      dev: o.dev,
+      t: Date.now(),
+    };
+  }
+  function shareWrite(o) {
+    if (!share.on || !G.sync || !G.sync.isOwner || !G.sync.isOwner()) return;
+    const sd = G.sync.docAt && G.sync.docAt(SHARE_PATH);
+    if (!sd) return;
+    Promise.resolve()
+      .then(() => sd.set(shareBody(o)))
+      .catch(() => {});
+  }
+  function paintShare() {
+    let el = document.getElementById('share-banner');
+    if (!share.on) {
+      if (el) el.hidden = true;
+      return;
+    }
+    if (!el) {
+      el = h('div', { class: 'live-banner share-banner', id: 'share-banner', role: 'status' });
+      const bar = document.getElementById('bar');
+      if (bar && bar.parentNode) bar.parentNode.insertBefore(el, bar.nextSibling);
+      else document.body.appendChild(el);
+    }
+    el.hidden = false;
+    el.textContent = '';
+    el.append(
+      h('span', { class: 'live-dot', 'aria-hidden': 'true' }),
+      h('span', { class: 'live-text', id: 'share-text' }, '내 학습 화면 공개 중 · 링크로 들어와 로그인한 사람이 구경할 수 있어'),
+      h('button', { class: 'btn small', id: 'share-off', type: 'button', onclick: () => setShare(false) }, '끄기')
+    );
+  }
+  function setShare(on) {
+    on = !!on && !!(G.sync && G.sync.isOwner && G.sync.isOwner());
+    share.on = on;
+    lsSet(SHARE_KEY, on);
+    if (!on) {
+      const sd = G.sync && G.sync.docAt && G.sync.docAt(SHARE_PATH);
+      if (sd && typeof sd.delete === 'function') Promise.resolve().then(() => sd.delete()).catch(() => {}); // 끄면 공유 화면을 지운다
+    } else {
+      liveWritten = ''; // 지금 자리를 다시 올리게
+      setTimeout(() => rememberView(), 0);
+    }
+    paintShare();
+    if (view.tab === 'settings') render();
   }
 
   function paintLive() {
@@ -592,7 +659,13 @@
     const f = live.from;
     el.append(
       h('span', { class: 'live-dot', 'aria-hidden': 'true' }),
-      h('span', { class: 'live-text', id: 'live-text' }, f ? '따라가는 중 · ' + f.dn + ' · ' + (f.lbl || '화면') : live.note || '따라가는 중 · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여'),
+      h(
+        'span',
+        { class: 'live-text', id: 'live-text' },
+        f
+          ? (live.src === 'shared' ? '공유된 화면 구경 중 · ' : '따라가는 중 · ' + f.dn + ' · ') + (f.lbl || '화면')
+          : live.note || (live.src === 'shared' ? '공유된 화면 구경 중 · 주인이 풀기 시작하면 여기도 같이 움직여' : '따라가는 중 · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여')
+      ),
       h('button', { class: 'btn small', id: 'live-off', type: 'button', onclick: () => setFollow(false) }, '끄기')
     );
   }
@@ -605,6 +678,7 @@
     live.seen = key;
     if (initial ? Date.now() - (d.t || 0) > LIVE_FRESH_MS : Date.now() - lastTouch < ACTIVE_MS) return; // 최근 것이 아니거나, 내가 지금 이 기기를 쓰는 중
     live.from = { dn: d.dn || '다른 기기', lbl: d.lbl || '', at: Date.now() };
+    live.note = '';
     liveApplying = true;
     try {
       const cur = nowRec();
@@ -661,12 +735,12 @@
   function liveStart() {
     liveStop();
     if (!live.on) return;
-    const doc = G.sync && G.sync.userDoc ? G.sync.userDoc('live') : null;
+    const doc = G.sync ? (live.src === 'shared' ? G.sync.docAt && G.sync.docAt(SHARE_PATH) : G.sync.userDoc && G.sync.userDoc('live')) : null;
     if (!doc) {
       // 계정 연결이 조금 늦게 붙을 수 있어서 잠깐 기다려 다시 해 본다
       if (live.tries++ < 20) live.retry = setTimeout(liveStart, 1500);
       else {
-        live.note = '따라가기는 claude.ai에 로그인해서 열었을 때만 돼.';
+        live.note = '따라가기·구경은 claude.ai에 로그인해서 열었을 때만 돼.';
         paintLive();
       }
       return;
@@ -678,6 +752,12 @@
         const d = snap && snap.exists ? snap.data() : null;
         const init = first;
         first = false;
+        if (!d && live.src === 'shared') {
+          live.from = null;
+          live.note = '공유 중인 화면이 없어 · 주인이 "내 학습 화면 공개"를 켜면 여기서 구경할 수 있어';
+          paintLive();
+          return;
+        }
         liveApply(d, init);
       } catch (e) {
         /* 한 번 못 읽어도 다음에 다시 */
@@ -694,8 +774,12 @@
     poll();
     live.poll = setInterval(poll, live.unsub ? 20000 : 3000); // 실시간 구독이 안 되면 3초마다 확인
   }
-  function setFollow(on) {
+  function setFollow(on, src) {
     live.on = !!on;
+    if (src === 'self' || src === 'shared') {
+      live.src = src;
+      lsSet(FOLLOW_SRC_KEY, src);
+    }
     lsSet(FOLLOW_KEY, live.on);
     live.from = null;
     live.note = '';
@@ -707,6 +791,7 @@
   }
   function renderFollowSettings(root) {
     const canUse = !!(G.sync && G.sync.available && G.sync.available());
+    const isOwner = !!(G.sync && G.sync.isOwner && G.sync.isOwner());
     root.appendChild(h('h3', { class: 'group-title eyebrow' }, '다른 기기 따라가기'));
     root.appendChild(
       h(
@@ -715,7 +800,7 @@
         h(
           'label',
           { class: 'switch field', for: 'follow-switch' },
-          h('input', { type: 'checkbox', id: 'follow-switch', checked: live.on, disabled: !canUse, onchange: (e) => setFollow(e.target.checked) }),
+          h('input', { type: 'checkbox', id: 'follow-switch', checked: live.on && live.src === 'self', disabled: !canUse, onchange: (e) => setFollow(e.target.checked, 'self') }),
           h(
             'span',
             null,
@@ -724,7 +809,31 @@
             h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면으로 옮겨 가. 이 기기를 직접 만지는 동안(약 8초)은 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
           )
         ),
-        h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.')
+        h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.'),
+        h(
+          'label',
+          { class: 'switch field', for: 'watch-switch' },
+          h('input', { type: 'checkbox', id: 'watch-switch', checked: live.on && live.src === 'shared', disabled: !canUse, onchange: (e) => setFollow(e.target.checked, 'shared') }),
+          h(
+            'span',
+            null,
+            h('strong', null, '공유된 학습 화면 구경하기 (다른 계정으로)'),
+            h('br'),
+            h('span', { class: 'muted small' }, '이 링크의 주인이 "내 학습 화면 공개"를 켜 두면, 링크로 들어와 로그인한 계정에서 그 사람이 보는 개념·문제 화면을 그대로 따라가며 구경할 수 있어. 구경하는 동안 이 계정의 기록은 따로 쌓여.')
+          )
+        ),
+        h(
+          'label',
+          { class: 'switch field', for: 'share-switch' },
+          h('input', { type: 'checkbox', id: 'share-switch', checked: share.on && isOwner, disabled: !canUse || !isOwner, onchange: (e) => setShare(e.target.checked) }),
+          h(
+            'span',
+            null,
+            h('strong', null, '내 학습 화면 공개 (링크로 다른 계정에서 구경)'),
+            h('br'),
+            h('span', { class: 'muted small' }, isOwner ? '켜면 이 링크를 알고 claude.ai에 로그인한 누구나 내가 보는 개념·문제 화면(탭·개념·문제·고른 답)을 볼 수 있어. 정답 수 같은 기록과 기출 보관함 내용은 올라가지 않아. 끄면 공유한 화면이 지워져. 켜고 끄는 건 이 기기에서만 적용돼.' : '이 링크를 만든 계정으로 열었을 때만 켤 수 있어(지금은 구경만 가능).')
+          )
+        )
       )
     );
   }
@@ -1947,6 +2056,7 @@
     return lines.join('\n');
   }
   let kgxCtl = null;
+  const putText = (el, t, o) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(el, t, o) : el && (el.textContent = t));
   function kgxLoad(q, chosen) {
     const k = view.kg;
     if (kgxCtl) kgxCtl.abort();
@@ -1969,7 +2079,7 @@
         onText: (t) => {
           mine.text = t;
           const el = document.getElementById('kg-expl-body');
-          if (el && view.kg && view.kg.expl === mine) el.textContent = t;
+          if (el && view.kg && view.kg.expl === mine) putText(el, t); // 쓰는 중에도 수식은 세로 분수로
         },
       })
       .then((res) => {
@@ -2805,9 +2915,9 @@
     document.body.appendChild(overlay);
     document.body.classList.add('why-open');
     const fin = (t) => {
-      text.textContent = t;
-      if (G.mathUi) G.mathUi.typeset(text);
+      putText(text, t, { now: true });
     };
+    if (G.mathUi) G.mathUi.typeset(overlay.querySelector('.formula-box')); // 풀이 핵심의 공식도 세로 분수로(팝업은 화면 바깥에 따로 붙어서 따로 바꿔 줘야 함)
     const basic = () => {
       // AI 없이 볼 수 있는 기본 설명: 개념 카드·비유·공식
       text.textContent = '';
@@ -2832,7 +2942,7 @@
       whyCtl = new AbortController();
       const mine = whyCtl;
       G.aiTutor
-        .ask(whyPrompt(p, c), { signal: mine.signal, onText: (t) => { if (document.getElementById('why-text') === text) text.textContent = t; } })
+        .ask(whyPrompt(p, c), { signal: mine.signal, onText: (t) => { if (document.getElementById('why-text') === text) putText(text, t); } })
         .then((res) => {
           whySave(pid, res.text);
           if (document.getElementById('why-text') === text) {
@@ -3641,6 +3751,7 @@
       paintLive();
       liveStart();
     }
+    paintShare();
     setInterval(() => {
       if (!document.hidden && !booting) refreshResume();
     }, 120000);

@@ -391,6 +391,7 @@
     }
     function addReplyButton(msgEl, t) {
       makeTappable(msgEl, t);
+      if (G.mathUi) G.mathUi.typeset(msgEl, { force: true }); // 문장을 누를 수 있게 나눈 뒤에도 수식은 세로 분수로
       const row = el('div', 'ai-reply-row');
       const b = el('button', 'ai-reply-btn', '↩ 이 답변에 답글');
       b.type = 'button';
@@ -426,6 +427,11 @@
       const top = el.getBoundingClientRect().top - thread.getBoundingClientRect().top + thread.scrollTop;
       thread.scrollTop = Math.max(0, top - 6);
     }
+    // AI 말풍선에 글 넣기: 쓰는 중에도 수식을 세로 분수로 그린다(끝난 글은 now=true)
+    function put(node, t, now) {
+      if (G.mathUi && G.mathUi.setText) G.mathUi.setText(node, t, { now: !!now });
+      else node.textContent = t;
+    }
     function bubble(role, text, quote, kind) {
       if (hint && hint.parentNode) hint.remove();
       const b = el('div', 'ai-msg ' + (role === 'user' ? 'me' : 'ai'), text);
@@ -458,7 +464,7 @@
       ctl = new AbortController();
       const recent = turns.slice(-12);
       const history = recent[0].role === 'user' ? recent : recent.slice(1);
-      pacer = makePacer((t) => (out.textContent = t));
+      pacer = makePacer((t) => put(out, t));
       try {
         const res = await sample([{ role: 'user', content: promptFor(o.getCtx()) }].concat(history), {
           cache: false,
@@ -471,7 +477,7 @@
         out.classList.remove('pending');
         pacer.set(res.text + (res.truncated ? '\n(답이 길어서 중간에 끊겼어. 더 짧게 물어봐 줘.)' : ''));
         await pacer.finish(); // 느리게 보여 주는 중이면 끝까지 보여 준 다음에 이어간다
-        out.textContent = res.text + (res.truncated ? '\n(답이 길어서 중간에 끊겼어. 더 짧게 물어봐 줘.)' : '');
+        put(out, res.text + (res.truncated ? '\n(답이 길어서 중간에 끊겼어. 더 짧게 물어봐 줘.)' : ''), true);
         turns.push({ role: 'assistant', content: res.text });
         log.push({ role: 'assistant', text: res.text });
         persist();
@@ -484,7 +490,7 @@
         const code = (e && e.code) || 'upstream_error';
         out.classList.remove('pending');
         if (code === 'cancelled') {
-          out.textContent = (e.text || '') + (e.text ? '\n' : '') + '(멈췄어)';
+          put(out, (e.text || '') + (e.text ? '\n' : '') + '(멈췄어)', true);
           if (e.text) {
             turns.push({ role: 'assistant', content: e.text });
             log.push({ role: 'assistant', text: e.text });

@@ -112,6 +112,14 @@
 - 따라가는 기기는 고른 답을 정답으로 세지 않고(`P.record` 안 부름) 4.5초 뒤 `G.sync.syncNow()` 로 푼 기록을 받아 온다. 머리글 아래 `#live-banner` 띠로 상태를 보이고 `#live-off` 로 끈다.
 - `test/browser-check.js` 2-5: 두 기기(컨텍스트 둘 + 공유 가짜 서버)로 탭·문제·정답·기록 도착·만지는 동안 멈춤·끄기를 검사한다.
 
+## 다른 계정으로 구경 (공개 화면, `app/ui.js`)
+- 주인 계정이 설정 `#share-switch`(기기별 localStorage `gisa-share`)를 켜면 `liveSave` 가 개인 `live` 문서와 함께 공유 문서 `watch/live` 에도 화면 자리만 적는다(`shareBody`: 탭·레슨·개념·문제 키·모드·drill·고른 답·라벨. 기출 보관함 화면은 `kg` 를 빼고 "기출 CBT 반복"만). 끄면 문서를 지운다. 주인 여부는 `user.isOwner()`(`G.sync.isOwner()`).
+- 구경하는 계정은 `#watch-switch` 로 같은 따라가기 장치(`live.src='shared'`)가 `watch/live` 를 구독한다. 로그인 안 한 방문자는 db 자체가 없어서 볼 수 없다.
+- 발행할 때 db 규칙에 `{path:'watch', read:'view', write:'owner'}` 가 들어 있어야 한다(`aiqa`·`news` 규칙과 함께 `capabilities` 를 전부 다시 적어 발행). 읽기는 로그인한 모든 뷰어에게 열려 있어서 문서 이름은 비밀이 아니다 — 공개 범위는 "링크를 알고 로그인한 사람".
+
+## 수식 실시간 표시 (`app/mathui.js`)
+- `G.mathUi.setText(el, text, {now})`: AI 답변을 쓰는 중에도 0.08초마다 글을 다시 넣고 `typeset(el, {force:true})` 로 분수·제곱근·위첨자로 바꿔 그린다(쓰다 만 식은 글 그대로). `now:true` 는 끝난 글을 즉시 그린다. 채팅 말풍선(`.ai-msg`)·추가 설명·기출 해설·Why? 가 쓴다. `force` 는 root 자신이나 바깥이 건너뛰는 자리(`.ai-msg`, `#side`)여도 root 안은 바꾼다.
+
 ## 업데이트 뒤에도 보던 화면에 머물기
 - `rememberView/restoreView`(`app/ui.js`): 탭·읽던 레슨·단락·풀던 문제·스크롤 위치·진행 중인 모의고사를 이 브라우저(localStorage `gisa-view`)에 기억하고, 새 버전이 올라와 페이지가 다시 열려도 그 자리로 돌아온다(없어진 레슨·문제는 무시).
 - `build.js`가 빌드 시각(한국 시간)을 `window.GISA_BUILD`로 넣는다. 머리글 홈 버튼 오른쪽에 "업데이트 MM/DD HH:mm"을 작게 보여 주고, 지난번과 다른 버전이 열리면 "업데이트 되었습니다" 알림을 띄운다(`gisa-build`). 폰 폭에서는 부제("전기기사 필기")를 숨겨 자리를 만든다.

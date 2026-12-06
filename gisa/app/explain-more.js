@@ -70,6 +70,8 @@
       if (text != null) e.textContent = text;
       return e;
     };
+    // 쓰는 중에도 수식을 세로 분수로 그린다(끝난 글은 now=true)
+    const put = (node, t, now) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(node, t, { now: !!now }) : (node.textContent = t));
     const rounds = o.state && Array.isArray(o.state.rounds) ? o.state.rounds : []; // 화면이 다시 그려져도 받은 설명이 남도록 밖의 상태를 쓸 수 있음
     let ctl = null;
     let busy = false;
@@ -159,10 +161,10 @@
           const res = await G.aiTutor.ask(checkPrompt({ topic: o.topic, text: sp.body, q: sp.q, answer: a }), {
             signal: ctl2.signal,
             onText: (t) => {
-              if (reply.isConnected) reply.textContent = t;
+              if (reply.isConnected) put(reply, t);
             },
           });
-          reply.textContent = res.text;
+          put(reply, res.text, true);
           round.check = { answer: a, reply: res.text };
           if (G.mathUi) G.mathUi.typeset(reply);
         } catch (e) {
@@ -214,12 +216,12 @@
         const res = await G.aiTutor.ask(prompt({ kind, term: term.trim(), topic: o.topic, context: o.context, base: o.base, rounds }), {
           signal: mine.signal,
           onText: (t) => {
-            if (card.isConnected) text.textContent = t;
+            if (card.isConnected) put(text, t);
           },
         });
         const round = { kind, term: term.trim(), text: res.text };
         rounds.push(round);
-        text.textContent = res.text;
+        put(text, res.text, true);
         attachCheck(card, round);
         if (G.mathUi) G.mathUi.typeset(card);
         if (kind === 'term') input.value = '';

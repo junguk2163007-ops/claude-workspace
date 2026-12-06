@@ -2057,6 +2057,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('[data-why="rlc-xtol"]');
     await page.waitForSelector('#why-overlay');
     check((await page.textContent('#why-overlay')).includes('풀이 핵심') && (await page.textContent('#why-overlay')).includes('Why?'), 'Why? 팝업이 풀이 핵심과 함께 열림');
+    check(await page.isVisible('.why-pop .formula-box .mf'), 'Why? 팝업의 풀이 핵심 공식도 세로 분수로 보임');
     await page.waitForFunction(() => document.getElementById('why-text') && document.getElementById('why-text').textContent.includes('테스트 설명이야'));
     check((await page.evaluate(() => window.__asks.length)) === 1, 'Why? 를 누르면 AI에 원리를 물음');
     const prompt = await page.evaluate(() => window.__asks[0]);
@@ -2518,6 +2519,133 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(errors.length === 0, '따라가기 콘솔 오류: ' + errors.join(' | '));
     await A.ctx.close();
     await B.ctx.close();
+  }
+
+  // ── 2-5m. AI 답변이 써지는 중에도 수식이 세로 분수로 보임(채팅·Why?) ──
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      const full = 'I = E/(ωL) 로 실효 전류를 구하고 W = ½LI². 그리고 다음 문장이야.';
+      window.__full = full;
+      const fake = async (input, opts) => {
+        opts.onText({ text: full.slice(0, 24), delta: '' }); // 쓰다 만 상태(첫 수식은 완성)
+        await new Promise((r) => (window.__release = r));
+        opts.onText({ text: full, delta: '' });
+        return { text: full, truncated: false };
+      };
+      window.claude = { use: async (n) => (n === 'sample' ? fake : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#side .side-head');
+    await page.evaluate(() => GISA.aiTutor.setSpeed('fast'));
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    await page.click('#side .ai-chip');
+    await page.waitForSelector('#side .ai-msg.ai .mf', { timeout: 8000 });
+    check(await page.evaluate(() => !!window.__release && document.querySelector('#side .ai-msg.ai .mf-n') !== null), '채팅: 답이 아직 써지는 중인데도 수식이 세로 분수(분자·분모)로 보임');
+    await page.evaluate(() => window.__release());
+    await page.waitForSelector('#side .ai-reply-row', { timeout: 8000 });
+    check((await page.$$('#side .ai-msg.ai .mf')).length >= 1 && (await page.$$('#side .ai-msg.ai .ai-sent')).length >= 1, '채팅: 다 쓴 뒤 문장을 누를 수 있게 나눠도 수식은 분수로 남음');
+    check(await page.evaluate(() => document.querySelector('#side .ai-msg.ai').textContent.includes('실효 전류를 구하고')), '채팅: 수식 사이의 글도 그대로');
+    check(errors.length === 0, '수식 채팅 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 2-5s. 공개한 학습 화면을 다른 계정으로 구경 ──
+  {
+    const server = new Map();
+    const errors = [];
+    const device = async (uid, owner, viewport) => {
+      const ctx = await browser.newContext({ colorScheme: 'light', viewport });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
+      await ctx.exposeFunction('__dbSet', async (path, data) => {
+        server.set(path, data);
+      });
+      await ctx.exposeFunction('__dbDel', async (path) => {
+        server.delete(path);
+      });
+      await ctx.addInitScript((cfg) => {
+        const db = {
+          doc: (path) => ({
+            get: async () => {
+              const v = await window.__dbGet(path);
+              return { exists: v !== null, data: () => v || undefined };
+            },
+            set: async (d) => {
+              // 주인만 공유 경로에 쓸 수 있음(규칙 흉내)
+              if (path.indexOf('watch/') === 0 && !cfg.owner) throw { code: 'invalid_argument', message: 'owner only' };
+              await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
+            },
+            delete: async () => {
+              if (path.indexOf('watch/') === 0 && !cfg.owner) throw { code: 'invalid_argument', message: 'owner only' };
+              await window.__dbDel(path);
+            },
+            onSnapshot: (cb) => {
+              let last = null;
+              const t = setInterval(async () => {
+                const v = await window.__dbGet(path);
+                const j = JSON.stringify(v);
+                if (j === last) return;
+                last = j;
+                cb({ exists: v !== null, data: () => v || undefined });
+              }, 250);
+              return () => clearInterval(t);
+            },
+          }),
+        };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => cfg.uid, isOwner: async () => cfg.owner } : null) };
+      }, { uid, owner });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
+      return { ctx, page };
+    };
+    const O = await device('u-owner', true, { width: 1280, height: 860 }); // 주인(PC)
+    const V = await device('u-viewer', false, { width: 390, height: 800 }); // 다른 계정(폰)
+    const o = O.page;
+    const v = V.page;
+
+    // 주인이 아닌 계정은 공개를 못 켬, 구경 스위치는 쓸 수 있음
+    await v.click('#tab-settings');
+    check((await v.isDisabled('#share-switch')) && !(await v.isDisabled('#watch-switch')), '주인이 아닌 계정: 공개 스위치는 못 켜고, 구경 스위치는 켤 수 있음');
+    // 주인이 공개 켜기
+    await o.click('#tab-settings');
+    check(!(await o.isDisabled('#share-switch')), '주인 계정: 공개 스위치를 켤 수 있음');
+    await o.click('#share-switch');
+    check(await o.isVisible('#share-banner'), '공개를 켜면 "공개 중" 띠가 보임');
+    // 다른 계정이 구경 켜기
+    await v.click('#watch-switch');
+    check((await v.textContent('#live-banner')).includes('공유된 화면 구경 중'), '구경을 켜면 "공유된 화면 구경 중" 띠');
+    await v.evaluate(() => GISA.ui._liveIdle());
+
+    // 주인이 화면을 바꾸면 구경하는 쪽이 따라감
+    await o.click('#tab-practice');
+    await o.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    await v.waitForFunction(() => GISA.ui._view.tab === 'practice' && GISA.ui._view.q && GISA.ui._view.q.key === 't:ohm-current#3', null, { timeout: 8000 });
+    check(true, '주인이 연 문제가 다른 계정 화면에도 똑같이 열림');
+    const sd = server.get('watch/live');
+    check(!!sd && sd.q === 't:ohm-current#3' && !('dn' in sd) && !('kg' in sd) && !('rq' in sd) && !('y' in sd), '공유 문서에는 화면 자리만 올라감(기기 이름·기출·기록 없음): ' + JSON.stringify(sd));
+    // 주인이 답을 고르면 같이 보임
+    const ans = await o.evaluate(() => GISA.ui._view.q.answerIndex);
+    await o.click('.choice[data-i="' + ((ans + 1) % 4) + '"]');
+    await v.waitForSelector('.verdict', { timeout: 8000 });
+    check((await v.evaluate(() => GISA.ui._state().streak.cur)) === 0, '구경하는 계정에는 그 답이 세어지지 않음');
+    check(!server.has('data/users/u-viewer/live'), '구경하는 계정이 자기 화면을 올리지 않음');
+    // 다른 계정은 공유 문서를 못 씀
+    check(await v.evaluate(async () => { try { await window.claude.use('db').then((d) => d.doc('watch/live').set({ x: 1 })); return false; } catch (e) { return true; } }), '주인이 아닌 계정은 공유 문서에 못 씀');
+    // 주인이 끄면 공유 화면이 지워지고 구경하는 쪽에 안내
+    await o.click('#share-off');
+    await v.waitForFunction(() => document.getElementById('live-text').textContent.includes('공유 중인 화면이 없어'), null, { timeout: 8000 });
+    check(!server.has('watch/live') && !(await o.isVisible('#share-banner')), '주인이 끄면 공유 화면이 지워지고 구경하는 쪽에 안내가 뜸');
+    check(errors.length === 0, '공유 구경 콘솔 오류: ' + errors.join(' | '));
+    await O.ctx.close();
+    await V.ctx.close();
   }
 
   // ── 3. 맥 화면 ──

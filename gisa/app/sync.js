@@ -102,6 +102,9 @@
 
   let dbHandle = null;
   let userId = null;
+  let owner = false; // 이 앱(링크)을 만든 계정으로 열었나 — 공유 화면은 주인만 켤 수 있음
+  // 계정과 상관없이 공유되는 문서(예: 'watch/live'). 못 쓰는 환경이면 null
+  const docAt = (path) => (dbHandle ? dbHandle.doc(path) : null);
   // 이 사용자만 보는 작은 문서(예: 보던 화면). 못 쓰는 환경이면 null
   const userDoc = (name) => (dbHandle && userId ? dbHandle.doc('data/users/' + userId + '/' + name) : null);
 
@@ -150,6 +153,11 @@
       ref = db.doc('data/users/' + id + '/save');
       dbHandle = db;
       userId = id;
+      try {
+        owner = !!(user.isOwner && (await user.isOwner()));
+      } catch (e) {
+        owner = false;
+      }
     } catch (e) {
       return set('unavailable');
     }
@@ -175,5 +183,5 @@
     else set('off');
   }
 
-  G.sync = { userDoc, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
+  G.sync = { userDoc, docAt, isOwner: () => owner, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
 })(globalThis.GISA);

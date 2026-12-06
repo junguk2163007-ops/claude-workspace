@@ -75,8 +75,10 @@
     return sup;
   }
 
-  function typeset(root) {
+  // opts.force: root 자신이나 그 바깥이 건너뛰는 자리(.ai-msg 말풍선 등)여도 root 안의 글은 바꾼다
+  function typeset(root, opts) {
     if (!root) return;
+    const force = !!(opts && opts.force);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     const targets = [];
     let n;
@@ -85,7 +87,9 @@
       if (!v || !/[/√∛^=≈∝]/.test(v)) continue;
       if (/\d{1,2}\/\d{1,2}\s+\d{1,2}:\d{2}/.test(v)) continue; // "11/16 16:15" 같은 날짜·시각은 분수가 아님
       const p = n.parentElement;
-      if (!p || p.closest(SKIP)) continue;
+      if (!p) continue;
+      const hit = p.closest(SKIP);
+      if (hit && !(force && (hit === root || hit.contains(root)))) continue;
       targets.push(n);
     }
     targets.forEach((tn) => {
@@ -143,5 +147,34 @@
     ev.preventDefault();
   });
 
-  G.mathUi = { typeset };
+  // 글이 한 글자씩 써지는 중에도 수식을 바로 분수로 보여 주려고, 글을 넣을 때마다 다시 바꿔 그린다(0.08초에 한 번만).
+  // 쓰다 만 수식(E/(ω …)은 글 그대로 두었다가 다 써지는 순간 분수로 바뀐다. now:true 는 끝난 글을 즉시 그린다.
+  const pending = new WeakMap();
+  function setText(el, text, opts) {
+    if (!el) return;
+    const o = opts || {};
+    const st = pending.get(el) || { t: 0, timer: 0, text: '' };
+    pending.set(el, st);
+    st.text = String(text);
+    const paint = () => {
+      st.timer = 0;
+      st.t = Date.now();
+      el.textContent = st.text;
+      typeset(el, { force: true });
+    };
+    if (o.now) {
+      clearTimeout(st.timer);
+      st.timer = 0;
+      paint();
+      return;
+    }
+    const wait = 80 - (Date.now() - st.t);
+    if (wait <= 0) {
+      clearTimeout(st.timer);
+      paint();
+    } else if (!st.timer) st.timer = setTimeout(paint, wait);
+  }
+  const putText = (el, text, opts) => (G.mathUi ? G.mathUi.setText(el, text, opts) : el && (el.textContent = text));
+
+  G.mathUi = { typeset, setText, putText };
 })(globalThis.GISA);
