@@ -551,7 +551,7 @@
   let lastTouch = 0; // 이 기기를 마지막으로 만진 시각(0 = 아직 안 만짐)
   let liveApplying = false;
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
-  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '');
+  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '');
   const LIVE_TABS = ['learn', 'units', 'today', 'practice', 'review', 'stats'];
 
   let liveTimer = null;
@@ -568,6 +568,8 @@
       y: 0,
       exam: 0,
       ans: rec.tab === 'practice' && rec.q && view.answered ? view.chosen : null,
+      why: view.why || null,
+      whyText: view.why && view.whyText ? view.whyText : null,
       dev: d.id,
       dn: d.n,
       lbl: pageLabel(),
@@ -594,6 +596,8 @@
       mode: kg ? null : o.mode || null,
       drill: kg ? null : o.drill || null,
       ans: kg ? null : o.ans == null ? null : o.ans,
+      why: o.why || null,
+      whyText: o.whyText || null,
       lbl: kg ? '기출 CBT 반복' : o.lbl || '',
       dev: o.dev,
       t: Date.now(),
@@ -670,6 +674,21 @@
     );
   }
 
+  // 상대가 Why? 팝업을 열어 두었으면 같이 열고(받아 온 설명 글이 있으면 그대로), 닫았으면 같이 닫는다
+  function liveWhy(d) {
+    const o = document.getElementById('why-overlay');
+    if (!d.why || !d.why.p) {
+      if (o) closeWhy();
+      return;
+    }
+    if (view.why && view.why.p === d.why.p && o) {
+      if (d.whyText && whyFill) whyFill(d.whyText); // 같은 팝업이 이미 열려 있고, 설명 글이 이제 도착함
+      return;
+    }
+    const pts = d.why.c && G.conceptMap[d.why.c] ? G.pointsFor(d.why.c) : [];
+    const pt = pts.find((x) => ptKey(x) === d.why.p);
+    if (pt) openWhy(pt, d.why.c, { text: d.whyText || '' });
+  }
   function liveApply(d, initial) {
     if (!live.on || !d || typeof d !== 'object' || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
     if (d.dev === devInfo().id) return;
@@ -683,33 +702,41 @@
     try {
       const cur = nowRec();
       const same = view.tab === d.tab && pageKeyOf(cur) === pageKeyOf(d);
+      let dirty = false;
       if (same) {
         // 같은 자리에서 정답을 골랐거나 다시 푸는 중: 스크롤은 그대로 두고 상태만 맞춘다
         if (view.tab === 'practice' && view.mode === 'kigeum' && view.kg && view.kg.q && d.kg) {
           const a = !!d.kg.a;
           if (a && !view.kg.answered) {
+            dirty = true;
             view.kg.answered = true;
             view.kg.chosen = typeof d.kg.c === 'number' ? d.kg.c : -1;
             kgxLoad(view.kg.q, view.kg.chosen);
           } else if (!a && view.kg.answered) {
+            dirty = true;
             view.kg.answered = false;
             view.kg.chosen = -1;
             view.kg.expl = null;
           }
         } else if (view.tab === 'practice' && view.q) {
           if (d.ans != null && !view.answered) {
+            dirty = true;
             view.answered = true;
             view.chosen = d.ans;
-          } else if (d.ans == null && view.answered) resetCard();
+          } else if (d.ans == null && view.answered) {
+            dirty = true;
+            resetCard();
+          }
         }
-        render();
-        if (d.ans != null || (d.kg && d.kg.a)) {
+        if (dirty) render();
+        if (dirty && (d.ans != null || (d.kg && d.kg.a))) {
           const v = document.querySelector('.verdict');
           if (v && v.scrollIntoView) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
       } else {
         jumpTo(Object.assign({}, d, { y: 0 }), { live: true });
       }
+      liveWhy(d); // Why? 팝업도 같이 열고 닫는다
     } finally {
       liveApplying = false;
     }
@@ -2880,7 +2907,14 @@
   }
   let whyCtl = null;
   let whyMore = null;
+  let whyFill = null; // 따라가는 기기에서 상대의 설명 글이 도착하면 채우는 함수
+  let whyWait = null;
   function closeWhy() {
+    const was = !!view.why;
+    view.why = null;
+    view.whyText = null;
+    whyFill = null;
+    clearTimeout(whyWait);
     if (whyCtl) whyCtl.abort();
     whyCtl = null;
     if (whyMore) whyMore.destroy();
@@ -2888,13 +2922,16 @@
     const o = document.getElementById('why-overlay');
     if (o) o.remove();
     document.body.classList.remove('why-open');
-    if (whyOpener && whyOpener.focus) whyOpener.focus();
+    if (whyOpener && whyOpener.focus && !liveApplying) whyOpener.focus();
     whyOpener = null;
+    if (was) rememberView(); // 닫은 것도 다른 기기가 따라가게
   }
   let whyOpener = null;
-  function openWhy(p, cid) {
+  function openWhy(p, cid, lv) {
     closeWhy();
     whyOpener = document.activeElement;
+    view.why = { c: cid, p: p.id };
+    view.whyText = null;
     const c = concept(cid) || {};
     const pid = p.id;
     const text = h('div', { class: 'why-text', id: 'why-text' });
@@ -2916,6 +2953,8 @@
     document.body.classList.add('why-open');
     const fin = (t) => {
       putText(text, t, { now: true });
+      view.whyText = String(t).slice(0, 3000); // 따라가는 기기가 같은 설명을 보게 함께 올린다
+      if (!lv) rememberView();
     };
     if (G.mathUi) G.mathUi.typeset(overlay.querySelector('.formula-box')); // 풀이 핵심의 공식도 세로 분수로(팝업은 화면 바깥에 따로 붙어서 따로 바꿔 줘야 함)
     const basic = () => {
@@ -2930,6 +2969,7 @@
       if (whyMore) whyMore.destroy();
       whyMore = G.explainMore ? G.explainMore.mount(overlay.querySelector('.why-pop'), { topic: p.t + ' — ' + p.ask, context: c.name + ': ' + (c.card || '') + ' / 풀이 핵심: ' + p.key, base }) : null;
     };
+    const normal = () => {
     const cached = whyRead()[pid];
     if (cached) {
       fin(cached);
@@ -2958,8 +2998,30 @@
           foot.textContent = '설명을 불러오지 못해서 기본 설명을 보여 줘. 잠시 뒤에 다시 눌러 봐.';
         });
     }
+    };
+    // 다른 기기를 따라가며 연 팝업: 상대가 받은 설명 글이 오면 그대로 보여 주고(AI를 또 부르지 않음), 8초 안에 안 오면 직접 불러온다
+    const fillFrom = (t) => {
+      whyFill = null;
+      clearTimeout(whyWait);
+      fin(t);
+      addMore(t);
+      foot.textContent = '다른 기기에서 보고 있는 설명이야. AI가 쓴 설명이라 틀릴 수 있어.';
+    };
+    if (lv) {
+      if (lv.text) fillFrom(lv.text);
+      else {
+        text.textContent = '다른 기기에서 설명을 불러오는 중…';
+        whyFill = fillFrom;
+        whyWait = setTimeout(() => {
+          if (whyFill !== fillFrom) return;
+          whyFill = null;
+          normal();
+        }, 8000);
+      }
+    } else normal();
     const x = document.getElementById('why-close');
-    if (x) x.focus();
+    if (x && !lv) x.focus();
+    if (!lv) rememberView(); // 팝업을 연 것도 다른 기기가 따라가게
   }
 
   // 포인트 카드 안의 예제(같은 숫자로 항상 같은 예제, "다른 숫자로"로 바꿀 수 있음)
@@ -3768,7 +3830,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);

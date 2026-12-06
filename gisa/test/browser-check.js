@@ -2503,6 +2503,20 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await b.waitForFunction(() => GISA.ui._state().streak.cur >= 1, null, { timeout: 20000 });
     check(true, '푼 기록(연속 정답)은 계정 동기화로 폰에도 도착');
 
+    // Why? 팝업: PC에서 열면 폰에도 같은 팝업이 열리고, 받은 설명 글도 같이 보이고, 닫으면 같이 닫힘
+    await a.click('#tab-units');
+    await a.click('.chip[data-subject="circuit"]');
+    await a.click('.lesson-row[data-unit="rlc"]');
+    await b.waitForFunction(() => GISA.ui._view.unitCid === 'rlc', null, { timeout: 8000 });
+    await a.click('[data-why="rlc-xtol"]');
+    await b.waitForSelector('#why-overlay', { timeout: 8000 });
+    check((await b.textContent('#why-overlay .why-head')).includes('Why?'), 'PC에서 Why?를 누르면 폰에도 Why? 팝업이 열림');
+    await a.evaluate(() => { GISA.ui._view.whyText = '테스트로 받은 설명이야'; GISA.ui._remember(); });
+    await b.waitForFunction(() => document.getElementById('why-text') && document.getElementById('why-text').textContent.includes('테스트로 받은 설명이야'), null, { timeout: 8000 });
+    check(true, 'PC가 받은 Why? 설명 글이 폰에도 그대로 보임(AI를 또 부르지 않음)');
+    await a.click('#why-close');
+    await b.waitForFunction(() => !document.getElementById('why-overlay'), null, { timeout: 8000 });
+    check(true, 'PC에서 Why? 팝업을 닫으면 폰에서도 닫힘');
     // 폰을 직접 만지는 동안은 멈춤
     await b.click('#tab-stats');
     await a.click('#tab-learn');
@@ -2548,7 +2562,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(await page.evaluate(() => !!window.__release && document.querySelector('#side .ai-msg.ai .mf-n') !== null), '채팅: 답이 아직 써지는 중인데도 수식이 세로 분수(분자·분모)로 보임');
     await page.evaluate(() => window.__release());
     await page.waitForSelector('#side .ai-reply-row', { timeout: 8000 });
-    check((await page.$$('#side .ai-msg.ai .mf')).length >= 1 && (await page.$$('#side .ai-msg.ai .ai-sent')).length >= 1, '채팅: 다 쓴 뒤 문장을 누를 수 있게 나눠도 수식은 분수로 남음');
+    check((await page.$$('#side .ai-msg.ai .mf')).length >= 2 && (await page.$$('#side .ai-msg.ai .ai-sent')).length >= 1, '채팅: 다 쓴 뒤 문장을 누를 수 있게 나눠도 E/(ωL)와 ½LI² 모두 세로 분수로 남음');
     check(await page.evaluate(() => document.querySelector('#side .ai-msg.ai').textContent.includes('실효 전류를 구하고')), '채팅: 수식 사이의 글도 그대로');
     check(errors.length === 0, '수식 채팅 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();

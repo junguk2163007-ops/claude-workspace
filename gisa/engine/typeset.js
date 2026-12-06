@@ -16,12 +16,18 @@
   const isUnitWord = (w) => UNITS.has(w) || UNIT_RE.test(w);
   const LOWER_UNITS = new Set(['m', 's', 'h', 'km', 'cm', 'mm', 'kg', 'g', 'ms', 'min', 'μs']);
 
+  // ½ ¼ ¾ 같은 한 글자 분수 → [분자, 분모]
+  const VULGAR = { '½': ['1', '2'], '⅓': ['1', '3'], '⅔': ['2', '3'], '¼': ['1', '4'], '¾': ['3', '4'], '⅕': ['1', '5'], '⅛': ['1', '8'] };
+  // 유니코드 위첨자 글자 → 보통 글자(위첨자 노드로 그리려고)
+  const SUP_MAP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁺': '+', '⁻': '−', 'ⁿ': 'n', 'ⁱ': 'i' };
+
   // 글자 → 토큰
   function tokenize(str) {
     const out = [];
     for (let i = 0; i < str.length; i++) {
       const c = str[i];
-      if (c === ' ' || c === ' ' || c === ' ') out.push({ k: 'sp', s: ' ' });
+      if (VULGAR[c]) out.push({ k: 'node', node: { t: 'frac', n: [{ t: 'tx', s: VULGAR[c][0] }], d: [{ t: 'tx', s: VULGAR[c][1] }] } });
+      else if (c === ' ' || c === ' ' || c === ' ') out.push({ k: 'sp', s: ' ' });
       else if (isWord(c) || ((c === '.' || c === ',') && i > 0 && /[0-9]/.test(str[i - 1]) && /[0-9]/.test(str[i + 1] || '') && !(c === ',' && str[i + 2] !== undefined && /[0-9]/.test(str[i + 2]) && /[0-9]/.test(str[i + 3] || '') === false))) {
         const last = out[out.length - 1];
         if (last && last.k === 'w') last.s += c;
@@ -359,6 +365,14 @@
             }
           }
         }
+        i = j;
+      } else if (SUP_MAP[c]) {
+        // I² 처럼 글자로 쓴 위첨자는 진짜 위첨자(작게 위로)로 그린다
+        let j = i;
+        let sup = '';
+        while (j < str.length && SUP_MAP[str[j]]) sup += SUP_MAP[str[j++]];
+        flush();
+        out.push({ t: 'sup', b: [{ t: 'tx', s: sup }] });
         i = j;
       } else {
         plain += c;
