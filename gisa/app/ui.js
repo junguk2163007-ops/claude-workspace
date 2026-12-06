@@ -1544,6 +1544,40 @@
 
   // ───────── 기출 CBT 반복 (내 기출 보관함) ─────────
   const KG = () => G.kigeum;
+  // "기출문제만 풀기" 스위치: 켜면 문제풀이가 앱이 만든 문제 대신 내 기출 보관함의 기출만 낸다(고른 과목·개념 안에서).
+  function kgOnlyOn() {
+    return !!S.settings.kgOnly && !!KG() && KG().count() > 0 && practiceSubject() !== 'code'; // 기술기준은 기출 자료가 없어 제작 문제로
+  }
+  function enterKgOnly() {
+    const sid = practiceSubject();
+    const f = S.settings.focus;
+    view.mode = 'kigeum';
+    view.kg = { filter: { s: { em: 1, power: 2, machine: 3, circuit: 4 }[sid] || 0, cid: f && f !== 'auto' && G.conceptMap[f] ? f : null, from: 0 }, q: null, answered: false, chosen: -1, pin: true };
+    kigeumNext();
+  }
+  function setKgOnly(on) {
+    S.settings.kgOnly = !!on;
+    save();
+    if (on) {
+      if (view.mode === 'normal' && kgOnlyOn()) enterKgOnly();
+    } else if (view.kg && view.kg.pin) {
+      view.mode = 'normal';
+      view.kg = null;
+      nextQuestion();
+    }
+    render();
+  }
+  function kgOnlySwitch() {
+    if (!KG() || !KG().count()) return null;
+    const noData = practiceSubject() === 'code';
+    return h(
+      'label',
+      { class: 'switch field kg-only', for: 'kg-only' },
+      h('input', { type: 'checkbox', id: 'kg-only', checked: !!S.settings.kgOnly, onchange: (e) => setKgOnly(e.target.checked) }),
+      h('span', null, h('strong', null, '기출문제만 풀기'), h('br'), h('span', { class: 'muted small' }, noData ? '이 과목은 기출 자료가 없어서 지금은 제작 문제로 나와.' : '켜면 앱이 만든 문제 대신 내 기출 보관함의 기출만 나와. 과목·개념은 그대로 고를 수 있어.'))
+    );
+  }
+
   function startKigeum(filter) {
     view.mode = 'kigeum';
     view.kg = { filter: Object.assign({ s: 0, cid: null, from: 0 }, filter || {}), q: null, answered: false, chosen: -1 };
@@ -1742,16 +1776,18 @@
       h(
         'div',
         { class: 'panel' },
-        h('h2', null, '기출 CBT 반복'),
+        h('h2', null, k.pin ? '문제풀이 · 기출만' : '기출 CBT 반복'),
+        k.pin ? subjectChips() : null,
+        k.pin ? kgOnlySwitch() : null,
         h('p', { class: 'muted small' }, kgFilterLabel(f) + ' · 풀 수 있는 문제 ' + sum.total + '개 · 푼 문제 ' + sum.tried + '개 중 마지막에 맞힌 것 ' + sum.right + '개. 안 푼 문제 → 틀린 문제 순으로 먼저 나와.'),
-        h('div', { class: 'field kg-filters' }, subjSel, yearSel),
+        h('div', { class: 'field kg-filters' }, k.pin ? null : subjSel, yearSel),
         f.cid ? h('div', { class: 'chips' }, h('button', { class: 'chip', id: 'kg-clear-cid', onclick: () => { f.cid = null; kigeumNext(); render(); } }, concept(f.cid).name + ' ✕')) : null,
         f.rest ? h('div', { class: 'chips' }, h('button', { class: 'chip', id: 'kg-clear-rest', onclick: () => { f.rest = false; f.topic = null; kigeumNext(); render(); } }, '단락 없는 기출' + (f.topic ? ' · ' + KG().topicName(f.topic) : '') + ' ✕')) : null,
         k.set ? h('p', { class: 'note', id: 'kg-set-note' }, '연속 3정답 보너스 · 기출·CBT ' + k.set.n + '문제 중 ' + k.set.done + '문제 풀었어 (맞힌 ' + k.set.right + '개)') : null,
         h(
           'div',
           { class: 'actions' },
-          h('button', { class: 'btn', id: 'kg-exit', onclick: k.set ? finishKigeumSet : exitKigeum }, k.set ? '← 원래 문제로 돌아가기' : '← 문제풀이로 돌아가기'),
+          k.pin ? null : h('button', { class: 'btn', id: 'kg-exit', onclick: k.set ? finishKigeumSet : exitKigeum }, k.set ? '← 원래 문제로 돌아가기' : '← 문제풀이로 돌아가기'),
           k.q ? k.q.cids.map((cid) => h('button', { class: 'btn small soft', 'data-unit-top': cid, onclick: () => { view.mode = 'normal'; view.kg = null; openUnit(cid); } }, '단락 보기: ' + concept(cid).name)) : null
         )
       )
@@ -1930,8 +1966,13 @@
   }
 
   function renderPractice(root) {
+    if (view.mode === 'kigeum' && view.kg && view.kg.pin && !kgOnlyOn()) { view.mode = 'normal'; view.kg = null; nextQuestion(); }
     if (view.mode === 'kigeum' && view.kg) return renderKigeum(root);
-    root.appendChild(h('div', { class: 'panel' }, subjectChips(), lockBar(), subjectReady() && view.mode !== 'review' && view.mode !== 'drill' ? conceptPicker() : null, view.mode === 'normal' ? kigeumEntry() : null));
+    if (view.mode === 'normal' && kgOnlyOn()) {
+      enterKgOnly();
+      return renderKigeum(root);
+    }
+    root.appendChild(h('div', { class: 'panel' }, subjectChips(), lockBar(), subjectReady() && view.mode !== 'review' && view.mode !== 'drill' ? conceptPicker() : null, view.mode === 'normal' ? kgOnlySwitch() : null, view.mode === 'normal' ? kigeumEntry() : null));
     const b = modeBanner();
     if (b) root.appendChild(b);
     root.appendChild(questionCard());
@@ -2210,6 +2251,7 @@
       l.sections.map((sec) =>
         h('section', { class: 'lesson-sec' }, h('h3', null, sec.h), (sec.p || []).map((t) => h('p', null, t)), sec.list ? h('ul', null, sec.list.map((t) => h('li', null, t))) : null)
       ),
+      c ? easyBlock(c.id) : null,
       c ? h('div', { class: 'box analogy' }, h('span', { class: 'eyebrow' }, '비유로 보면'), h('p', null, c.analogy)) : null,
       c ? h('div', { class: 'box formula-box' }, h('span', { class: 'eyebrow' }, '핵심 공식'), h('p', { class: 'formula' }, c.formula)) : null,
       h('section', { class: 'lesson-sec' }, h('h3', null, '문제 푸는 순서'), h('ol', { class: 'how' }, l.how.map((t) => h('li', null, t)))),
@@ -2584,6 +2626,21 @@
     );
   }
 
+  // 처음부터 쉽게: 배경지식이 없어도 읽기만 해서 이해되도록 풀어 쓴 설명(concepts/easy*.js)과 기호·용어 풀이
+  function easyBlock(cid) {
+    const e = G.conceptEasy && G.conceptEasy[cid];
+    if (!e) return null;
+    return h(
+      'div',
+      { class: 'box easy-box', id: 'easy-' + cid },
+      h('span', { class: 'eyebrow' }, '처음부터 쉽게'),
+      (e.talk || []).map((t) => h('p', null, t)),
+      e.words && e.words.length
+        ? h('dl', { class: 'easy-words' }, e.words.map(([k, v]) => [h('dt', null, k), h('dd', null, v)]))
+        : null
+    );
+  }
+
   function renderUnitDetail(root, c) {
     const l = G.lessonFor(c.id);
     const points = G.pointsFor(c.id);
@@ -2619,6 +2676,7 @@
         { class: 'lesson-sec' },
         h('h3', null, '2. 개념을 쉽게 이해하기'),
         h('p', null, c.card),
+        easyBlock(c.id),
         conceptFigures(c.id)
       ),
       l
@@ -3339,7 +3397,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);

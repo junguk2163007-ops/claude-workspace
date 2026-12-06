@@ -166,6 +166,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.$$('.point-card')).length === ohmPts && ohmPts >= 3, '옴의 법칙 포인트 카드 ' + ohmPts + '개');
     check((await page.$$('.pt-list li')).length === ohmPts, '포인트 한눈에 목록 ' + ohmPts + '개');
     check(await page.isVisible('.unit .box.analogy'), '개념 설명(비유) 표시');
+    check((await page.isVisible('#easy-ohm')) && (await page.$$('#easy-ohm p')).length >= 3 && (await page.$$('#easy-ohm dt')).length >= 2, '단락 화면에 "처음부터 쉽게" 설명과 기호 풀이');
     check(await noOverflow(page), '단락 상세 가로 넘침');
     const ohmDone = await page.evaluate(() => !!document.querySelector('details.point-card[data-point="ohm-current"]'));
     if (ohmDone) await page.click('details.point-card[data-point="ohm-current"] > summary.point-sum');
@@ -1682,6 +1683,28 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await m.page.textContent('#today-summary')).includes('%임피던스') && (await m.page.textContent('#today-subject')).startsWith('수변전설비 실무'), '손으로 쓴 카드의 날짜에는 그 카드가 나옴');
     await m.page.waitForFunction(() => document.getElementById('today-news') && document.getElementById('today-news').hidden);
     check(true, '소식도 현장 설명도 없는 카드는 소식 블록을 통째로 숨김');
+    // 유형 목록: 모든 유형을 보고 하나를 골라 바로 이동
+    const L = await open({ now: '2026-12-03T10:00:00+09:00' });
+    await L.page.waitForSelector('#today-types-btn');
+    check(!(await L.page.$('#today-types')), '유형 목록은 처음에는 닫혀 있음');
+    await L.page.click('#today-types-btn');
+    check(await L.page.isVisible('#today-types'), '"유형 목록" 버튼으로 목록이 열림');
+    const groups = await L.page.evaluate(() => [...document.querySelectorAll('.today-types-group')].map((g) => g.dataset.sid + ':' + g.querySelectorAll('.today-type').length));
+    const catTotal = await L.page.evaluate(() => GISA.todayAuto.catalog(GISA.today.kstToday()).reduce((a, g) => a + g.items.length, 0));
+    check(groups.length >= 5 && (await L.page.$$('.today-type')).length === catTotal && catTotal >= 40, '과목별로 모든 유형이 나옴: ' + groups.join(' ') + ' (' + catTotal + '개)');
+    check((await L.page.$$('.today-type.is-now')).length === 1 && (await L.page.$$('.today-type-meta')).length === catTotal, '지금 보는 유형이 표시됨');
+    check(await noOverflow(L.page), '유형 목록 가로 넘침');
+    await L.page.screenshot({ path: path.join(SHOTS, '27b-today-types.png'), fullPage: true });
+    const target = await L.page.evaluate(() => { const b = [...document.querySelectorAll('.today-type:not(.is-now)')].find((x) => !/오늘의 기본/.test(x.textContent)); return { cid: b.dataset.cid, name: b.querySelector('.today-type-name').textContent }; });
+    await L.page.click('.today-type[data-cid="' + target.cid + '"]');
+    check(!(await L.page.$('#today-types')) && (await L.page.textContent('#today-summary')).includes(target.name) && (await L.page.textContent('#today-summary')).includes('바꿔 본'), '유형을 누르면 그 유형 카드로 바뀜(목록은 닫힘): ' + target.name);
+    check(await L.page.isVisible('#today-home'), '고른 뒤에는 "처음 카드로"가 나옴');
+    await L.page.click('#today-types-btn');
+    const baseCid = await L.page.evaluate(() => GISA.todayAuto.pick(GISA.today.kstToday()).cid);
+    await L.page.click('.today-type[data-cid="' + baseCid + '"]');
+    check(!(await L.page.isVisible('#today-home')) && (await L.page.textContent('#today-summary')).includes('오늘의 기출 유형'), '오늘의 기본 유형을 누르면 처음 카드로');
+    check(L.errors.length === 0, '유형 목록 콘솔 오류 없음: ' + L.errors.join(' | '));
+    await L.ctx.close();
     check(m.errors.length === 0 && q.errors.length === 0, '오늘의 전기 날짜별 콘솔 오류 없음');
     await q.ctx.close();
     await m.ctx.close();
@@ -1767,6 +1790,24 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate(() => GISA.ui._openUnit('ohm'));
     check(await page.evaluate(() => document.querySelector('details.point-card[data-point="ohm-current"]').open), '다시 그려도 사용자가 펼친 건 유지');
     await page.evaluate(() => { GISA.ui._state().points = {}; });
+    // 문제풀이의 "기출문제만 풀기" 스위치
+    await page.evaluate(async (b) => { await GISA.kigeum.clear(); await GISA.kigeum.importText(JSON.stringify(b)); }, bank2);
+    await page.evaluate(() => { const S = GISA.ui._state(); S.settings.recentOnly = false; S.settings.subject = 'all'; S.settings.focus = 'auto'; S.settings.kgOnly = false; const v = GISA.ui._view; v.mode = 'normal'; v.kg = null; GISA.ui._next(); });
+    await page.click('#tab-stats');
+    await page.click('#tab-practice');
+    check(await page.isVisible('#kg-only') && !(await page.isChecked('#kg-only')), '문제풀이에 "기출문제만 풀기" 스위치(기본 꺼짐)');
+    check(await page.isVisible('.qcard:not(.kg-card)'), '꺼져 있으면 제작 문제가 나옴');
+    await page.click('#kg-only');
+    check((await page.evaluate(() => GISA.ui._state().settings.kgOnly)) === true && (await page.isVisible('.kg-card')) && !(await page.$('.qcard:not(.kg-card)')), '켜면 기출 문제만 나옴');
+    check(await page.isChecked('#kg-only'), '기출 화면에서도 스위치가 켜진 채로 보임');
+    check(!(await page.$('#kg-exit')), '기출만 풀기 중에는 돌아가기 버튼 대신 스위치로 끈다');
+    await page.click('.kg-card .choice[data-i="0"]');
+    await page.waitForSelector('.kg-card .verdict');
+    await page.click('.chip:has-text("회로")');
+    const circ = await page.evaluate(() => GISA.ui._view.kg && GISA.ui._view.kg.filter.s);
+    check(circ === 4 && (await page.isVisible('.kg-card')), '과목 칩을 바꾸면 그 과목의 기출로: s=' + circ);
+    await page.click('#kg-only');
+    check((await page.evaluate(() => GISA.ui._view.mode)) === 'normal' && (await page.isVisible('.qcard:not(.kg-card)')), '끄면 다시 제작 문제');
     check(errors.length === 0, '최신 기출만 보기 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }

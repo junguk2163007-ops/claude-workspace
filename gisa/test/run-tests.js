@@ -141,6 +141,16 @@ REQUIRED.forEach((id) => ok(ids.has(id), 'concepts', '필수 개념 없음: ' + 
 
 // ───────── 3. 정적 문제은행 ─────────
 ok(G.staticBank.length >= 5, 'static', '정적 문제가 5개 미만: ' + G.staticBank.length);
+// "처음부터 쉽게" 설명: 모든 개념에 있어야 하고, 문단·기호 풀이가 비어 있지 않아야 한다
+G.concepts.forEach((c) => {
+  const e = G.conceptEasy && G.conceptEasy[c.id];
+  ok(!!e, 'easy ' + c.id, '쉬운 설명이 없음');
+  if (!e) return;
+  ok(Array.isArray(e.talk) && e.talk.length >= 3 && e.talk.every(nonEmpty), 'easy ' + c.id, '문단은 3개 이상 비어 있지 않게');
+  ok(Array.isArray(e.words) && e.words.length >= 2 && e.words.every((w) => Array.isArray(w) && w.length === 2 && nonEmpty(w[0]) && nonEmpty(w[1])), 'easy ' + c.id, '기호·용어 풀이는 [이름, 뜻] 2개 이상');
+  ok(!BAD_TEXT.test(JSON.stringify(e)), 'easy ' + c.id, 'undefined/NaN 같은 글자가 섞임');
+});
+Object.keys(G.conceptEasy || {}).forEach((id) => ok(!!G.conceptMap[id], 'easy ' + id, '없는 개념의 쉬운 설명'));
 G.subjects.filter((s) => s.ready).forEach((s) => ok(G.staticBank.some((it) => G.conceptMap[it.concepts[0]].subject === s.id), 'static', s.name + ' 이론형 문제 없음'));
 G.staticBank.forEach((it) => {
   ok(it.choices.length === 4 && it.answer >= 0 && it.answer < 4, 'static:' + it.id, '보기/정답 형식');
@@ -330,7 +340,7 @@ G.concepts.forEach((c) => {
     const legacy = P.normalize({ v: 1, concepts: { ohm: { n: 1, c: 1 } }, total: { n: 1, c: 1 }, history: [{ k: 'x', cid: 'ohm', ok: true, t: 9 }] });
     ok(legacy.updatedAt === 0 && legacy.resetAt === 0 && typeof legacy.reviewDone === 'object', 'merge', '예전 저장본 보충');
     ok(P.merge(legacy, B).concepts.ohm.n === 3, 'merge', '예전 저장본과 합치기');
-    ok(Object.keys(P.syncView(B).settings).sort().join() === 'fontScale,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(글자 크기·최신 기출만 포함)만 올라감');
+    ok(Object.keys(P.syncView(B).settings).sort().join() === 'fontScale,kgOnly,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(글자 크기·최신 기출만 포함)만 올라감');
     const big = mk({ history: Array.from({ length: 400 }, (_, i) => ({ k: 'h' + i, cid: 'ohm', ok: true, t: i })) });
     const big2 = mk({ history: Array.from({ length: 400 }, (_, i) => ({ k: 'g' + i, cid: 'ohm', ok: true, t: 1000 + i })) });
     ok(P.merge(big, big2).history.length === 500, 'merge', '풀이 기록은 최근 500개까지만');

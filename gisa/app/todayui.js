@@ -137,6 +137,45 @@
     return section;
   }
 
+  // 유형 목록: 과목별로 고를 수 있는 모든 기출 유형. 누르면 그 유형의 카드로 바뀐다.
+  let typesOpen = false;
+  function typesPanel(h, d, rerender) {
+    const date = G.today.kstToday();
+    const cat = G.todayAuto && G.todayAuto.catalog ? G.todayAuto.catalog(date) : [];
+    const curCid = d.concept && d.concept.id;
+    const total = cat.reduce((a, g) => a + g.items.length, 0);
+    const go = (cid) => {
+      if (!G.today.shiftTo(cid)) return;
+      typesOpen = false;
+      rerender();
+      window.scrollTo(0, 0);
+    };
+    return h(
+      'section',
+      { class: 'today-types', id: 'today-types' },
+      h('p', { class: 'muted small' }, '기출에 자주 나오는 유형 ' + total + '개야. 보고 싶은 유형을 누르면 그 유형의 설명과 문제로 바뀌어.'),
+      ...cat.map((g) =>
+        h(
+          'div',
+          { class: 'today-types-group', 'data-sid': g.sid },
+          h('h4', { class: 'today-h4' }, g.subject + ' · ' + g.items.length + '개'),
+          h(
+            'div',
+            { class: 'today-types-grid' },
+            g.items.map((it) =>
+              h(
+                'button',
+                { class: 'today-type' + (it.cid === curCid ? ' is-now' : ''), type: 'button', 'data-cid': it.cid, 'aria-pressed': String(it.cid === curCid), onclick: () => go(it.cid) },
+                h('span', { class: 'today-type-name' }, it.name),
+                h('span', { class: 'today-type-meta' }, (it.base ? '오늘의 기본 · ' : '') + (it.count ? '기출 ' + it.count + '문제' : ''))
+              )
+            )
+          )
+        )
+      )
+    );
+  }
+
   function render(root, h, rerender) {
     const cur = G.today.current();
     const wrap = h('div', { class: 'today', id: 'today' });
@@ -158,9 +197,12 @@
           { class: 'today-title' },
           h('h2', null, '오늘의 전기'),
           h('button', { class: 'btn small today-refresh', type: 'button', id: 'today-refresh', title: '새로운 기출 유형으로 바꾸기', 'aria-label': '새로운 기출 유형으로 바꾸기', onclick: () => { G.today.shiftNext(); rerender(); } }, h('span', { 'aria-hidden': 'true' }, '↻'), ' 다른 유형'),
+          h('button', { class: 'btn small today-types-btn', type: 'button', id: 'today-types-btn', 'aria-expanded': String(typesOpen), onclick: () => { typesOpen = !typesOpen; rerender(); } }, typesOpen ? '목록 닫기' : '☰ 유형 목록'),
           cur.shift ? h('button', { class: 'btn small ghost', type: 'button', id: 'today-home', onclick: () => { G.today.shiftReset(); rerender(); } }, '처음 카드로') : null
         ),
-        h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect))),
+        h('div', { class: 'today-when' }, h('span', { class: 'today-day', id: 'today-date' }, G.today.label(d.date)), h('span', { class: 'tag', id: 'today-subject' }, d.subject || expect)),
+        typesOpen ? typesPanel(h, d, rerender) : null
+      ),
       d.concept && d.concept.count ? h('p', { class: 'muted small', id: 'today-type' }, '기출 ' + d.concept.total.toLocaleString('en-US') + '문제 중 이 유형이 ' + d.concept.count + '문제 나왔어. 기출에 자주 나오는 개념을 요일 과목 안에서 번갈아 골라.') : null,
       d.summary ? h('p', { class: 'today-summary', id: 'today-summary' }, d.summary) : null,
       d.date !== today ? h('div', { class: 'banner', id: 'today-stale' }, '오늘(' + G.today.label(today) + ') 자료는 아직 없어. 가장 최근 자료인 ' + G.today.label(d.date) + ' 것을 보여 주는 중이야.') : null,

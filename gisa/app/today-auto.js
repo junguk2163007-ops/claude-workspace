@@ -64,6 +64,29 @@
     return { sid, subject: SUBJECT_NAME[sid] || sid, cid, cycle: ord.length };
   }
 
+  // "유형 목록" 화면용: 과목별로 고를 수 있는 모든 유형. 오늘의 기본 유형은 base:true. (수변전설비 실무 묶음은 앞 과목에 이미 있는 개념이면 따로 또 나오지 않는다)
+  function catalog(dateStr) {
+    const base = pick(dateStr).cid;
+    const seen = new Set();
+    const out = [];
+    ['em', 'power', 'machine', 'circuit', 'code', 'ops'].forEach((sid) => {
+      const items = [];
+      pool(sid).forEach((cid) => {
+        if (seen.has(cid)) return;
+        seen.add(cid);
+        items.push({ cid, name: G.conceptMap[cid].name, count: freqOf(cid), base: cid === base });
+      });
+      if (items.length) out.push({ sid, subject: SUBJECT_NAME[sid] || sid, items });
+    });
+    return out;
+  }
+  // 그 유형으로 바로 가려면 "바꿔 보기 순서" 몇 번째인지(오늘의 기본 유형이면 0, 목록에 없으면 -1)
+  function shiftIndexOf(dateStr, cid) {
+    if (cid === pick(dateStr).cid) return 0;
+    const i = shiftOrder(dateStr).indexOf(cid);
+    return i < 0 ? -1 : i + 1;
+  }
+
   function explanationOf(q, maxSteps) {
     const e = q.explain || {};
     const steps = (e.steps || []).slice(0, maxSteps || 9).map((s, i) => NUMS[i] + ' ' + s);
@@ -97,7 +120,8 @@
     const e = main.explain || {};
     const cnt = freqOf(p.cid);
     const traps = (e.traps || []).filter(Boolean).slice(0, 2);
-    const principle = [c.card, c.analogy ? '쉬운 비유: ' + c.analogy : '', lesson && lesson.goal ? '이 유형의 목표: ' + lesson.goal : ''].filter(Boolean).join('\n\n');
+    const easy = G.conceptEasy && G.conceptEasy[p.cid] ? G.conceptEasy[p.cid].talk.slice(0, 3).join('\n\n') : '';
+    const principle = [c.card, easy, c.analogy ? '쉬운 비유: ' + c.analogy : '', lesson && lesson.goal ? '이 유형의 목표: ' + lesson.goal : ''].filter(Boolean).join('\n\n');
     const first = String(c.card || '').split(/(?<=[.!?])\s/)[0] || c.name;
     return {
       date: dateStr,
@@ -112,5 +136,5 @@
     };
   }
 
-  G.todayAuto = { build, pick, pickShift, shiftOrder, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
+  G.todayAuto = { build, pick, pickShift, shiftOrder, catalog, shiftIndexOf, pool, order, SUBJECT_NAME, BY_WEEKDAY, OPS, MIN_FREQ };
 })(globalThis.GISA);

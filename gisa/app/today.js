@@ -135,6 +135,14 @@
   }
   const shiftNext = (todayStr) => { const t = todayStr || kstToday(); return shiftSet(t, shiftGet(t) + 1); };
   const shiftReset = (todayStr) => shiftSet(todayStr || kstToday(), 0);
+  // 유형 목록에서 고른 개념으로 바로 가기(오늘의 기본 유형이면 처음 카드). 목록에 없는 개념이면 false.
+  function shiftTo(cid, todayStr) {
+    const t = todayStr || kstToday();
+    const k = G.todayAuto && G.todayAuto.shiftIndexOf ? G.todayAuto.shiftIndexOf(t, cid) : -1;
+    if (k < 0) return false;
+    shiftSet(t, k);
+    return true;
+  }
 
   // 지금 보여 줄 자료(오늘 한국 날짜 기준):
   //  ① 이 브라우저에서 붙여넣은 자료가 오늘 날짜면 그것, ② 내장 JSON(data/today-electric.json)이 오늘 날짜면 그것,
@@ -217,5 +225,5 @@
     }
   }
 
-  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, fieldFor, current, shiftGet, shiftNext, shiftReset, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
+  G.today = { ROTATION, WEEK, normalize, normalizeNews, newsFor, fieldFor, current, shiftGet, shiftNext, shiftReset, shiftTo, importText, clearImported, subjectFor, weekdayOf, kstToday, label, isDateStr, OVERRIDE_KEY };
 })(globalThis.GISA);

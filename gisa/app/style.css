@@ -4373,3 +4373,88 @@ details.point-card .point-body {
 details.point-card:not([open]) {
   opacity: 0.92;
 }
+
+/* 오늘의 전기: 유형 목록 */
+.today-types {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  display: grid;
+  gap: 8px;
+}
+.today-types-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+.today-type {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.today-type.is-now {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+.today-type-name {
+  font-weight: 700;
+  font-size: calc(14px * var(--fs, 1));
+  overflow-wrap: anywhere;
+}
+.today-type-meta {
+  color: var(--muted);
+  font-size: calc(12px * var(--fs, 1));
+}
+
+/* 처음부터 쉽게 (개념 풀어쓰기) */
+.easy-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--gold);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  display: grid;
+  gap: 8px;
+}
+.easy-box p {
+  line-height: 1.8;
+  margin: 0;
+}
+.easy-words {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: calc(14px * var(--fs, 1));
+}
+.easy-words dt {
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.easy-words dd {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+@media (max-width: 420px) {
+  .easy-words {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .easy-words dd {
+    margin-bottom: 6px;
+  }
+}
