@@ -19,7 +19,7 @@
       '- 한 번에 한 걸음씩 짧게. 처음 나오는 전문용어는 그 자리에서 한 번 풀어 주고, 식에 나오는 문자는 뜻과 단위를 말해 줘.',
       '- 마크다운 표·제목·굵게(**)는 쓰지 마. 짧은 글로.',
       '- 확실하지 않은 공식·수치는 지어내지 말고 "확실하지 않아"라고 말해.',
-      '- 마지막에 "여기까지 이해됐는지 스스로 확인해 볼 질문"을 한 줄 덧붙여.',
+      '- 마지막 줄에 "확인 질문: …" 형식으로, 여기까지 이해됐는지 스스로 확인해 볼 질문을 딱 한 줄 덧붙여. 그 줄에는 정답을 쓰지 마. 짧은 답(숫자·방향·몇 배 등)으로 대답할 수 있는 질문으로.',
     ];
     if (kind === 'easier') lines.push('이번 요청: 바로 앞 설명을 더 쉽게 다시 설명해 줘. 3~4개의 아주 작은 단계로 쪼개고, 새로운 비유 하나를 써.');
     else if (kind === 'example') lines.push('이번 요청: 지금까지 설명한 내용을 계산하기 쉬운 숫자 예시 하나로 보여 줘. 계산 과정을 한 줄씩 적고, 각 줄이 왜 그런지 한마디씩 붙여.');
@@ -30,6 +30,36 @@
     rounds.slice(-3).forEach((r, i) => lines.push('[추가 설명 ' + (rounds.length - Math.min(3, rounds.length) + i + 1) + '] ' + clip(r.text, 1100)));
     lines.push('[이번이 ' + (rounds.length + 1) + '번째 추가 설명이야. 앞보다 더 쉽고 더 구체적으로.]');
     return lines.join('\n');
+  }
+
+  // 설명 맨 끝의 "확인 질문: …" 한 줄을 뽑는다(옛 형식이면 마지막 줄이 물음표로 끝날 때만).
+  function splitCheck(text) {
+    const t = String(text || '').trim();
+    const lines = t.split('\n');
+    for (let i = lines.length - 1; i >= 0 && i >= lines.length - 3; i--) {
+      const m = lines[i].trim().match(/^(?:[-•*]\s*)?(?:여기까지[^:：]*?)?(?:확인\s*질문|스스로\s*확인[^:：]*)\s*[:：]\s*(.+)$/);
+      if (m) return { body: lines.slice(0, i).join('\n').trim(), q: m[1].trim() };
+    }
+    const last = lines[lines.length - 1].trim();
+    if (/[?？]$/.test(last) && last.length > 8) return { body: lines.slice(0, -1).join('\n').trim(), q: last };
+    return { body: t, q: '' };
+  }
+
+  function checkPrompt(o) {
+    return [
+      '너는 한국 전기기사 필기시험을 준비하는 학생의 튜터야. 학생에게 설명을 해 준 뒤 "확인 질문"을 냈고, 학생이 거기에 답을 적었어. 학생의 답을 알아듣고 맞는지 봐 줘.',
+      '규칙:',
+      '- 반말(~야, ~해)로, 쉬운 말로 짧게(4~6문장).',
+      '- 첫 문장은 "맞아", "거의 맞아", "아직 아니야" 중 하나로 시작해. 학생 말이 서툴러도 뜻이 맞으면 맞다고 해 줘.',
+      '- 틀렸거나 일부만 맞았으면 어디가 다른지 짚고, 정답과 그 이유를 이번 설명 안의 내용으로 알려 줘.',
+      '- 학생이 "모르겠어"라고 했으면 정답과 이유를 차근차근 알려 줘.',
+      '- 마크다운 표·제목·굵게(**)는 쓰지 마. 확실하지 않은 공식·수치는 지어내지 말고 "확실하지 않아"라고 말해.',
+      '',
+      '[주제] ' + o.topic,
+      '[설명] ' + clip(o.text, 1400),
+      '[확인 질문] ' + o.q,
+      '[학생의 답] ' + (o.answer ? clip(o.answer, 300) : '모르겠어. 정답을 알려 줘.'),
+    ].join('\n');
   }
 
   function mount(container, o) {
@@ -76,18 +106,87 @@
     wrap.append(list, intro, bar, termRow, bDone, status);
     container.appendChild(wrap);
 
-    const showRound = (n, kind, term, txt) => {
+    const showRound = (n, kind, term, txt, round) => {
       const card = h('div', 'more-round');
       card.append(h('div', 'more-round-head', '추가 설명 ' + n + ' · ' + (kind === 'term' ? '“' + clip(term || '', 20) + '” 뜻' : label[kind])), h('div', 'more-text', txt));
       list.appendChild(card);
+      if (round) attachCheck(card, round);
       return card;
     };
+    // 확인 질문 밑에 답 칸: 내 답을 적으면 AI가 알아듣고 맞는지 봐 주고, 모르겠으면 정답을 알려 준다.
+    function attachCheck(card, round) {
+      const sp = splitCheck(round.text);
+      if (!sp.q) return;
+      const textEl = card.querySelector('.more-text');
+      textEl.textContent = sp.body;
+      const box = h('div', 'more-check');
+      box.append(h('div', 'more-check-q', '확인 질문 · ' + sp.q));
+      const row = h('div', 'more-check-row');
+      const ans = h('input');
+      ans.type = 'text';
+      ans.className = 'more-check-input';
+      ans.maxLength = 300;
+      ans.placeholder = '내 답을 적어 봐 (예: 2배, 반으로 줄어)';
+      ans.setAttribute('aria-label', '확인 질문에 대한 내 답');
+      ans.value = (round.check && round.check.answer) || '';
+      const go = h('button', 'btn small more-check-go', '내 답 확인');
+      go.type = 'button';
+      const dunno = h('button', 'btn small soft more-check-dunno', '모르겠어, 답 알려줘');
+      dunno.type = 'button';
+      row.append(ans, go, dunno);
+      const reply = h('div', 'more-check-reply');
+      reply.setAttribute('aria-live', 'polite');
+      box.append(row, reply);
+      card.appendChild(box);
+      if (round.check && round.check.reply) {
+        reply.textContent = round.check.reply;
+        if (G.mathUi) G.mathUi.typeset(reply);
+      }
+      let working = false;
+      async function run(giveUp) {
+        if (working || busy) return;
+        const a = giveUp ? '' : ans.value.trim();
+        if (!giveUp && !a) {
+          reply.textContent = '답을 먼저 적어 줘. 잘 모르겠으면 "모르겠어, 답 알려줘"를 눌러.';
+          ans.focus();
+          return;
+        }
+        working = true;
+        [ans, go, dunno].forEach((e) => (e.disabled = true));
+        reply.textContent = '확인하는 중…';
+        const ctl2 = new AbortController();
+        try {
+          const res = await G.aiTutor.ask(checkPrompt({ topic: o.topic, text: sp.body, q: sp.q, answer: a }), {
+            signal: ctl2.signal,
+            onText: (t) => {
+              if (reply.isConnected) reply.textContent = t;
+            },
+          });
+          reply.textContent = res.text;
+          round.check = { answer: a, reply: res.text };
+          if (G.mathUi) G.mathUi.typeset(reply);
+        } catch (e) {
+          reply.textContent = '확인하지 못했어. 잠시 뒤에 다시 눌러 봐.';
+        } finally {
+          working = false;
+          [ans, go, dunno].forEach((e) => (e.disabled = false));
+        }
+      }
+      go.onclick = () => run(false);
+      dunno.onclick = () => run(true);
+      ans.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          run(false);
+        }
+      });
+    }
     const setBusy = (v) => {
       busy = v;
       [bEasy, bEx, bTerm, input, bDone].forEach((e) => (e.disabled = v));
     };
     const label = { easier: '더 쉽게', example: '숫자 예시', term: '말 뜻' };
-    rounds.forEach((r, i) => { const c = showRound(i + 1, r.kind, r.term, r.text); if (G.mathUi) G.mathUi.typeset(c); });
+    rounds.forEach((r, i) => { const c = showRound(i + 1, r.kind, r.term, r.text, r); if (G.mathUi) G.mathUi.typeset(c); });
 
     async function ask(kind, term = '') {
       if (busy) return;
@@ -118,9 +217,11 @@
             if (card.isConnected) text.textContent = t;
           },
         });
-        rounds.push({ kind, term: term.trim(), text: res.text });
+        const round = { kind, term: term.trim(), text: res.text };
+        rounds.push(round);
         text.textContent = res.text;
-        if (G.mathUi) G.mathUi.typeset(text);
+        attachCheck(card, round);
+        if (G.mathUi) G.mathUi.typeset(card);
         if (kind === 'term') input.value = '';
         status.textContent = 'AI가 쓴 설명이라 틀릴 수 있어. 아직 어려우면 계속 눌러 봐.';
       } catch (e) {
@@ -164,5 +265,5 @@
     };
   }
 
-  G.explainMore = { mount, prompt };
+  G.explainMore = { mount, prompt, splitCheck, checkPrompt };
 })(globalThis.GISA);

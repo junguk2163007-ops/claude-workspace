@@ -2018,7 +2018,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       window.__asks = [];
       const fake = async (input, opts) => {
         window.__asks.push(JSON.stringify(input));
-        const t = '1) 한 줄 결론: 테스트 설명이야.\n2) 원리: XL = ωL 에서 L = XL/ω 가 나와.';
+        let t = '1) 한 줄 결론: 테스트 설명이야.\n2) 원리: XL = ωL 에서 L = XL/ω 가 나와.';
+        const js = JSON.stringify(input);
+        if (js.includes('[학생의 답]')) t = '맞아, 반으로 줄어들어. 주파수가 2배면 XL도 2배라서 전류는 절반이야.';
+        else if (js.includes('이번 요청: 바로 앞 설명을 더 쉽게')) t = '쉽게 말하면 이래.\n확인 질문: 주파수만 2배로 올리면 코일 전류는 몇 배가 될까?';
         opts.onText({ text: t, delta: '' });
         return { text: t, truncated: false, modelTierApplied: 'default' };
       };
@@ -2062,6 +2065,22 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForFunction(() => document.querySelectorAll('.more-round').length === 1 && !document.getElementById('more-easier').disabled);
     const ask2 = await page.evaluate(() => window.__asks[1]);
     check(ask2.includes('더 쉽게') && ask2.includes('[처음 설명]') && ask2.includes('테스트 설명이야'), '"더 쉽게"는 처음 설명을 함께 보내 다시 물음');
+    // 확인 질문 밑에 내 답 칸: 적으면 AI가 알아듣고 확인, 모르겠으면 정답을 알려 줌
+    check((await page.textContent('.more-round >> nth=0 >> .more-check-q')).includes('코일 전류는 몇 배') && !(await page.textContent('.more-round >> nth=0 >> .more-text')).includes('확인 질문'), '확인 질문은 설명 글과 따로 나오고, 그 밑에 답 칸이 있음');
+    check(await page.isVisible('.more-check-input') && await page.isVisible('.more-check-go') && await page.isVisible('.more-check-dunno'), '내 답 칸 · 내 답 확인 · 모르겠어 버튼');
+    await page.click('.more-check-go');
+    check((await page.textContent('.more-check-reply')).includes('답을 먼저 적어'), '빈 답이면 먼저 적으라고 안내(AI 호출 없이)');
+    const nAsk = await page.evaluate(() => window.__asks.length);
+    await page.fill('.more-check-input', '반으로 줄어');
+    await page.click('.more-check-go');
+    await page.waitForFunction(() => document.querySelector('.more-check-reply').textContent.includes('맞아, 반으로'));
+    const askC = await page.evaluate(() => window.__asks[window.__asks.length - 1]);
+    check(askC.includes('[학생의 답] 반으로 줄어') && askC.includes('[확인 질문] 주파수만 2배로') && (await page.evaluate(() => window.__asks.length)) === nAsk + 1, '내 답과 확인 질문을 함께 보내 맞는지 물음');
+    await page.click('.more-check-dunno');
+    await page.waitForFunction((n) => window.__asks.length === n + 2, nAsk);
+    check((await page.evaluate(() => window.__asks[window.__asks.length - 1])).includes('모르겠어. 정답을 알려 줘.'), '"모르겠어, 답 알려줘"는 정답을 알려 달라고 물음');
+    check(await page.evaluate(() => GISA.explainMore.splitCheck('설명이야.\n여기까지 이해됐는지 스스로 확인해 볼 질문: 몇 배가 될까?').q === '몇 배가 될까?' && GISA.explainMore.splitCheck('그냥 설명').q === ''), '옛 형식의 확인 질문 줄도 알아봄, 질문 없으면 답 칸 없음');
+    await page.evaluate(() => (window.__asks.length = 2));
     await page.fill('#more-term', '서셉턴스');
     await page.click('#more-term-go');
     await page.waitForFunction(() => document.querySelectorAll('.more-round').length === 2 && !document.getElementById('more-easier').disabled);

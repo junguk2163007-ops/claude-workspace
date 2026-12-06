@@ -4575,3 +4575,32 @@ details.point-card:not([open]) {
   margin-left: 2px;
   padding: 7px 10px 7px 8px;
 }
+
+/* 추가 설명의 "확인 질문" + 내 답 칸 */
+.more-check {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--gold);
+  background: var(--gold-soft);
+}
+.more-check-q {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.more-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.more-check-input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.more-check-reply {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+.more-check-reply:empty {
+  display: none;
+}
