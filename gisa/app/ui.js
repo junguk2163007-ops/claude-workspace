@@ -493,8 +493,10 @@
     return resume.rec;
   }
   // 그 자리로 옮기기(앱이 열릴 때 보던 화면을 되살리는 것과 같은 방식)
-  function jumpTo(rec) {
+  function jumpTo(rec, opts) {
+    const asLive = !!(opts && opts.live);
     const go = () => {
+      if (asLive) liveApplying = true;
       restoring = true;
       Object.assign(view, { lessonId: null, unitCid: null, restTopic: null, mode: 'normal', drill: null, kg: null, basics: null, resetArmed: false, ulogOpen: false, ulogItems: {} });
       const back = restoreView(rec);
@@ -504,11 +506,16 @@
         view.kg = { filter: Object.assign({ s: 0, cid: null, from: 0 }, back.kg.f || {}), q, answered: !!back.kg.a, chosen: typeof back.kg.c === 'number' ? back.kg.c : -1, expl: null };
         if (view.kg.answered) kgxLoad(q, view.kg.chosen);
       } else if (view.tab === 'practice' && !view.q) nextQuestion();
+      if (asLive && view.tab === 'practice' && view.mode !== 'kigeum' && view.q && rec.ans != null) {
+        view.answered = true; // 다른 기기가 이미 고른 답을 그대로 보여 줌(여기서 정답으로 세지는 않음)
+        view.chosen = rec.ans;
+      }
       render();
       restoring = false;
       window.scrollTo(0, (back && back.y) || 0);
       if (back && back.y) setTimeout(() => window.scrollTo(0, back.y), 60);
       rememberView();
+      if (asLive) liveApplying = false;
     };
     if (((rec.kg && rec.kg.id) || rec.rt) && G.kigeum) G.kigeum.load().then(go, go);
     else go();
@@ -520,6 +527,206 @@
     if (pageKeyOf(r) === pageKeyOf(nowRec())) return toast('지금 있는 곳이 마지막으로 연 곳이야' + (r.lbl ? ' · ' + r.lbl : ''));
     jumpTo(r);
     toast('이어서 볼게 · ' + (r.lbl || '마지막으로 연 곳') + (r.dn && r.dev !== devInfo().id ? ' (' + r.dn + '에서 연 곳)' : ''));
+  }
+
+  // ───────── 다른 기기 따라가기(라이브) ─────────
+  // 학습 화면이 바뀔 때마다(탭·개념·문제·정답 고르기) 그 자리를 계정 문서 'live' 에 적고,
+  // "따라가기"를 켠 다른 기기는 그 문서가 바뀔 때마다 같은 화면으로 옮겨 간다(PC에서 풀면 폰이 같이 움직임).
+  //  - 적는 쪽은 이 기기를 직접 만진 뒤부터만 적는다(앱을 막 열어 복원된 화면이 다른 기기를 끌고 가지 않게).
+  //  - 따라가는 쪽은 이 기기를 만진 지 얼마 안 됐으면(ACTIVE_MS) 멈춘다. 따라가며 옮긴 화면은 다시 올리지 않는다(핑퐁 방지).
+  //  - 푼 기록(정답 수·익숙해짐)은 따라가는 기기의 "정답 고르기"로 세지 않고, 계정 동기화로 받아 온다.
+  const FOLLOW_KEY = 'gisa-follow';
+  const ACTIVE_MS = 8000;
+  const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
+  const live = { on: false, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null };
+  live.on = lsGet(FOLLOW_KEY) === true;
+  let lastTouch = 0; // 이 기기를 마지막으로 만진 시각(0 = 아직 안 만짐)
+  let liveApplying = false;
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '');
+  const LIVE_TABS = ['learn', 'units', 'today', 'practice', 'review', 'stats'];
+
+  let liveTimer = null;
+  let liveWritten = '';
+  function liveSave(rec) {
+    if (!lastTouch || liveApplying || booting || restoring) return;
+    if (!G.sync || !G.sync.userDoc || S.settings.syncOn === false) return;
+    if (LIVE_TABS.indexOf(rec.tab) === -1) return;
+    const doc = G.sync.userDoc('live');
+    if (!doc) return;
+    const d = devInfo();
+    const o = Object.assign({}, rec, {
+      rq: null,
+      y: 0,
+      exam: 0,
+      ans: rec.tab === 'practice' && rec.q && view.answered ? view.chosen : null,
+      dev: d.id,
+      dn: d.n,
+      lbl: pageLabel(),
+    });
+    const key = liveKey(o);
+    if (key === liveWritten) return;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      liveWritten = key;
+      Promise.resolve()
+        .then(() => doc.set(Object.assign(o, { t: Date.now() })))
+        .catch(() => (liveWritten = ''));
+    }, 500);
+  }
+
+  function paintLive() {
+    let el = document.getElementById('live-banner');
+    if (!live.on) {
+      if (el) el.hidden = true;
+      return;
+    }
+    if (!el) {
+      el = h('div', { class: 'live-banner', id: 'live-banner', role: 'status' });
+      const bar = document.getElementById('bar');
+      if (bar && bar.parentNode) bar.parentNode.insertBefore(el, bar.nextSibling);
+      else document.body.appendChild(el);
+    }
+    el.hidden = false;
+    el.textContent = '';
+    const f = live.from;
+    el.append(
+      h('span', { class: 'live-dot', 'aria-hidden': 'true' }),
+      h('span', { class: 'live-text', id: 'live-text' }, f ? '따라가는 중 · ' + f.dn + ' · ' + (f.lbl || '화면') : live.note || '따라가는 중 · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여'),
+      h('button', { class: 'btn small', id: 'live-off', type: 'button', onclick: () => setFollow(false) }, '끄기')
+    );
+  }
+
+  function liveApply(d, initial) {
+    if (!live.on || !d || typeof d !== 'object' || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
+    if (d.dev === devInfo().id) return;
+    const key = liveKey(d) + '|' + d.t;
+    if (key === live.seen) return;
+    live.seen = key;
+    if (initial ? Date.now() - (d.t || 0) > LIVE_FRESH_MS : Date.now() - lastTouch < ACTIVE_MS) return; // 최근 것이 아니거나, 내가 지금 이 기기를 쓰는 중
+    live.from = { dn: d.dn || '다른 기기', lbl: d.lbl || '', at: Date.now() };
+    liveApplying = true;
+    try {
+      const cur = nowRec();
+      const same = view.tab === d.tab && pageKeyOf(cur) === pageKeyOf(d);
+      if (same) {
+        // 같은 자리에서 정답을 골랐거나 다시 푸는 중: 스크롤은 그대로 두고 상태만 맞춘다
+        if (view.tab === 'practice' && view.mode === 'kigeum' && view.kg && view.kg.q && d.kg) {
+          const a = !!d.kg.a;
+          if (a && !view.kg.answered) {
+            view.kg.answered = true;
+            view.kg.chosen = typeof d.kg.c === 'number' ? d.kg.c : -1;
+            kgxLoad(view.kg.q, view.kg.chosen);
+          } else if (!a && view.kg.answered) {
+            view.kg.answered = false;
+            view.kg.chosen = -1;
+            view.kg.expl = null;
+          }
+        } else if (view.tab === 'practice' && view.q) {
+          if (d.ans != null && !view.answered) {
+            view.answered = true;
+            view.chosen = d.ans;
+          } else if (d.ans == null && view.answered) resetCard();
+        }
+        render();
+        if (d.ans != null || (d.kg && d.kg.a)) {
+          const v = document.querySelector('.verdict');
+          if (v && v.scrollIntoView) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      } else {
+        jumpTo(Object.assign({}, d, { y: 0 }), { live: true });
+      }
+    } finally {
+      liveApplying = false;
+    }
+    clearTimeout(liveTimer);
+    liveWritten = liveKey(d); // 같은 자리를 다시 올리지 않음(따라가는 기기가 상대 기록을 자기 것으로 덮어쓰지 않게)
+    paintLive();
+    // 푼 기록은 계정 동기화로 받아 온다(상대가 올릴 시간을 조금 준 뒤)
+    clearTimeout(live.pull);
+    live.pull = setTimeout(() => G.sync && G.sync.syncNow && G.sync.syncNow(), 4500);
+  }
+
+  function liveStop() {
+    try {
+      if (live.unsub) live.unsub();
+    } catch (e) {
+      /* 이미 닫힘 */
+    }
+    live.unsub = null;
+    clearInterval(live.poll);
+    clearTimeout(live.retry);
+    live.poll = null;
+  }
+  function liveStart() {
+    liveStop();
+    if (!live.on) return;
+    const doc = G.sync && G.sync.userDoc ? G.sync.userDoc('live') : null;
+    if (!doc) {
+      // 계정 연결이 조금 늦게 붙을 수 있어서 잠깐 기다려 다시 해 본다
+      if (live.tries++ < 20) live.retry = setTimeout(liveStart, 1500);
+      else {
+        live.note = '따라가기는 claude.ai에 로그인해서 열었을 때만 돼.';
+        paintLive();
+      }
+      return;
+    }
+    live.tries = 0;
+    let first = true;
+    const onData = (snap) => {
+      try {
+        const d = snap && snap.exists ? snap.data() : null;
+        const init = first;
+        first = false;
+        liveApply(d, init);
+      } catch (e) {
+        /* 한 번 못 읽어도 다음에 다시 */
+      }
+    };
+    if (typeof doc.onSnapshot === 'function') {
+      try {
+        live.unsub = doc.onSnapshot(onData, () => {});
+      } catch (e) {
+        live.unsub = null;
+      }
+    }
+    const poll = () => Promise.resolve().then(() => doc.get()).then(onData).catch(() => {});
+    poll();
+    live.poll = setInterval(poll, live.unsub ? 20000 : 3000); // 실시간 구독이 안 되면 3초마다 확인
+  }
+  function setFollow(on) {
+    live.on = !!on;
+    lsSet(FOLLOW_KEY, live.on);
+    live.from = null;
+    live.note = '';
+    live.seen = '';
+    if (live.on) liveStart();
+    else liveStop();
+    paintLive();
+    if (view.tab === 'settings') render();
+  }
+  function renderFollowSettings(root) {
+    const canUse = !!(G.sync && G.sync.available && G.sync.available());
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '다른 기기 따라가기'));
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows' },
+        h(
+          'label',
+          { class: 'switch field', for: 'follow-switch' },
+          h('input', { type: 'checkbox', id: 'follow-switch', checked: live.on, disabled: !canUse, onchange: (e) => setFollow(e.target.checked) }),
+          h(
+            'span',
+            null,
+            h('strong', null, '다른 기기에서 하는 화면을 그대로 따라가기'),
+            h('br'),
+            h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면으로 옮겨 가. 이 기기를 직접 만지는 동안(약 8초)은 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
+          )
+        ),
+        h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.')
+      )
+    );
   }
 
   function rememberView() {
@@ -543,6 +750,7 @@
     };
     lsSet(VIEW_KEY, rec);
     cloudSaveView(rec);
+    liveSave(rec);
     const pk = pageKeyOf(rec);
     if (bootKeyPending) {
       bootKey = pk;
@@ -3104,6 +3312,7 @@
     );
     renderAiqaSettings(root);
     renderSyncSettings(root, sw);
+    renderFollowSettings(root);
 
     const keyInput = h('input', { type: 'text', id: 'key-input', placeholder: '예: t:ohm-current#12345', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false' });
     if (KG()) {
@@ -3416,7 +3625,7 @@
           S = merged;
           G.store.save(S);
           applyTheme();
-          if (info && info.hadLocal && info.hadRemote) toast('다른 기기의 기록과 합쳤어');
+          if (!live.on && info && info.hadLocal && info.hadRemote) toast('다른 기기의 기록과 합쳤어');
           render();
         },
         onStatus() {
@@ -3428,6 +3637,10 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !booting) refreshResume();
     });
+    if (live.on) {
+      paintLive();
+      liveStart();
+    }
     setInterval(() => {
       if (!document.hidden && !booting) refreshResume();
     }, 120000);
@@ -3444,7 +3657,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);

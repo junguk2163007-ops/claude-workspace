@@ -2415,6 +2415,111 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-5. 다른 기기 따라가기(라이브): PC에서 하는 화면이 폰에서 같이 움직임 ──
+  {
+    const server = new Map();
+    const uid = 'u-live';
+    const device = async (viewport) => {
+      const ctx = await browser.newContext({ colorScheme: 'light', viewport });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
+      await ctx.exposeFunction('__dbSet', async (path, data) => {
+        server.set(path, data);
+      });
+      await ctx.addInitScript((id) => {
+        const db = {
+          doc: (path) => ({
+            get: async () => {
+              const v = await window.__dbGet(path);
+              return { exists: v !== null, data: () => v || undefined };
+            },
+            set: async (d) => {
+              await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
+            },
+            // 실시간 구독 흉내: 바뀔 때마다 알려 준다
+            onSnapshot: (cb) => {
+              let last = null;
+              const t = setInterval(async () => {
+                const v = await window.__dbGet(path);
+                const j = JSON.stringify(v);
+                if (j === last) return;
+                last = j;
+                cb({ exists: v !== null, data: () => v || undefined });
+              }, 250);
+              return () => clearInterval(t);
+            },
+          }),
+        };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => id } : null) };
+      }, uid);
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
+      return { ctx, page };
+    };
+    const errors = [];
+    const A = await device({ width: 1280, height: 860 }); // PC
+    const B = await device({ width: 390, height: 800 }); // 폰
+    const a = A.page;
+    const b = B.page;
+    const live = () => server.get('data/users/' + uid + '/live');
+
+    // 폰에서 따라가기 켜기(설정)
+    await b.click('#tab-settings');
+    check(await b.isVisible('#follow-switch') && !(await b.isChecked('#follow-switch')), '설정에 "다른 기기 따라가기" 스위치(기본 꺼짐)');
+    await b.click('#follow-switch');
+    check(await b.isVisible('#live-banner') && (await b.textContent('#live-banner')).includes('따라가는 중'), '켜면 머리글 아래에 "따라가는 중" 띠');
+    await b.evaluate(() => GISA.ui._liveIdle()); // 폰을 한동안 안 만진 상태
+
+    // PC에서 문제풀이 탭 → 폰이 따라옴
+    await a.click('#tab-practice');
+    await b.waitForFunction(() => GISA.ui._view.tab === 'practice', null, { timeout: 8000 });
+    check(true, 'PC가 문제풀이로 가면 폰도 문제풀이로 따라감');
+    check((await b.textContent('#live-banner')).includes('PC'), '띠에 어느 기기를 따라가는지 표시');
+
+    // PC에서 문제를 열면 폰에도 같은 문제
+    await a.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    await b.waitForFunction(() => GISA.ui._view.q && GISA.ui._view.q.key === 't:ohm-current#3', null, { timeout: 8000 });
+    check(true, 'PC가 연 문제가 폰에도 똑같이 열림');
+
+    // PC에서 답을 고르면 폰에도 같은 답과 해설
+    const ansA = await a.evaluate(() => GISA.ui._view.q.answerIndex);
+    const wrong = (ansA + 1) % 4;
+    await a.click('.choice[data-i="' + wrong + '"]');
+    await b.waitForSelector('.verdict', { timeout: 8000 });
+    check((await b.evaluate(() => GISA.ui._view.chosen)) === wrong && (await b.isVisible('.verdict.bad')), 'PC가 고른 답과 해설이 폰에도 보임');
+    check((await b.evaluate(() => GISA.ui._state().streak.cur)) === 0, '폰에서는 그 답이 따로 세어지지 않음(정답 수 이중 계산 없음)');
+    check((await live()).dev !== undefined && (await live()).dev === (await a.evaluate(() => JSON.parse(localStorage.getItem('gisa-dev')).id)), '따라가며 옮긴 화면은 다시 올리지 않음(핑퐁 방지)');
+
+    // 푼 기록은 계정 동기화로 폰에도 도착(정답 하나 더 풀어 연속 정답을 만든다)
+    await a.evaluate(() => GISA.ui._load('t:ohm-current#4'));
+    await b.waitForFunction(() => GISA.ui._view.q && GISA.ui._view.q.key === 't:ohm-current#4', null, { timeout: 8000 });
+    const ans2 = await a.evaluate(() => GISA.ui._view.q.answerIndex);
+    await a.click('.choice[data-i="' + ans2 + '"]');
+    await b.waitForSelector('.verdict.ok', { timeout: 8000 });
+    await b.waitForFunction(() => GISA.ui._state().streak.cur >= 1, null, { timeout: 20000 });
+    check(true, '푼 기록(연속 정답)은 계정 동기화로 폰에도 도착');
+
+    // 폰을 직접 만지는 동안은 멈춤
+    await b.click('#tab-stats');
+    await a.click('#tab-learn');
+    await b.waitForTimeout(2500);
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'stats', '폰을 직접 만지는 동안에는 PC가 화면을 옮겨도 끌려가지 않음');
+
+    // 끄면 더 이상 따라가지 않음
+    await b.click('#live-off');
+    check(!(await b.isVisible('#live-banner')), '끄기를 누르면 띠가 사라짐');
+    await b.evaluate(() => GISA.ui._liveIdle());
+    await a.click('#tab-today');
+    await b.waitForTimeout(2000);
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'stats', '끄면 PC가 옮겨도 따라가지 않음');
+    check(errors.length === 0, '따라가기 콘솔 오류: ' + errors.join(' | '));
+    await A.ctx.close();
+    await B.ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

@@ -4604,3 +4604,46 @@ details.point-card:not([open]) {
 .more-check-reply:empty {
   display: none;
 }
+
+/* 다른 기기 따라가기: 켜져 있는 동안 머리글 바로 아래에 상태 띠 */
+.live-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 6px 16px;
+  font-size: calc(13px * var(--fs, 1));
+  color: var(--gold);
+  background: var(--gold-soft);
+  border-bottom: 1px solid var(--line);
+}
+.live-banner[hidden] {
+  display: none;
+}
+.live-banner .live-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
