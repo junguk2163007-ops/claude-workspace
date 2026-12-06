@@ -665,6 +665,40 @@
   }
 
   // ───────── 상단 바 ─────────
+  // 머리글 토글: 계산기·AI 모드를 켜고 끈다(이 기기에만 저장). AI는 지원되는 환경(claude.ai)에서만 버튼이 나타난다.
+  const TOOL_INFO = {
+    calc: {
+      label: '계산기',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="3.5" rx="0.8"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg>',
+    },
+    ai: {
+      label: 'AI 모드',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"/><path d="m12 7.6.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z" fill="currentColor" stroke="none"/></svg>',
+    },
+  };
+  function toolBtn(name) {
+    if (!G.tools) return null;
+    if (name === 'ai' && !(G.aiTutor && G.aiTutor.supported && G.aiTutor.supported())) return null;
+    const info = TOOL_INFO[name];
+    const on = G.tools.on(name);
+    return h('button', {
+      class: 'tool-btn tool-' + name + (on ? ' on' : ' off'),
+      id: 'tool-' + name,
+      type: 'button',
+      title: info.label + (on ? ' 켜짐 · 누르면 끄기' : ' 꺼짐 · 누르면 켜기'),
+      'aria-label': info.label + ' ' + (on ? '끄기' : '켜기'),
+      'aria-pressed': String(on),
+      onclick: () => G.tools.toggle(name),
+      html: info.svg,
+    });
+  }
+  if (G.tools) {
+    G.tools.onChange((n, v) => {
+      if (n === 'calc' && !v && G.calcDemo && G.calcDemo.active && G.calcDemo.active()) G.calcDemo.stop();
+      if (typeof render === 'function') render();
+    });
+  }
+
   function renderBar() {
     const due = P.dueReviews(S).length;
     const tabs = [
@@ -726,7 +760,9 @@
             'aria-label': '용어 사전 열기',
             onclick: () => G.wikiUi && G.wikiUi.openIndex(),
             html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 5 5"/><path d="M8 10.5a2.5 2.5 0 0 1 2.5-2.5"/></svg>',
-          })
+          }),
+          toolBtn('calc'),
+          toolBtn('ai')
         ),
         h(
           'nav',
@@ -861,6 +897,7 @@
   // 문제 옆 작은 계산기 버튼: 왼쪽 계산기에서 풀이 키를 한 키씩 눌러 보여 줘(PC)
   function calcButton(q) {
     if (!G.calcPlan || !G.calcDemo || !G.calcPlan(q)) return null;
+    if (G.calcUi && G.calcUi.enabled && !G.calcUi.enabled()) return null; // 계산기를 꺼 두면 "계산기로 풀기"도 숨김
     const on = G.calcDemo.active() && G.calcDemo.key() === q.key;
     return h(
       'button',

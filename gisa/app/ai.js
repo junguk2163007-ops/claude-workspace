@@ -16,7 +16,20 @@
   const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(WIDE_QUERY) : null;
 
   const wide = () => !!(mql && mql.matches);
-  const sideMode = () => !!(sample && side && wide());
+  const enabled = () => !G.tools || G.tools.on('ai'); // 사용자가 AI 모드를 꺼 두면 전부 숨긴다
+  const sideMode = () => !!(sample && side && enabled() && wide());
+  // 오른쪽 패널(has-side)은 AI가 켜져 있을 때만 자리를 차지한다
+  function applySide() {
+    document.body.classList.toggle('has-side', !!(side && enabled()));
+  }
+  if (G.tools) {
+    G.tools.onChange((n) => {
+      if (n !== 'ai') return;
+      applySide();
+      if (side && enabled()) side.refresh();
+      layoutFns.forEach((f) => f());
+    });
+  }
 
   if (mql) {
     const fire = () => layoutFns.forEach((f) => f());
@@ -569,7 +582,7 @@
 
   // ───────── 인라인(폰): 문제 아래 접힌 상자 ─────────
   function panel(q, getState) {
-    if (!sample || sideMode()) return null;
+    if (!sample || !enabled() || sideMode()) return null;
     let p = panels.get(q);
     if (p) {
       p.chat.refresh();
@@ -791,7 +804,7 @@
       },
     };
     mountResizer(host);
-    document.body.classList.add('has-side');
+    applySide();
     applyAvatar();
     side.refresh();
   }
@@ -827,7 +840,9 @@
         throw e;
       }
     },
-    available: () => !!sample,
+    available: () => !!(sample && enabled()), // 지금 쓸 수 있나(꺼 두면 false)
+    supported: () => !!sample, // 이 환경이 AI를 지원하나(토글 버튼을 보일지)
+    enabled,
     speeds: () => Object.keys(SPEEDS),
     getSpeed: speedName,
     setSpeed(v) {

@@ -408,8 +408,9 @@
     if (!root) return;
     const w = window.innerWidth;
     const hasSide = document.body.classList.contains('has-side');
-    const dock = w >= (hasSide ? DOCK_WIDE : DOCK_NARROW);
-    const canFloat = !dock && w >= FLOAT_MIN;
+    const on = !G.tools || G.tools.on('calc'); // 사용자가 계산기를 꺼 두면 자리도 비운다
+    const dock = on && w >= (hasSide ? DOCK_WIDE : DOCK_NARROW);
+    const canFloat = on && !dock && w >= FLOAT_MIN;
     document.body.classList.toggle('calc-dock', dock);
     document.body.classList.toggle('calc-float', canFloat);
     document.body.classList.toggle('calc-open', canFloat && open);
@@ -455,7 +456,9 @@
     setTimeout(() => b.classList.remove(c), 450);
   }
 
-  G.calcUi = { calc, press, pressKeys, userPress, paint, paintKeys, save: persist, setOpen, layout, el: () => root, keyLabel, shiftLabel, markNext, flash };
+  const enabled = () => !G.tools || G.tools.on('calc');
+  if (G.tools) G.tools.onChange((n) => n === 'calc' && layout());
+  G.calcUi = { enabled, calc, press, pressKeys, userPress, paint, paintKeys, save: persist, setOpen, layout, el: () => root, keyLabel, shiftLabel, markNext, flash };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
 })(globalThis.GISA);

@@ -2305,6 +2305,94 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-b. 계산기·AI 모드 켜고 끄기 토글 ──
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 860 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      window.__asked = [];
+      const fake = async (input, opts) => {
+        window.__asked.push(input);
+        const text = '가짜 답변';
+        if (opts && opts.onText) opts.onText({ text, delta: text });
+        return { text, truncated: false };
+      };
+      window.claude = { use: async (n) => (n === 'sample' ? fake : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#side .side-head');
+    await page.waitForSelector('#tool-ai');
+    const cls = (c) => page.evaluate((k) => document.body.classList.contains(k), c);
+    check(await page.isVisible('#tool-calc'), '머리글에 계산기 토글 버튼');
+    check(await page.isVisible('#tool-ai'), '머리글에 AI 토글 버튼(AI 지원 환경)');
+    check((await page.getAttribute('#tool-calc', 'aria-pressed')) === 'true' && (await page.getAttribute('#tool-ai', 'aria-pressed')) === 'true', '기본은 둘 다 켜짐');
+    check((await cls('calc-dock')) && (await cls('has-side')) && (await page.isVisible('#calc')) && (await page.isVisible('#side')), '켜짐: 계산기·AI 패널 보임');
+
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    check((await page.$$('#calc-solve')).length === 1, '켜짐: "계산기로 풀기" 버튼 있음');
+
+    // AI 끄기
+    await page.click('#tool-ai');
+    check(!(await cls('has-side')) && !(await page.isVisible('#side')), 'AI 끄면 오른쪽 패널·자리 사라짐');
+    check((await page.getAttribute('#tool-ai', 'aria-pressed')) === 'false', 'AI 버튼 꺼짐 표시');
+    check(await page.evaluate(() => GISA.aiTutor.available() === false && GISA.aiTutor.supported() === true), 'AI 끄면 available=false(해설·질문 기능 모두 숨김)');
+    check((await page.$$('.ai-box')).length === 0, 'AI 끄면 문제 아래 질문 상자도 없음');
+    check(await page.evaluate(() => JSON.parse(localStorage.getItem('gisa-tools')).ai === false), '끈 상태가 이 기기에 저장됨');
+
+    // 계산기 끄기
+    await page.click('#tool-calc');
+    check(!(await cls('calc-dock')) && !(await page.isVisible('#calc')), '계산기 끄면 왼쪽 계산기 사라짐');
+    check((await page.$$('#calc-solve')).length === 0, '계산기 끄면 "계산기로 풀기" 버튼도 없음');
+    check(await page.evaluate(() => getComputedStyle(document.body).paddingLeft === '0px'), '계산기 끄면 왼쪽 자리도 비움');
+    check(!(await page.isVisible('.calc-toggle')), '계산기 끄면 떠 있는 계산기 버튼도 숨김');
+
+    // 새로고침해도 유지
+    await page.reload();
+    await page.waitForSelector('#tool-calc');
+    check((await page.getAttribute('#tool-ai', 'aria-pressed')) === 'false' && (await page.getAttribute('#tool-calc', 'aria-pressed')) === 'false', '새로고침해도 꺼진 상태 유지');
+    check(!(await page.isVisible('#side')) && !(await page.isVisible('#calc')), '새로고침 뒤에도 패널 없음');
+
+    // 다시 켜기
+    await page.click('#tool-ai');
+    await page.click('#tool-calc');
+    check((await cls('has-side')) && (await page.isVisible('#side')) && (await cls('calc-dock')) && (await page.isVisible('#calc')), '다시 켜면 두 패널 복귀');
+    check(await page.evaluate(() => GISA.aiTutor.available() === true), '다시 켜면 AI 기능 복귀');
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    check((await page.$$('#calc-solve')).length === 1, '다시 켜면 "계산기로 풀기" 복귀');
+    check(errors.length === 0, '토글 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  // 폰 폭: AI를 끄면 문제 아래 질문 상자가 없고, 계산기 버튼은 아예 안 보임. AI 미지원(파일로 열기)이면 AI 버튼이 없음.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      window.claude = { use: async (n) => (n === 'sample' ? async () => ({ text: '응', truncated: false }) : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#tool-ai');
+    check(!(await page.isVisible('#tool-calc')), '폰 폭에서는 계산기 토글을 숨김');
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    check((await page.$$('.ai-box')).length === 1, '폰: AI 켜짐이면 질문 상자 있음');
+    await page.click('#tool-ai');
+    check((await page.$$('.ai-box')).length === 0, '폰: AI 끄면 질문 상자 사라짐');
+    check(await noOverflow(page), '폰 머리글 가로 넘침 없음');
+    check(errors.length === 0, '폰 토글 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1400, height: 860 }, colorScheme: 'light' });
+    check((await page.$$('#tool-ai')).length === 0 && (await page.$$('#tool-calc')).length === 1, 'AI 미지원 환경: AI 버튼 없음, 계산기 버튼은 있음');
+    check(errors.length === 0, 'AI 미지원 토글 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

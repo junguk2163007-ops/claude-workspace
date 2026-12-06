@@ -35,6 +35,11 @@
 - 모드는 COMP·STAT·TABLE만 있다(이 기종에는 복소수·CALC·SOLVE가 없음). 메모리·설정은 localStorage에 저장(기록 동기화와는 별개).
 - 폭 ≥1280px(AI 패널 있을 땐) 또는 ≥1000px(AI 패널 없을 땐)에 왼쪽에 붙고, 그보다 좁으면 "계산기" 버튼으로 여는 떠 있는 패널, 940px 미만(폰)에서는 숨김.
 
+## 계산기 · AI 모드 켜고 끄기 (`app/tools.js`)
+- 머리글(돋보기 오른쪽)의 `#tool-calc`, `#tool-ai` 토글. 상태는 `G.tools.on('calc'|'ai')` / `set` / `toggle` / `onChange`, 이 기기의 localStorage `gisa-tools`에만 저장(기록 동기화와 별개, 기본 둘 다 켜짐).
+- 계산기 끔: `calcui.js layout()` 이 `calc-dock/float/open` 을 모두 걷어 왼쪽 자리까지 비우고, `calcButton(q)`("계산기로 풀기")도 null. 폰 폭(<940px)에서는 버튼 자체를 CSS로 숨김.
+- AI 끔: `ai.js` 의 `applySide()` 가 `has-side` 를 걷고, `panel()` 은 null, `G.aiTutor.available()` 은 false라서 기출 해설·"더 쉽게 설명" 같은 `ask()` 기능도 같이 꺼진다. 환경이 AI를 지원할 때만(`supported()`) AI 버튼이 나온다.
+
 ## 계산기로 풀기 (문제 옆 🖩 버튼)
 - `calc-guides/*.js`: 템플릿마다 단계별 설명과 계산식(`G.guide(id, (params) => [{ say, expr }])`). 계산식은 `V/R`, `sqrt(R^2+X^2)`, `9e9*Q1*1e-6/d^2`처럼 쓰고, `engine/calc-guide.js`가 실제 fx-350ES PLUS 키 순서로 바꾼다(`$A`는 저장한 변수 A, `store: 'A'`는 결과 저장).
 - `app/calcdemo.js`: 왼쪽 계산기에서 다음 키를 깜박여 알려 주고, 직접 눌러도 되고 "다음 키"·자동 재생도 된다. 시연 중엔 기본 설정(MathIO·Deg·Norm1)으로 바꿔 두었다가 끝나면 원래 설정·메모리로 복구한다.
