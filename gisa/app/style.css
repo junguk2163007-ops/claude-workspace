@@ -4502,3 +4502,32 @@ details.point-card:not([open]) {
     display: none;
   }
 }
+
+/* 폰 폭: 머리글 버튼이 늘어난 만큼 간격을 줄여 한 줄에 맞춘다 */
+@media (max-width: 430px) {
+  .brand {
+    gap: 4px;
+  }
+  .recent-btn,
+  .tool-btn {
+    margin-left: 0;
+  }
+  .build-stamp {
+    margin-left: 4px;
+  }
+  .brand {
+    gap: 3px;
+    font-size: calc(16px * var(--fs, 1));
+  }
+  .brand .home-btn,
+  .brand .recent-btn,
+  .brand .resume-btn,
+  .brand .wiki-open,
+  .brand .tool-btn {
+    width: 26px;
+    height: 26px;
+  }
+  .build-stamp {
+    margin-left: 2px;
+  }
+}
