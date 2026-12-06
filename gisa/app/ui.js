@@ -754,7 +754,7 @@
         first = false;
         if (!d && live.src === 'shared') {
           live.from = null;
-          live.note = '공유 중인 화면이 없어 · 주인이 "내 학습 화면 공개"를 켜면 여기서 구경할 수 있어';
+          live.note = '아직 공유된 화면이 없어 · 주인이 공개를 켜고 화면을 열면 여기서 구경할 수 있어';
           paintLive();
           return;
         }

@@ -2621,7 +2621,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(await o.isVisible('#share-banner'), '공개를 켜면 "공개 중" 띠가 보임');
     // 다른 계정이 구경 켜기
     await v.click('#watch-switch');
-    check((await v.textContent('#live-banner')).includes('공유된 화면 구경 중'), '구경을 켜면 "공유된 화면 구경 중" 띠');
+    check((await v.textContent('#live-banner')).includes('구경'), '구경을 켜면 "구경" 띠(주인이 아직 화면을 안 열었으면 기다리는 안내)');
     await v.evaluate(() => GISA.ui._liveIdle());
 
     // 주인이 화면을 바꾸면 구경하는 쪽이 따라감
@@ -2641,7 +2641,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(await v.evaluate(async () => { try { await window.claude.use('db').then((d) => d.doc('watch/live').set({ x: 1 })); return false; } catch (e) { return true; } }), '주인이 아닌 계정은 공유 문서에 못 씀');
     // 주인이 끄면 공유 화면이 지워지고 구경하는 쪽에 안내
     await o.click('#share-off');
-    await v.waitForFunction(() => document.getElementById('live-text').textContent.includes('공유 중인 화면이 없어'), null, { timeout: 8000 });
+    await v.waitForFunction(() => document.getElementById('live-text').textContent.includes('아직 공유된 화면이 없어'), null, { timeout: 8000 });
     check(!server.has('watch/live') && !(await o.isVisible('#share-banner')), '주인이 끄면 공유 화면이 지워지고 구경하는 쪽에 안내가 뜸');
     check(errors.length === 0, '공유 구경 콘솔 오류: ' + errors.join(' | '));
     await O.ctx.close();
