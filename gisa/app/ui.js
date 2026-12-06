@@ -102,7 +102,7 @@
   }
 
   function applyTheme() {
-    const t = S.settings.theme || 'system';
+    const t = (typeof live !== 'undefined' && live.on && live.theme) || S.settings.theme || 'system'; // 따라가는 동안은 상대 기기의 밝기(내 설정은 그대로 두고 끄면 돌아옴)
     if (t === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
@@ -538,7 +538,7 @@
   const FOLLOW_KEY = 'gisa-follow';
   const ACTIVE_MS = 8000;
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
-  const live = { on: false, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null };
+  const live = { on: false, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
   live.on = lsGet(FOLLOW_KEY) === true;
   // 따라갈 곳: 'self' = 내 계정의 다른 기기 / 'shared' = 주인이 공개한 화면(다른 계정으로 구경)
   const FOLLOW_SRC_KEY = 'gisa-follow-src';
@@ -551,7 +551,13 @@
   let lastTouch = 0; // 이 기기를 마지막으로 만진 시각(0 = 아직 안 만짐)
   let liveApplying = false;
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
-  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '');
+  // 지금 이 기기에 실제로 보이는 밝기('dark' | 'light')
+  const effTheme = () => {
+    const t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark' || t === 'light') return t;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  };
+  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '') + '|' + (r.th || '');
   const LIVE_TABS = ['learn', 'units', 'today', 'practice', 'review', 'stats'];
 
   let liveTimer = null;
@@ -570,6 +576,7 @@
       ans: rec.tab === 'practice' && rec.q && view.answered ? view.chosen : null,
       why: view.why || null,
       whyText: view.why && view.whyText ? view.whyText : null,
+      th: effTheme(),
       dev: d.id,
       dn: d.n,
       lbl: pageLabel(),
@@ -598,6 +605,7 @@
       ans: kg ? null : o.ans == null ? null : o.ans,
       why: o.why || null,
       whyText: o.whyText || null,
+      th: o.th || null,
       lbl: kg ? '기출 CBT 반복' : o.lbl || '',
       dev: o.dev,
       t: Date.now(),
@@ -698,6 +706,10 @@
     if (initial ? Date.now() - (d.t || 0) > LIVE_FRESH_MS : Date.now() - lastTouch < ACTIVE_MS) return; // 최근 것이 아니거나, 내가 지금 이 기기를 쓰는 중
     live.from = { dn: d.dn || '다른 기기', lbl: d.lbl || '', at: Date.now() };
     live.note = '';
+    if ((d.th === 'dark' || d.th === 'light') && live.theme !== d.th) {
+      live.theme = d.th; // 맥이 다크 모드면 폰도 같이 다크로
+      applyTheme();
+    }
     liveApplying = true;
     try {
       const cur = nowRec();
@@ -811,6 +823,8 @@
     live.from = null;
     live.note = '';
     live.seen = '';
+    live.theme = null;
+    applyTheme(); // 따라가던 밝기를 내 설정으로 되돌림
     if (live.on) liveStart();
     else liveStop();
     paintLive();
@@ -833,7 +847,7 @@
             null,
             h('strong', null, '다른 기기에서 하는 화면을 그대로 따라가기'),
             h('br'),
-            h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면으로 옮겨 가. 이 기기를 직접 만지는 동안(약 8초)은 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
+            h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면(밝게·어둡게 테마 포함)으로 옮겨 가. 이 기기를 직접 만지는 동안(약 8초)은 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
           )
         ),
         h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.'),

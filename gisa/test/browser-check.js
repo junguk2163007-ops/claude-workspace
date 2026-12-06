@@ -2517,15 +2517,21 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await a.click('#why-close');
     await b.waitForFunction(() => !document.getElementById('why-overlay'), null, { timeout: 8000 });
     check(true, 'PC에서 Why? 팝업을 닫으면 폰에서도 닫힘');
+    // 테마: PC가 다크면 폰도 다크로 따라가고, 끄면 내 테마로 돌아옴
+    await a.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await a.click('#tab-learn');
+    await b.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark', null, { timeout: 8000 });
+    check(await b.evaluate(() => GISA.ui._state().settings.theme !== 'dark'), 'PC가 다크 모드면 폰도 다크로 따라감(폰에 저장된 테마 설정은 그대로)');
     // 폰을 직접 만지는 동안은 멈춤
     await b.click('#tab-stats');
-    await a.click('#tab-learn');
+    await a.click('#tab-review');
     await b.waitForTimeout(2500);
     check((await b.evaluate(() => GISA.ui._view.tab)) === 'stats', '폰을 직접 만지는 동안에는 PC가 화면을 옮겨도 끌려가지 않음');
 
     // 끄면 더 이상 따라가지 않음
     await b.click('#live-off');
     check(!(await b.isVisible('#live-banner')), '끄기를 누르면 띠가 사라짐');
+    check((await b.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== 'dark', '끄면 폰이 자기 테마로 돌아옴');
     await b.evaluate(() => GISA.ui._liveIdle());
     await a.click('#tab-today');
     await b.waitForTimeout(2000);
