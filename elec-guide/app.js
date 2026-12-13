@@ -189,11 +189,11 @@ function updateTopbar() {
     n = `${state.stack.length}단계`;
     name = nd.stage;
   }
-  // 어느 화면에서나 이름이 보이도록: 윗줄 = 전광석화, 아랫줄 = 단계 · 화면 이름
-  const detail = n === name ? name : `${n} · ${name}`;
+  // 맨 위: 작은 부제(+ 단계) 아래에 큰 이름. 어느 화면에서나 같은 자리.
+  const where = views.length ? '메뉴' : mode === 'resume' ? '' : n;
   label.replaceChildren(
-    h('span', { class: 'tb-brand' }, boltSvg('tb-bolt', false), BRAND.name),
-    h('span', { class: 'tb-n' }, detail, wakeLock ? h('span', { class: 'tb-wake', title: '화면 켜짐 유지 중' }, '🔆') : null),
+    h('span', { class: 'tb-n' }, BRAND.sub, where ? ` · ${where}` : '', wakeLock ? h('span', { class: 'tb-wake', title: '화면 켜짐 유지 중' }, ' 🔆') : null),
+    h('span', { class: 'tb-brand' }, BRAND.name),
   );
   $('#btnBack').disabled = !(views.length || (mode === 'flow' && state.stack.length > 1));
   $('#btnMenu').disabled = mode === 'resume' || views[views.length - 1] === 'menu';
@@ -353,27 +353,6 @@ function pathEl() {
 }
 
 /* 흐름 화면 */
-// 브랜드 머리띠 — 첫 화면과 이어서 하기 화면에서만 보인다
-const BOLT = 'M292 76 136 292h104l-30 146 168-230H272z';
-function boltSvg(cls, sparks) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', sparks ? '0 0 512 512' : '120 60 200 390');
-  svg.setAttribute('class', cls);
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `<path d="${BOLT}" fill="#ffd23f"/>` + (sparks
-    ? '<g stroke="#ff8a1f" stroke-width="26" stroke-linecap="round"><path d="M96 372l-52 34"/><path d="M120 440l-26 58"/><path d="M60 300l-50 6"/></g>' : '');
-  return svg;
-}
-function brandEl() {
-  return h('header', { class: 'brand' },
-    boltSvg('brand-mark', true),
-    h('div', { class: 'brand-tx' },
-      h('p', { class: 'brand-sub' }, BRAND.sub),
-      h('p', { class: 'brand-name' }, BRAND.name, h('span', { class: 'brand-hanja', 'aria-hidden': 'true' }, BRAND.hanja)),
-      h('p', { class: 'brand-tag' }, BRAND.tagline)),
-  );
-}
-
 function renderFlow() {
   const entry = cur();
   const nd = node(entry.id);
@@ -416,7 +395,7 @@ function renderFlow() {
   if (nd.note) parts.push(noteEl(nd.note));
   parts.push(actions);
 
-  flowEl.replaceChildren(entry.id === START_ID ? brandEl() : '', h('article', { class: `screen enter t-${nd.type}` }, parts), pathEl());
+  flowEl.replaceChildren(h('article', { class: `screen enter t-${nd.type}` }, parts), pathEl());
 }
 
 /* 이어서 하기 화면 */
@@ -424,7 +403,7 @@ function renderResume() {
   const s = pendingSaved;
   const nd = node(s.stack[s.stack.length - 1].id);
   const when = new Date(s.savedAt || Date.now());
-  flowEl.replaceChildren(brandEl(), h('article', { class: 'screen enter' },
+  flowEl.replaceChildren(h('article', { class: 'screen enter' },
     h('h1', { class: 'title' }, '진행 중인 민원이 있습니다'),
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
       h('dt', {}, '현재 화면'), h('dd', {}, `${s.stack.length}단계 · ${nd.title || nd.badge}`),
@@ -837,7 +816,7 @@ $('#btnMenu').addEventListener('click', () => openView('menu'));
 $('#btnHome').addEventListener('click', async () => {
   if (await confirmBox('처음으로 돌아갈까요?', '지금까지 진행한 내용과 기록이 지워집니다.', '예, 처음으로')) goHome();
 });
-$('#foot').replaceChildren(h('span', { class: 'foot-brand' }, '⚡ ', h('b', {}, BRAND.name), ` ${BRAND.hanja}`), FOOTER);
+$('#foot').textContent = FOOTER;
 
 (function init() {
   const saved = loadSaved();
