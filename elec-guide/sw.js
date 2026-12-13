@@ -1,6 +1,6 @@
 // 서비스워커 — 앱 전체를 캐시해 오프라인에서도 동작
 // 파일을 고치면 VERSION을 올린다 (예: v1.0.1). 버전이 바뀌면 새 캐시를 받고 옛 캐시는 지운다.
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const CACHE = `elec-guide-${VERSION}`;
 const ASSETS = [
   './',

@@ -1,5 +1,5 @@
 // 화면 렌더링·상태·내비게이션. 흐름 내용은 flow.js에만 있다.
-import { FLOW, START_ID, RECORD_ID, PAGES, FOOTER } from './flow.js';
+import { BRAND, FLOW, START_ID, RECORD_ID, PAGES, FOOTER } from './flow.js';
 
 /* ───────── 공통 도우미 ───────── */
 const $ = (sel) => document.querySelector(sel);
@@ -351,6 +351,23 @@ function pathEl() {
 }
 
 /* 흐름 화면 */
+// 브랜드 머리띠 — 첫 화면과 이어서 하기 화면에서만 보인다
+const BOLT = 'M292 76 136 292h104l-30 146 168-230H272z';
+function brandEl() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 512 512');
+  svg.setAttribute('class', 'brand-mark');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path d="${BOLT}" fill="#ffd23f"/><g stroke="#ff8a1f" stroke-width="26" stroke-linecap="round"><path d="M96 372l-52 34"/><path d="M120 440l-26 58"/><path d="M60 300l-50 6"/></g>`;
+  return h('header', { class: 'brand' },
+    svg,
+    h('div', { class: 'brand-tx' },
+      h('p', { class: 'brand-sub' }, BRAND.sub),
+      h('p', { class: 'brand-name' }, BRAND.name, h('span', { class: 'brand-hanja', 'aria-hidden': 'true' }, BRAND.hanja)),
+      h('p', { class: 'brand-tag' }, BRAND.tagline)),
+  );
+}
+
 function renderFlow() {
   const entry = cur();
   const nd = node(entry.id);
@@ -395,7 +412,7 @@ function renderFlow() {
   if (nd.note) parts.push(noteEl(nd.note));
   parts.push(actions);
 
-  flowEl.replaceChildren(h('article', { class: `screen enter t-${nd.type}` }, parts), pathEl());
+  flowEl.replaceChildren(entry.id === START_ID ? brandEl() : '', h('article', { class: `screen enter t-${nd.type}` }, parts), pathEl());
 }
 
 /* 이어서 하기 화면 */
@@ -403,7 +420,7 @@ function renderResume() {
   const s = pendingSaved;
   const nd = node(s.stack[s.stack.length - 1].id);
   const when = new Date(s.savedAt || Date.now());
-  flowEl.replaceChildren(h('article', { class: 'screen enter' },
+  flowEl.replaceChildren(brandEl(), h('article', { class: 'screen enter' },
     h('h1', { class: 'title' }, '진행 중인 민원이 있습니다'),
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
       h('dt', {}, '현재 화면'), h('dd', {}, `${s.stack.length}단계 · ${nd.title || nd.badge}`),
@@ -699,7 +716,7 @@ function viewAbout() {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   return viewShell('앱 정보',
     h('div', { class: 'card' }, h('dl', { class: 'kv' },
-      h('dt', {}, '앱'), h('dd', {}, '전열·전등 민원 대처'),
+      h('dt', {}, '앱'), h('dd', {}, `${BRAND.name} · ${BRAND.sub}`),
       h('dt', {}, '버전'), ver,
       h('dt', {}, '오프라인'), status,
       h('dt', {}, '실행 방식'), h('dd', {}, standalone ? '홈 화면 앱' : '브라우저'),

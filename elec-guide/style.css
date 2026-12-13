@@ -733,3 +733,23 @@ input:focus, textarea:focus { border-color: var(--yes); outline: none; box-shado
 
 /* 화면에는 숨기고 화면낭독기에는 읽힘 */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ───────── 브랜드 머리띠 (전광석화) ───────── */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: #0f2340;
+  color: #ffffff;
+  border: 1px solid var(--border);
+}
+.brand-mark { flex: 0 0 64px; width: 64px; height: 64px; overflow: visible; }
+.brand-tx { min-width: 0; }
+.brand-tx p { margin: 0; }
+.brand-sub { font-size: 14px; font-weight: 700; letter-spacing: .04em; color: #ffd23f; }
+.brand-name { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 34px; line-height: 1.15; font-weight: 900; letter-spacing: -0.02em; }
+.brand-hanja { font-size: 14px; font-weight: 700; letter-spacing: .18em; color: #ff8a1f; }
+.brand-tag { margin-top: 4px; font-size: 15px; line-height: 1.4; color: #dbe6f8; }

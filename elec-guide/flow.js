@@ -575,4 +575,12 @@ export const PAGES = {
   },
 };
 
+// 앱 이름·브랜딩 문구 (화면 첫머리, 앱 정보, README가 같은 이름을 쓴다)
+export const BRAND = {
+  name: '전광석화',
+  hanja: '電光石火',
+  sub: '전열·전등 민원 대처',
+  tagline: '예 · 아니오 몇 번이면, 번개처럼 원인이 잡힌다',
+};
+
 export const FOOTER = '전기팀 현장용 · 보조용 가이드이며 현장 안전 규정이 우선입니다';
