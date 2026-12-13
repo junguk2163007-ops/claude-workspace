@@ -359,6 +359,7 @@ function renderFlow() {
   if (nd.type === 'record') { flowEl.replaceChildren(renderRecord(nd), pathEl()); return; }
 
   const parts = [];
+  if (nd.stage) parts.push(h('p', { class: 'eyebrow' }, nd.stage));
   if (nd.type === 'result') {
     const badgeText = nd.badge || nd.title;
     parts.push(badgeEl(badgeText, true, !nd.badge || !nd.title));
