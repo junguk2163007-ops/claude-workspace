@@ -1,6 +1,6 @@
 {
-  "name": "전기실 진단노트",
-  "short_name": "진단노트",
+  "name": "전기실⚡진단노트",
+  "short_name": "전기실⚡진단노트",
   "description": "시설관리 전기팀 신입사원을 위한 전기 실력 진단과 역추적 학습",
   "lang": "ko",
   "start_url": "./",

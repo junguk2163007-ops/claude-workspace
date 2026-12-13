@@ -194,6 +194,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; -webkit-tap-hig
 }
 .brand-text { display: flex; flex-direction: column; min-width: 0; }
 .brand-name { font-weight: 700; font-size: 1.02rem; letter-spacing: -0.03em; line-height: 1.25; }
+.brand-bolt { display: inline-block; width: 0.78em; height: 0.78em; margin: 0 0.12em; vertical-align: -0.06em; color: var(--yellow); }
 .brand-sub { font-size: 0.72rem; color: var(--navy-muted); line-height: 1.3; letter-spacing: 0; }
 .top-action:empty { display: none; }
 .top-btn {

@@ -1,4 +1,4 @@
-/* 전기실 진단노트 — 진단·역추적 레슨·기록·추천 로직
+/* 전기실⚡진단노트 — 진단·역추적 레슨·기록·추천 로직
  * 데이터: window.LEVELS, window.FIELDS (data/fields.js), window.QUESTIONS (data/questions.js)
  */
 (function () {
@@ -841,7 +841,7 @@
   /* ───────── 기록 내보내기 ───────── */
   function exportRecords() {
     const payload = {
-      app: '전기실 진단노트',
+      app: '전기실⚡진단노트',
       exportedAt: new Date().toISOString(),
       summary: FIELDS.map(f => {
         const d = state.fields[f.id];
