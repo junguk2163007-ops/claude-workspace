@@ -451,7 +451,7 @@
       ${fresh ? `
         <section class="intro">
           <h1 class="page-title">무엇을 모르는지부터 찾아요</h1>
-          <p>쉬운 질문부터 한 문제씩 드려요. 틀리거나 모르면 정답만 알려 주지 않고, 그 답을 이해하는 데 필요한 기초 개념까지 거슬러 올라가 함께 짚어요.</p>
+          <p>문제마다 <b>필요한 개념을 먼저 충분히 설명</b>하고, 그 아래에서 문제를 내요. 쉬운 문제부터 한 문제씩 풀고, 틀리거나 모르면 개념을 한 장씩 다시 짚은 뒤 확인 문제로 마무리해요.</p>
         </section>` : ''}
       ${recBlock(r)}
       <section class="board" aria-label="진단 현황">
@@ -522,7 +522,7 @@
         <div class="panel"><ul class="kp">${kp}</ul></div>
       </section>
       <section class="sec">
-        <div class="sec-head"><h2>단계별 진행</h2><p>Lv.n 문제를 맞히면 Lv.n+1로 올라가요. 틀리면 기초 개념 레슨 후 한 단계 아래에서 다시 확인해요.</p></div>
+        <div class="sec-head"><h2>단계별 진행</h2><p>Lv.n 문제를 맞히면 Lv.n+1로 올라가요. 문제 위에 필요한 개념 설명이 먼저 나오고, 틀리면 개념을 다시 짚은 뒤 한 단계 아래에서 확인해요.</p></div>
         <ol class="lvlist">${lv}</ol>
       </section>`;
   }
@@ -559,7 +559,7 @@
     return `<div class="opts">${list}
       <button type="button" class="opt unknown" data-action="${action}" data-idx="${UNKNOWN}"><span class="n">${NUM[n]}</span><span>모르겠어요</span></button>
     </div>
-    <p class="hint">확실하지 않으면 ‘모르겠어요’를 눌러 주세요. 찍어서 맞히는 것보다 정확한 진단이 되고, 필요한 기초 개념부터 바로 알려 드려요.</p>`;
+    <p class="hint">확실하지 않으면 ‘모르겠어요’를 눌러 주세요. 찍어서 맞히는 것보다 정확한 진단이 되고, 개념을 한 장씩 다시 짚어 드려요.</p>`;
   }
 
   function originalSummary(q) {
@@ -573,6 +573,23 @@
       <section class="fieldlink"><span class="fl-label">현장에서는?</span><p>${esc(q.fieldLink)}</p></section>`;
   }
 
+  // 문제 위에 먼저 보여 주는 개념 설명(지식 → 문제 순서)
+  function learnBlock(q) {
+    const cards = q.prereqCards || [];
+    if (!cards.length) return '';
+    const items = cards.map((c, i) => `
+      <article class="lcard">
+        <p class="lcard-no"><span class="mono">${i + 1}</span>개념 ${i + 1} / ${cards.length}</p>
+        <h2>${esc(c.title)}</h2>
+        ${fmt(c.body)}
+      </article>`).join('');
+    return `
+      <section class="learn" aria-label="먼저 알고 가요">
+        <div class="step-head"><span class="step-no">STEP 1</span><div><h2>먼저 알고 가요</h2><p>이 문제를 푸는 데 필요한 개념 ${cards.length}개예요. 차근차근 읽고 아래 문제로 내려가세요.</p></div></div>
+        ${items}
+      </section>`;
+  }
+
   function viewQuiz() {
     if (!session) return viewHome();
     const q = QMAP[session.qid];
@@ -582,9 +599,13 @@
       const note = session.mode === 'down'
         ? `<p class="downnote">앞 단계(Lv.${q.level + 1})를 틀려서, 한 단계 아래 Lv.${q.level} 문제로 기초가 잡혀 있는지 확인해요.</p>`
         : (session.review && session.history.length === 0 ? '<p class="downnote">모든 단계를 통과한 분야예요. 처음부터 복습해요.</p>' : '');
-      return `${quizHead(q)}${note}
-        <h1 class="qtext">${esc(q.question)}</h1>
-        ${optionButtons(q.options, 'answer')}`;
+      const learn = learnBlock(q);
+      return `${quizHead(q)}${note}${learn}
+        <section class="qbox" aria-label="문제">
+          ${learn ? '<div class="step-head"><span class="step-no">STEP 2</span><div><h2>이제 문제를 풀어 봐요</h2><p>위에서 읽은 개념으로 풀 수 있어요.</p></div></div>' : ''}
+          <h1 class="qtext">${esc(q.question)}</h1>
+          ${optionButtons(q.options, 'answer')}
+        </section>`;
     }
 
     if (ph === 'correct') {
@@ -610,7 +631,7 @@
       const opener = session.card === 0 && !session.alt ? `
         <div class="verdict mid"><span class="vmark" aria-hidden="true">!</span>
           <div><strong>${session.pick === UNKNOWN ? '모르겠다고 솔직하게 답해 줘서 좋아요' : '아쉽지만 정답이 아니에요'}</strong>
-          <p>정답만 알려 드리고 끝내지 않을게요. 이 문제를 이해하는 데 필요한 개념 ${cards.length}개를 가장 기초부터 한 장씩 보고, 쉬운 확인 문제로 마무리해요.</p></div>
+          <p>정답만 알려 드리고 끝내지 않을게요. 앞에서 읽은 개념 ${cards.length}개를 한 장씩 다시 짚고, 어려우면 다른 비유로도 설명해 드려요. 마지막에 쉬운 확인 문제로 마무리해요.</p></div>
         </div>` : '';
       const buttons = session.alt
         ? `<div class="btn-col">
@@ -625,7 +646,7 @@
       return `${quizHead(q)}${opener}
         <ol class="chain" aria-label="개념 카드 순서">${chain}</ol>
         <article class="ccard">
-          <p class="eyebrow">개념 카드 ${session.card + 1} / ${cards.length}</p>
+          <p class="eyebrow">개념 다시 보기 ${session.card + 1} / ${cards.length}</p>
           <h2>${esc(c.title)}</h2>
           ${fmt(c.body)}
           ${session.alt ? `<div class="alt"><p class="eyebrow">보충 카드 · 다른 비유로 다시 볼게요</p>${fmt(c.altBody)}</div>` : ''}
@@ -826,7 +847,8 @@
         <div class="panel">
           <ul class="rules">
             <li><b>○ 이해</b>: 문제를 연속 2개 맞힘 · <b>△ 부분 이해</b>: 정답·오답이 섞이거나 레슨 후 확인 문제 통과 · <b>✕ 보강 필요</b>: 레슨 후 확인 문제도 틀리거나 ‘모르겠어요’ 2회 이상</li>
-            <li>Lv.n 문제를 맞히면 Lv.n+1로 올라가요. 틀리면 기초 개념 카드 → 확인 문제 → 한 단계 아래(Lv.n-1) 문제로 내려가 확인해요.</li>
+            <li>문제마다 필요한 개념 설명을 먼저 읽고, 그 아래에서 문제를 풀어요.</li>
+            <li>Lv.n 문제를 맞히면 Lv.n+1로 올라가요. 틀리면 개념 카드 다시 보기 → 확인 문제 → 한 단계 아래(Lv.n-1) 문제로 내려가 확인해요.</li>
             <li>다음 추천: ① ✕ 분야가 있으면 그 분야의 선수 분야부터 ② 없으면 미진단 분야 중 번호가 낮은 것 ③ 모두 진단했으면 △ 분야 중 도달 단계가 가장 낮은 것</li>
             <li>전기 안전(10)은 언제든 병행하고, 점검·고장 대응(11)과 도면·현장 용어(12)는 마지막에 해요.</li>
           </ul>
