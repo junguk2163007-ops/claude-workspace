@@ -193,7 +193,7 @@ function updateTopbar() {
   const where = views.length ? '메뉴' : mode === 'resume' ? '' : n;
   label.replaceChildren(
     h('span', { class: 'tb-n' }, BRAND.sub, where ? ` · ${where}` : '', wakeLock ? h('span', { class: 'tb-wake', title: '화면 켜짐 유지 중' }, ' 🔆') : null),
-    h('span', { class: 'tb-brand' }, BRAND.name),
+    h('span', { class: 'tb-brand' }, BRAND.name, h('span', { class: 'tb-bolt', 'aria-hidden': 'true' }, '⚡')),
   );
   $('#btnBack').disabled = !(views.length || (mode === 'flow' && state.stack.length > 1));
   $('#btnMenu').disabled = mode === 'resume' || views[views.length - 1] === 'menu';
