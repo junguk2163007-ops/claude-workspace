@@ -147,6 +147,12 @@ try {
   const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
   const list = sw.match(/ASSETS\s*=\s*\[([\s\S]*?)\]/)?.[1] || '';
   const files = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]).filter((f) => f !== './');
+  // 빈 파일이거나 필수 코드가 빠진 sw.js는 오프라인·업데이트가 조용히 망가지므로 막는다
+  if (!/const VERSION = 'v\d+\.\d+\.\d+'/.test(sw)) err('sw.js에 VERSION이 없음 (파일이 비었거나 깨짐)');
+  if (!files.length) err('sw.js의 ASSETS 목록이 비어 있음');
+  for (const need of ['addEventListener(\'install\'', 'addEventListener(\'fetch\'', 'skipWaiting']) {
+    if (!sw.includes(need)) err(`sw.js에 ${need} 처리가 없음`);
+  }
   const missing = files.filter((f) => !existsSync(join(ROOT, f)));
   if (missing.length) err(`sw.js 캐시 목록에 없는 파일: ${missing.join(', ')}`);
   else ok.push(`sw.js 캐시 파일 ${files.length}개 모두 존재`);

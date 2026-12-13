@@ -785,28 +785,37 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ───────── 서비스워커 ───────── */
+// 새 버전은 알아서 적용한다: 새 서비스워커가 준비되면 바로 넘어가고, 화면을 새로고침한 뒤
+// 보던 자리로 자동 복귀한다. (진행·입력은 모두 저장돼 있다. 첫 설치 때는 새로고침하지 않는다.)
+const KEY_AUTORESUME = 'sqelec:autoresume';
 function registerSW() {
   if (!('serviceWorker' in navigator)) return;
+  const hadController = !!navigator.serviceWorker.controller;
   let refreshing = false;
-  let updateRequested = false;
-  // "적용"을 눌러 새 버전이 활성화되면 새로고침 (진행 상태는 저장되어 있음)
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing || !updateRequested) return;
+    if (!hadController || refreshing) return;
     refreshing = true;
-    location.reload();
+    try { sessionStorage.setItem(KEY_AUTORESUME, '1'); } catch { /* 무시 */ }
+    toast('새 버전으로 업데이트합니다');
+    setTimeout(() => location.reload(), 600);
   });
+  // 혹시 대기 중인 버전이 있으면 "적용" 버튼으로도 넘길 수 있다 (예전 버전 호환)
   const showUpdate = (worker) => {
     $('#updateBar').hidden = false;
-    $('#btnUpdate').onclick = () => { updateRequested = true; worker.postMessage('SKIP_WAITING'); };
+    $('#btnUpdate').onclick = () => worker.postMessage('SKIP_WAITING');
   };
-  navigator.serviceWorker.register('./sw.js').then((reg) => {
-    if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    if (reg.waiting && hadController) showUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
       w?.addEventListener('statechange', () => {
         if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
       });
     });
+    // 홈 화면 앱은 오래 켜져 있으므로, 다시 볼 때마다 새 버전이 있는지 확인한다
+    const check = () => { reg.update().catch(() => { /* 오프라인이면 무시 */ }); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    check();
   }).catch(() => { /* 파일 직접 열기 등 — 온라인 전용으로 동작 */ });
 }
 
@@ -820,10 +829,13 @@ $('#foot').textContent = FOOTER;
 
 (function init() {
   const saved = loadSaved();
+  let auto = false;
+  try { auto = sessionStorage.getItem(KEY_AUTORESUME) === '1'; sessionStorage.removeItem(KEY_AUTORESUME); } catch { /* 무시 */ }
   if (saved && hasProgress(saved)) {
     mode = 'resume';
     pendingSaved = saved;
     history.replaceState(hs(1, []), '', location.pathname + location.search);
+    if (auto) { render(); resumeContinue(); registerSW(); return; } // 자동 업데이트 직후에는 묻지 않고 이어서
   } else {
     state = freshState();
     save();
