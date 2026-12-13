@@ -189,9 +189,11 @@ function updateTopbar() {
     n = `${state.stack.length}단계`;
     name = nd.stage;
   }
+  // 어느 화면에서나 이름이 보이도록: 윗줄 = 전광석화, 아랫줄 = 단계 · 화면 이름
+  const detail = n === name ? name : `${n} · ${name}`;
   label.replaceChildren(
-    h('span', { class: 'tb-n' }, n, wakeLock ? h('span', { class: 'tb-wake', title: '화면 켜짐 유지 중' }, '🔆 켜짐 유지') : null),
-    h('span', { class: 'tb-name' }, name),
+    h('span', { class: 'tb-brand' }, boltSvg('tb-bolt', false), BRAND.name),
+    h('span', { class: 'tb-n' }, detail, wakeLock ? h('span', { class: 'tb-wake', title: '화면 켜짐 유지 중' }, '🔆') : null),
   );
   $('#btnBack').disabled = !(views.length || (mode === 'flow' && state.stack.length > 1));
   $('#btnMenu').disabled = mode === 'resume' || views[views.length - 1] === 'menu';
@@ -302,7 +304,7 @@ function checksEl(nd, entry, onUpdate) {
   const labels = [];
   const sync = () => {
     items.forEach((c, i) => {
-      const locked = nd.sequential && i > 0 && !entry.checks[i - 1];
+      const locked = !!(nd.sequential && i > 0 && !entry.checks[i - 1]);
       inputs[i].checked = !!entry.checks[i];
       inputs[i].disabled = locked;
       labels[i].classList.toggle('is-locked', locked);
@@ -353,14 +355,18 @@ function pathEl() {
 /* 흐름 화면 */
 // 브랜드 머리띠 — 첫 화면과 이어서 하기 화면에서만 보인다
 const BOLT = 'M292 76 136 292h104l-30 146 168-230H272z';
-function brandEl() {
+function boltSvg(cls, sparks) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 512 512');
-  svg.setAttribute('class', 'brand-mark');
+  svg.setAttribute('viewBox', sparks ? '0 0 512 512' : '120 60 200 390');
+  svg.setAttribute('class', cls);
   svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `<path d="${BOLT}" fill="#ffd23f"/><g stroke="#ff8a1f" stroke-width="26" stroke-linecap="round"><path d="M96 372l-52 34"/><path d="M120 440l-26 58"/><path d="M60 300l-50 6"/></g>`;
+  svg.innerHTML = `<path d="${BOLT}" fill="#ffd23f"/>` + (sparks
+    ? '<g stroke="#ff8a1f" stroke-width="26" stroke-linecap="round"><path d="M96 372l-52 34"/><path d="M120 440l-26 58"/><path d="M60 300l-50 6"/></g>' : '');
+  return svg;
+}
+function brandEl() {
   return h('header', { class: 'brand' },
-    svg,
+    boltSvg('brand-mark', true),
     h('div', { class: 'brand-tx' },
       h('p', { class: 'brand-sub' }, BRAND.sub),
       h('p', { class: 'brand-name' }, BRAND.name, h('span', { class: 'brand-hanja', 'aria-hidden': 'true' }, BRAND.hanja)),
@@ -400,10 +406,8 @@ function renderFlow() {
       const remain = (nd.checks || []).filter((c, i) => c.required && !entry.checks[i]).length;
       const ready = nd.type !== 'check' || remain === 0;
       nextBtn.disabled = !ready;
-      nextBtn.replaceChildren(
-        h('span', { class: 'btn-lb' }, ready ? lbl : `남은 필수 항목 ${remain}개`),
-        ready ? h('span', { class: 'btn-ic', 'aria-hidden': 'true' }, '→') : null,
-      );
+      nextBtn.replaceChildren(h('span', { class: 'btn-lb' }, ready ? lbl : `남은 필수 항목 ${remain}개`));
+      if (ready) nextBtn.append(h('span', { class: 'btn-ic', 'aria-hidden': 'true' }, '→'));
     };
     if (nd.checks) parts.push(checksEl(nd, entry, setNext));
     setNext();
@@ -833,7 +837,7 @@ $('#btnMenu').addEventListener('click', () => openView('menu'));
 $('#btnHome').addEventListener('click', async () => {
   if (await confirmBox('처음으로 돌아갈까요?', '지금까지 진행한 내용과 기록이 지워집니다.', '예, 처음으로')) goHome();
 });
-$('#foot').textContent = FOOTER;
+$('#foot').replaceChildren(h('span', { class: 'foot-brand' }, '⚡ ', h('b', {}, BRAND.name), ` ${BRAND.hanja}`), FOOTER);
 
 (function init() {
   const saved = loadSaved();
