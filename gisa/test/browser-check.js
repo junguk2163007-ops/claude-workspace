@@ -1362,6 +1362,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const id1 = await page.getAttribute('.kg-card', 'data-kg');
     const a1 = await page.evaluate((id) => GISA.kigeum.get(id).a, id1);
     await page.click('.kg-card .choice[data-i="' + (a1 === 1 ? 1 : 0) + '"]');
+    await page.waitForSelector('#kg-expl-ask');
+    check((await page.evaluate(() => window.__prompts.length)) === 0 && !(await page.$('#kg-expl-body')), '기출: 답을 골라도 AI 해설을 자동으로 부르지 않음("AI 해설 받기" 버튼만 보임)');
+    await page.click('#kg-expl-ask');
     await page.waitForSelector('#kg-expl-body');
     await page.waitForFunction(() => document.getElementById('kg-expl-body').textContent.includes('핵심 개념'));
     check((await page.$$('#kg-expl')).length === 1, '기출: 틀려도 AI 해설이 나옴');
@@ -1376,6 +1379,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const id2 = await page.getAttribute('.kg-card', 'data-kg');
     const a2 = await page.evaluate((id) => GISA.kigeum.get(id).a, id2);
     await page.click('.kg-card .choice[data-i="' + (a2 - 1) + '"]');
+    await page.waitForSelector('#kg-expl-ask');
+    await page.click('#kg-expl-ask');
     await page.waitForFunction(() => document.getElementById('kg-expl-body') && document.getElementById('kg-expl-body').textContent.includes('핵심 개념'));
     check(await page.isVisible('.verdict.ok') && (await page.$$('#kg-expl')).length === 1, '기출: 맞혀도 AI 해설이 나옴');
     // 같은 문제는 다시 묻지 않음(저장해 둔 해설)
@@ -1384,6 +1389,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const idr = await page.getAttribute('.kg-card', 'data-kg');
     const ar = await page.evaluate((id) => GISA.kigeum.get(id).a, idr);
     await page.click('.kg-card .choice[data-i="' + (ar - 1) + '"]');
+    if (idr !== id1 && idr !== id2) {
+      await page.waitForSelector('#kg-expl-ask');
+      await page.click('#kg-expl-ask');
+    }
     await page.waitForFunction(() => document.getElementById('kg-expl-body') && document.getElementById('kg-expl-body').textContent.includes('핵심 개념'));
     const cachedIds = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('gisa-kg-expl') || '{}')));
     check(cachedIds.length >= 2 && cachedIds.includes(id1), '기출: 해설을 저장해 둠');
@@ -1399,7 +1408,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate(() => GISA.kigeum.importText(JSON.stringify([{ id: 'x-9', exam: '2019-08-04', s: 4, n: 63, q: '시험용: 옴의 법칙에서 V는?', c: ['IR', 'I/R', 'R/I', 'I+R'], a: 1, p: 80, f: 1 }])));
     await page.evaluate(() => GISA.ui.startKigeum({ s: 4 }));
     await page.click('.kg-card .choice[data-i="0"]');
-    check(await page.isVisible('#kg-expl-none'), '기출: AI가 없을 땐 해설 대신 안내');
+    check(!(await page.$('#kg-expl-ask')) && !(await page.$('#kg-expl-none')), '기출: AI가 없을 땐 AI 해설 영역 없이 정답과 앱 안의 개념 설명만');
     check(errors.length === 0, '기출 해설(AI 없음) 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }
@@ -2058,8 +2067,13 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForSelector('#why-overlay');
     check((await page.textContent('#why-overlay')).includes('풀이 핵심') && (await page.textContent('#why-overlay')).includes('Why?'), 'Why? 팝업이 풀이 핵심과 함께 열림');
     check(await page.isVisible('.why-pop .formula-box .mf'), 'Why? 팝업의 풀이 핵심 공식도 세로 분수로 보임');
+    check((await page.$$('#why-static .why-sec')).length >= 3 && (await page.textContent('#why-static')).includes('왜 그렇게 되는지') && (await page.textContent('#why-static')).includes('숫자 예시'), 'Why?는 앱 안에 들어 있는 설명(왜·비유·숫자 예시·착각)이 바로 나옴');
+    check((await page.evaluate(() => window.__asks.length)) === 0, 'Why?를 눌러도 AI는 자동으로 부르지 않음');
+    await page.click('#why-another');
+    check((await page.$$('#why-static .why-sec')).length >= 3, '"다른 숫자로 보기"로 예시를 바꿔도 설명이 그대로');
+    await page.click('#why-ai');
     await page.waitForFunction(() => document.getElementById('why-text') && document.getElementById('why-text').textContent.includes('테스트 설명이야'));
-    check((await page.evaluate(() => window.__asks.length)) === 1, 'Why? 를 누르면 AI에 원리를 물음');
+    check((await page.evaluate(() => window.__asks.length)) === 1, '"AI에게 더 자세히" 를 눌렀을 때만 AI에 원리를 물음');
     const prompt = await page.evaluate(() => window.__asks[0]);
     check(prompt.includes('원리') && prompt.includes('풀이 핵심'), 'AI 질문에 풀이 핵심과 원리 요청이 들어감');
     // 추가 설명: 모르겠으면 이해될 때까지 계속
@@ -2771,8 +2785,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('.chip[data-subject="circuit"]');
     await page.click('.lesson-row[data-unit="rlc"]');
     await page.click('[data-why="rlc-xtol"]');
-    await page.waitForFunction(() => document.getElementById('why-text') && !document.getElementById('why-text').textContent.includes('설명을 쓰는 중') && document.getElementById('why-text').textContent.length > 20, null, { timeout: 8000 });
-    check((await page.textContent('.why-foot')).includes('기본 설명'), '응답이 안 오는 AI: Why?가 기다리다 기본 설명으로 바뀜');
+    check((await page.$$('#why-static .why-sec')).length >= 3 && (await page.evaluate(() => window.__calls)) === 0, 'AI 없이도 Why? 설명이 바로 나옴(AI 호출 0번)');
+    await page.click('#why-ai');
+    await page.waitForFunction(() => document.querySelector('.why-foot') && document.querySelector('.why-foot').textContent.includes('불러오지 못했어'), null, { timeout: 8000 });
+    check((await page.$$('#why-static .why-sec')).length >= 3 && !(await page.isVisible('#why-text')), '응답이 안 오는 AI: 기다리다 포기하고 앱 안의 설명은 그대로 보임');
     await page.click('#why-close');
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     const a1 = await page.evaluate(() => GISA.ui._view.q.answerIndex);
@@ -2784,13 +2800,14 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#tab-units');
     await page.evaluate(() => GISA.ui._openUnit('rlc'));
     await page.click('[data-why="rlc-xtol"]');
-    await page.waitForFunction(() => document.querySelector('.why-foot') && document.querySelector('.why-foot').textContent.includes('기본 설명'), null, { timeout: 8000 });
+    await page.click('#why-ai');
+    await page.waitForFunction(() => document.querySelector('.why-foot') && document.querySelector('.why-foot').textContent.includes('불러오지 못했어'), null, { timeout: 8000 });
     check((await page.evaluate(() => GISA.aiTutor.cooling())) && !(await page.evaluate(() => GISA.aiTutor.available())), '사용량 한도(rate_limited)를 만나면 AI 기능을 잠시 쉼');
     check((await page.textContent('.toast')).includes('AI가 지금 안 돼'), '한 번 알려 줌(토스트)');
     await page.click('#why-close');
     const calls = await page.evaluate(() => window.__calls);
     await page.click('[data-why="rlc-xtol"]');
-    check((await page.textContent('.why-foot')).includes('기본 설명') && (await page.evaluate(() => window.__calls)) === calls && (await page.$$('#more-wrap')).length === 0, '쉬는 동안은 AI를 부르지 않고 바로 기본 설명(추가 설명 버튼도 없음)');
+    check((await page.textContent('.why-foot')).includes('앱 안에 들어 있는') && !(await page.isVisible('#why-ai')) && (await page.evaluate(() => window.__calls)) === calls && (await page.$$('#more-wrap')).length === 0, '쉬는 동안은 AI를 부르지 않고 바로 기본 설명(추가 설명 버튼도 없음)');
     await page.click('#why-close');
     // 3) 직접 물어본 채팅이 성공하면 바로 풀림
     await page.evaluate(() => { window.__mode = 'ok'; });

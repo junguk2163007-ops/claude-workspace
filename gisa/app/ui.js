@@ -504,7 +504,7 @@
         const q = KG().get(back.kg.id);
         view.mode = 'kigeum';
         view.kg = { filter: Object.assign({ s: 0, cid: null, from: 0 }, back.kg.f || {}), q, answered: !!back.kg.a, chosen: typeof back.kg.c === 'number' ? back.kg.c : -1, expl: null };
-        if (view.kg.answered) kgxLoad(q, view.kg.chosen);
+        if (view.kg.answered) kgxPeek(q);
       } else if (view.tab === 'practice' && !view.q) nextQuestion();
       if (asLive && view.tab === 'practice' && view.mode !== 'kigeum' && view.q && rec.ans != null) {
         view.answered = true; // 다른 기기가 이미 고른 답을 그대로 보여 줌(여기서 정답으로 세지는 않음)
@@ -723,7 +723,7 @@
             dirty = true;
             view.kg.answered = true;
             view.kg.chosen = typeof d.kg.c === 'number' ? d.kg.c : -1;
-            kgxLoad(view.kg.q, view.kg.chosen);
+            kgxPeek(view.kg.q);
           } else if (!a && view.kg.answered) {
             dirty = true;
             view.kg.answered = false;
@@ -2071,7 +2071,7 @@
       if (i + 1 === k.q.a) k.set.right += 1;
     }
     KG().record(k.q.id, i + 1 === k.q.a);
-    kgxLoad(k.q, i);
+    kgxPeek(k.q);
     render();
     const v = document.querySelector('.verdict');
     if (v && v.scrollIntoView) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -2084,7 +2084,7 @@
     k.chosen = -1;
     if (k.set) k.set.done += 1;
     KG().record(k.q.id, false);
-    kgxLoad(k.q, -1);
+    kgxPeek(k.q);
     render();
     const v = document.querySelector('.verdict');
     if (v && v.scrollIntoView) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -2142,6 +2142,13 @@
     });
   }
   const putText = (el, t, o) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(el, t, o) : el && (el.textContent = t));
+  // 기출 해설을 AI에게 자동으로 묻지 않는다. 예전에 받아 둔 해설만 꺼내 오고, 새로 받는 건 "AI 해설 받기" 를 눌렀을 때만.
+  function kgxPeek(q) {
+    const k = view.kg;
+    if (!k) return;
+    const cached = kgxRead()[q.id];
+    k.expl = cached ? { id: q.id, state: 'done', text: cached } : null;
+  }
   function kgxLoad(q, chosen) {
     const k = view.kg;
     if (kgxCtl) kgxCtl.abort();
@@ -2179,19 +2186,47 @@
         if (view.kg && view.kg.expl === mine) render();
       });
   }
-  function kgExplainBlock(k, q) {
-    const x = k.expl;
-    if (!x || x.id !== q.id) return null;
-    if (x.state === 'none') return h('p', { class: 'note', id: 'kg-expl-none' }, G.aiTutor && G.aiTutor.supported && G.aiTutor.supported() ? '지금은 AI 해설을 쓸 수 없어(사용량이 다 됐거나 AI를 꺼 둔 상태일 수 있어). 정답만 보여 줄게.' : 'AI 해설은 claude.ai에서 열었을 때 나와. 지금은 정답만 보여 줄게.');
+  // 이 기출과 이어진 개념의 설명(앱 안에 들어 있어서 AI 없이도 나옴)
+  function kgStaticBlock(q) {
+    const c = (q.cids || []).map((id) => concept(id)).filter(Boolean)[0];
+    if (!c) return null;
+    const e = G.conceptEasy && G.conceptEasy[c.id];
     return h(
       'section',
-      { class: 'ex kg-expl', id: 'kg-expl' },
-      h('h3', null, 'AI 해설'),
-      x.state === 'error'
-        ? h('p', { class: 'note' }, '해설을 불러오지 못했어. ', h('button', { class: 'btn small', id: 'kg-expl-retry', onclick: () => { kgxLoad(q, k.chosen); render(); } }, '다시 시도'))
-        : h('p', { class: 'kg-expl-body', id: 'kg-expl-body' }, x.text || '해설을 쓰는 중…'),
-      x.state === 'done' ? h('p', { class: 'muted small' }, 'AI가 쓴 해설이라 틀릴 수 있어. 기출 원문에는 공식 해설이 없고, 정답은 가져온 자료를 따랐어.') : null,
-      x.state === 'done' ? kgMoreSlot(x, q) : null
+      { class: 'ex kg-static', id: 'kg-static' },
+      h('h3', null, '이 문제의 개념 · ' + c.name),
+      c.card ? h('p', null, c.card) : null,
+      e && e.talk ? e.talk.slice(0, 2).map((t) => h('p', null, t)) : null,
+      c.formula ? h('p', { class: 'formula' }, '공식: ' + c.formula) : null,
+      c.remember ? h('p', { class: 'note' }, '기억할 점: ' + c.remember) : null,
+      h('button', { class: 'btn small soft', type: 'button', id: 'kg-open-unit', onclick: () => openUnit(c.id) }, '이 개념 단락 열기')
+    );
+  }
+  function kgExplainBlock(k, q) {
+    const x = k.expl && k.expl.id === q.id ? k.expl : null;
+    const stat = kgStaticBlock(q);
+    let ai;
+    if (!x) {
+      const sup = !!(G.aiTutor && G.aiTutor.supported && G.aiTutor.supported());
+      if (G.aiTutor && G.aiTutor.available && G.aiTutor.available()) ai = h('div', { class: 'actions' }, h('button', { class: 'btn soft', type: 'button', id: 'kg-expl-ask', onclick: () => { kgxLoad(q, k.chosen); render(); } }, 'AI 해설 받기'));
+      else if (sup) ai = h('p', { class: 'note', id: 'kg-expl-none' }, '지금은 AI 해설을 쓸 수 없어(사용량이 다 됐거나 AI를 꺼 둔 상태일 수 있어). 위 개념 설명과 정답으로 확인해 줘.');
+      else ai = null;
+      return h('div', null, stat, ai);
+    }
+    return h(
+      'div',
+      null,
+      stat,
+      h(
+        'section',
+        { class: 'ex kg-expl', id: 'kg-expl' },
+        h('h3', null, 'AI 해설'),
+        x.state === 'error'
+          ? h('p', { class: 'note' }, '해설을 불러오지 못했어. 위 개념 설명으로 확인해 줘. ', h('button', { class: 'btn small', id: 'kg-expl-retry', onclick: () => { kgxLoad(q, k.chosen); render(); } }, '다시 시도'))
+          : h('p', { class: 'kg-expl-body', id: 'kg-expl-body' }, x.text || '해설을 쓰는 중…'),
+        x.state === 'done' ? h('p', { class: 'muted small' }, 'AI가 쓴 해설이라 틀릴 수 있어. 기출 원문에는 공식 해설이 없고, 정답은 가져온 자료를 따랐어.') : null,
+        x.state === 'done' ? kgMoreSlot(x, q) : null
+      )
     );
   }
   // 해설을 읽고도 모르겠을 때 "추가 설명"(받은 설명은 x.more 에 남아서 화면이 다시 그려져도 유지)
@@ -2985,6 +3020,43 @@
     if (was) rememberView(); // 닫은 것도 다른 기기가 따라가게
   }
   let whyOpener = null;
+  // Why? 의 기본 설명은 앱 안에 들어 있어서 AI 없이도 항상 나온다: 개념의 "처음부터 쉽게" 글 + 비유 + 이 포인트의 계산 예시 + 착각.
+  // 포인트마다 따로 쓴 설명이 있으면 G.pointWhy[포인트 id] = { why: ['문단', ...] } 가 "왜 그렇게 되는지"를 대신한다.
+  function whyStaticBody(p, c, box) {
+    const pid = p.id;
+    const e = G.conceptEasy && G.conceptEasy[c.id];
+    const own = G.pointWhy && G.pointWhy[pid];
+    const sec = (n, title, kids) => h('section', { class: 'ex why-sec' }, h('h3', null, h('span', { class: 'n' }, String(n)), title), kids);
+    const parts = [];
+    const why = own && own.why && own.why.length ? own.why : e && e.talk && e.talk.length ? e.talk : [c.card].filter(Boolean);
+    parts.push(
+      sec(1, '왜 그렇게 되는지', [
+        why.map((t) => h('p', null, t)),
+        !own && e && e.words && e.words.length ? h('dl', { class: 'easy-words' }, e.words.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])) : null,
+      ])
+    );
+    if (c.analogy) parts.push(sec(2, '쉬운 비유', h('p', { class: 'analogy' }, c.analogy)));
+    let q = null;
+    try {
+      q = G.questionForPoint(p, view.exSeeds[pid] || 1);
+    } catch (err) {
+      q = null;
+    }
+    if (q) {
+      parts.push(
+        sec(3, '숫자 예시', [
+          h('p', { class: 'qtext' }, q.text),
+          q.svg ? h('div', { class: 'figure', html: q.svg }) : null,
+          h('ol', { class: 'steps' }, q.explain.steps.map((t) => (t.indexOf('검산: ') === 0 ? h('li', { class: 'check' }, t) : h('li', null, t)))),
+          h('p', { class: 'lead' }, '답: ' + q.explain.conclusion),
+          h('button', { class: 'btn small soft', type: 'button', id: 'why-another', onclick: () => { view.exSeeds[pid] = G.rng.newSeed(); box.textContent = ''; whyStaticBody(p, c, box); } }, '다른 숫자로 보기'),
+        ])
+      );
+    }
+    if (p.trap) parts.push(sec(q ? 4 : 3, '자주 하는 착각', h('p', null, p.trap)));
+    parts.forEach((x) => box.appendChild(x));
+    if (G.mathUi) G.mathUi.typeset(box);
+  }
   function openWhy(p, cid, lv) {
     closeWhy();
     whyOpener = document.activeElement;
@@ -2992,8 +3064,10 @@
     view.whyText = null;
     const c = concept(cid) || {};
     const pid = p.id;
-    const text = h('div', { class: 'why-text', id: 'why-text' });
+    const stat = h('div', { class: 'why-static', id: 'why-static' });
+    const text = h('div', { class: 'why-text', id: 'why-text', hidden: true });
     const foot = h('p', { class: 'muted small why-foot' });
+    const aiBtn = h('button', { class: 'btn soft', type: 'button', id: 'why-ai', hidden: true }, 'AI에게 더 자세히 설명 듣기');
     const overlay = h(
       'div',
       { class: 'why-overlay', id: 'why-overlay', onclick: (e) => { if (e.target === overlay) closeWhy(); } },
@@ -3002,6 +3076,8 @@
         { class: 'why-pop', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Why? ' + p.t },
         h('div', { class: 'why-head' }, h('strong', null, 'Why? ' + p.t), h('button', { class: 'btn small', id: 'why-close', type: 'button', onclick: closeWhy }, '닫기')),
         h('div', { class: 'box formula-box' }, h('span', { class: 'eyebrow' }, '풀이 핵심'), h('p', null, p.key)),
+        stat,
+        h('div', { class: 'why-ai-box' }, aiBtn),
         text,
         foot
       )
@@ -3009,74 +3085,53 @@
     overlay.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWhy(); });
     document.body.appendChild(overlay);
     document.body.classList.add('why-open');
-    const fin = (t) => {
-      putText(text, t, { now: true });
-      view.whyText = String(t).slice(0, 3000); // 따라가는 기기가 같은 설명을 보게 함께 올린다
-      if (!lv) rememberView();
-    };
     if (G.mathUi) G.mathUi.typeset(overlay.querySelector('.formula-box')); // 풀이 핵심의 공식도 세로 분수로(팝업은 화면 바깥에 따로 붙어서 따로 바꿔 줘야 함)
-    const basic = () => {
-      // AI 없이 볼 수 있는 기본 설명: 개념 카드·비유·공식
-      text.textContent = '';
-      [c.card, c.analogy ? '비유: ' + c.analogy : '', c.formula ? '공식: ' + c.formula : '', c.remember ? '기억할 점: ' + c.remember : ''].filter(Boolean).forEach((t) => text.appendChild(h('p', null, t)));
-      if (G.mathUi) G.mathUi.typeset(text);
-      foot.textContent = G.aiTutor && G.aiTutor.supported && G.aiTutor.supported() ? '지금은 AI를 쓸 수 없어서(사용량이 다 됐거나 꺼 둔 상태일 수 있어) 기본 설명을 보여 줘. 잠시 뒤에 다시 눌러 봐.' : 'AI 연결이 되면(claude.ai에서 열었을 때) 이 포인트의 원리를 유도 과정까지 자세히 설명해 줘.';
-    };
-    // 읽고도 모르겠으면 "추가 설명"(더 쉽게 / 숫자 예시 / 모르는 말 풀이)을 이해될 때까지 계속 받을 수 있게
+    whyStaticBody(p, c, stat);
+    // 읽고도 모르겠으면 "추가 설명"(더 쉽게 / 숫자 예시 / 모르는 말 풀이)을 이해될 때까지 계속 받을 수 있게(AI가 될 때만)
     const addMore = (base) => {
       if (whyMore) whyMore.destroy();
       whyMore = G.explainMore ? G.explainMore.mount(overlay.querySelector('.why-pop'), { topic: p.t + ' — ' + p.ask, context: c.name + ': ' + (c.card || '') + ' / 풀이 핵심: ' + p.key, base }) : null;
     };
-    const normal = () => {
-    const cached = whyRead()[pid];
-    if (cached) {
-      fin(cached);
-      addMore(cached);
-      foot.textContent = '한 번 받은 설명은 저장해 두었어. AI가 쓴 설명이라 틀릴 수 있어.';
-    } else if (!G.aiTutor || !G.aiTutor.available()) {
-      basic();
-    } else {
-      text.textContent = '설명을 쓰는 중…';
+    const showAi = (t, msg) => {
+      aiBtn.hidden = true;
+      text.hidden = false;
+      putText(text, t, { now: true });
+      view.whyText = String(t).slice(0, 3000); // 따라가는 기기가 같은 AI 설명을 보게 함께 올린다
+      if (!lv) rememberView();
+      addMore(t);
+      foot.textContent = msg;
+    };
+    const AI_NOTE = 'AI가 쓴 설명이라 틀릴 수 있어. 이상하면 위의 풀이 핵심과 앱 안의 설명을 믿어 줘.';
+    const askAi = () => {
+      aiBtn.disabled = true;
+      text.hidden = false;
+      text.textContent = 'AI 설명을 쓰는 중…';
       whyCtl = new AbortController();
       const mine = whyCtl;
       G.aiTutor
         .ask(whyPrompt(p, c), { signal: mine.signal, onText: (t) => { if (document.getElementById('why-text') === text) putText(text, t); } })
         .then((res) => {
           whySave(pid, res.text);
-          if (document.getElementById('why-text') === text) {
-            fin(res.text);
-            foot.textContent = 'AI가 쓴 설명이라 틀릴 수 있어. 이상하면 위의 풀이 핵심과 개념 설명을 믿어 줘.';
-            addMore(res.text);
-          }
+          if (document.getElementById('why-text') === text) showAi(res.text, AI_NOTE);
         })
         .catch((e) => {
           if (e && e.code === 'cancelled') return;
           if (document.getElementById('why-text') !== text) return;
-          basic();
-          foot.textContent = '설명을 불러오지 못해서 기본 설명을 보여 줘. 잠시 뒤에 다시 눌러 봐.';
+          text.hidden = true;
+          aiBtn.disabled = false;
+          foot.textContent = 'AI 설명을 불러오지 못했어. 위의 설명으로도 충분히 풀 수 있어. 잠시 뒤에 다시 눌러 봐.';
         });
+    };
+    aiBtn.onclick = askAi;
+    const cached = whyRead()[pid];
+    const sup = !!(G.aiTutor && G.aiTutor.supported && G.aiTutor.supported());
+    if (lv && lv.text) showAi(lv.text, '다른 기기에서 받은 AI 설명이야. ' + AI_NOTE);
+    else if (cached) showAi(cached, '한 번 받은 AI 설명은 저장해 두었어. ' + AI_NOTE);
+    else {
+      if (lv) whyFill = (t) => { whyFill = null; showAi(t, '다른 기기에서 받은 AI 설명이야. ' + AI_NOTE); }; // 상대가 나중에 AI 설명을 받으면 같이 보여 줌
+      if (G.aiTutor && G.aiTutor.available()) aiBtn.hidden = false;
+      foot.textContent = sup && !G.aiTutor.available() ? '지금은 AI를 쓸 수 없어서(사용량이 다 됐거나 꺼 둔 상태일 수 있어) 앱 안에 들어 있는 설명만 보여 줘.' : '이 설명은 앱 안에 들어 있어서 AI 없이도 볼 수 있어.';
     }
-    };
-    // 다른 기기를 따라가며 연 팝업: 상대가 받은 설명 글이 오면 그대로 보여 주고(AI를 또 부르지 않음), 8초 안에 안 오면 직접 불러온다
-    const fillFrom = (t) => {
-      whyFill = null;
-      clearTimeout(whyWait);
-      fin(t);
-      addMore(t);
-      foot.textContent = '다른 기기에서 보고 있는 설명이야. AI가 쓴 설명이라 틀릴 수 있어.';
-    };
-    if (lv) {
-      if (lv.text) fillFrom(lv.text);
-      else {
-        text.textContent = '다른 기기에서 설명을 불러오는 중…';
-        whyFill = fillFrom;
-        whyWait = setTimeout(() => {
-          if (whyFill !== fillFrom) return;
-          whyFill = null;
-          normal();
-        }, 8000);
-      }
-    } else normal();
     const x = document.getElementById('why-close');
     if (x && !lv) x.focus();
     if (!lv) rememberView(); // 팝업을 연 것도 다른 기기가 따라가게
@@ -3782,7 +3837,7 @@
       const q = KG().get(back.kg.id);
       view.mode = 'kigeum';
       view.kg = { filter: Object.assign({ s: 0, cid: null, from: 0 }, back.kg.f || {}), q, answered: !!back.kg.a, chosen: typeof back.kg.c === 'number' ? back.kg.c : -1, expl: null };
-      if (view.kg.answered) kgxLoad(q, view.kg.chosen);
+      if (view.kg.answered) kgxPeek(q);
     } else if (!(back && back.tab === 'practice' && view.q)) nextQuestion();
     render();
     restoring = false;
