@@ -112,6 +112,10 @@
 - 따라가는 기기는 고른 답을 정답으로 세지 않고(`P.record` 안 부름) 4.5초 뒤 `G.sync.syncNow()` 로 푼 기록을 받아 온다. 머리글 아래 `#live-banner` 띠로 상태를 보이고 `#live-off` 로 끈다.
 - `test/browser-check.js` 2-5: 두 기기(컨텍스트 둘 + 공유 가짜 서버)로 탭·문제·정답·기록 도착·만지는 동안 멈춤·끄기를 검사한다.
 
+## AI 선생님 요일별 이름·사진, AI 장애 대응 (`app/ai.js`)
+- 이름은 `TUTOR_NAMES[Date.getDay()]`(일 채원, 월 서연, 화 지우, 수 하은, 목 수아, 금 다은, 토 유나). 프롬프트의 `@@NAME@@` 가 그날 이름으로 바뀐다. 사진은 `localStorage['gisa-ai-avatars']`({t, p:{요일:data URL}}, 192px) + 계정 개인 문서 `avatars` 에 동기화하고, 앱 파일에는 넣지 않는다. 사진이 없는 요일은 `G.aiAvatarPhoto`(기본). 설정 UI는 `ui.js renderTutorSettings`.
+- `callSample()`: 첫 응답 `FIRST_MS`(50초)·글이 오다 멈추면 `IDLE_MS`(30초) 안에 안 오면 `timeout` 으로 끊는다. `noteFail()`: `rate_limited` 이거나 연속 2번 실패하면 `COOLDOWN_MS`(10분) 동안 `G.aiTutor.available()` 이 false 가 되어 Why?·기출 해설·추가 설명이 AI를 부르지 않고 기본 설명으로 간다(`onTrouble` 로 한 번 알림). 직접 물어본 채팅이 성공하면 `noteOk()` 로 풀린다.
+
 ## 다른 계정으로 구경 (공개 화면, `app/ui.js`)
 - 주인 계정이 설정 `#share-switch`(기기별 localStorage `gisa-share`)를 켜면 `liveSave` 가 개인 `live` 문서와 함께 공유 문서 `watch/live` 에도 화면 자리만 적는다(`shareBody`: 탭·레슨·개념·문제 키·모드·drill·고른 답·라벨. 기출 보관함 화면은 `kg` 를 빼고 "기출 CBT 반복"만). 끄면 문서를 지운다. 주인 여부는 `user.isOwner()`(`G.sync.isOwner()`).
 - 구경하는 계정은 `#watch-switch` 로 같은 따라가기 장치(`live.src='shared'`)가 `watch/live` 를 구독한다. 로그인 안 한 방문자는 db 자체가 없어서 볼 수 없다.
