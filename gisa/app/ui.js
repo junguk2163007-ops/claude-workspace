@@ -2134,6 +2134,13 @@
     return lines.join('\n');
   }
   let kgxCtl = null;
+  // AI가 사용량 한도 등으로 안 되면 한 번 알려 주고, AI 없이 기본 설명으로 이어 간다(10분 뒤 자동으로 다시 시도)
+  if (G.aiTutor && G.aiTutor.onTrouble) {
+    G.aiTutor.onTrouble((on) => {
+      if (on) toast('AI가 지금 안 돼서(사용량이 다 됐을 수 있어) 잠시 AI 없이 기본 설명으로 보여 줄게. 10분 뒤 다시 써 볼게.');
+      else toast('AI가 다시 돼.');
+    });
+  }
   const putText = (el, t, o) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(el, t, o) : el && (el.textContent = t));
   function kgxLoad(q, chosen) {
     const k = view.kg;
@@ -2175,7 +2182,7 @@
   function kgExplainBlock(k, q) {
     const x = k.expl;
     if (!x || x.id !== q.id) return null;
-    if (x.state === 'none') return h('p', { class: 'note', id: 'kg-expl-none' }, 'AI 해설은 claude.ai에서 열었을 때 나와. 지금은 정답만 보여 줄게.');
+    if (x.state === 'none') return h('p', { class: 'note', id: 'kg-expl-none' }, G.aiTutor && G.aiTutor.supported && G.aiTutor.supported() ? '지금은 AI 해설을 쓸 수 없어(사용량이 다 됐거나 AI를 꺼 둔 상태일 수 있어). 정답만 보여 줄게.' : 'AI 해설은 claude.ai에서 열었을 때 나와. 지금은 정답만 보여 줄게.');
     return h(
       'section',
       { class: 'ex kg-expl', id: 'kg-expl' },
@@ -3013,7 +3020,7 @@
       text.textContent = '';
       [c.card, c.analogy ? '비유: ' + c.analogy : '', c.formula ? '공식: ' + c.formula : '', c.remember ? '기억할 점: ' + c.remember : ''].filter(Boolean).forEach((t) => text.appendChild(h('p', null, t)));
       if (G.mathUi) G.mathUi.typeset(text);
-      foot.textContent = 'AI 연결이 되면(claude.ai에서 열었을 때) 이 포인트의 원리를 유도 과정까지 자세히 설명해 줘.';
+      foot.textContent = G.aiTutor && G.aiTutor.supported && G.aiTutor.supported() ? '지금은 AI를 쓸 수 없어서(사용량이 다 됐거나 꺼 둔 상태일 수 있어) 기본 설명을 보여 줘. 잠시 뒤에 다시 눌러 봐.' : 'AI 연결이 되면(claude.ai에서 열었을 때) 이 포인트의 원리를 유도 과정까지 자세히 설명해 줘.';
     };
     // 읽고도 모르겠으면 "추가 설명"(더 쉽게 / 숫자 예시 / 모르는 말 풀이)을 이해될 때까지 계속 받을 수 있게
     const addMore = (base) => {

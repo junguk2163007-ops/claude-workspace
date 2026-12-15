@@ -8,6 +8,78 @@
   const WIDE_QUERY = '(min-width: 940px)';
 
   let sample = null; // claude.use('sample') 결과. null이면 기능 숨김
+  // ── AI가 안 될 때(사용량이 다 됐거나 응답이 안 올 때)도 앱이 멈추지 않게 ──
+  //  - 응답이 안 오면(첫 글자까지 FIRST_MS, 글이 오다 멈추면 IDLE_MS) 기다리지 않고 실패로 처리한다.
+  //  - 사용량 한도(rate_limited)이거나 연속 2번 실패하면 COOLDOWN_MS 동안 AI 기능(Why?·기출 해설·추가 설명)을 자동으로 쓰지 않고
+  //    기본 설명으로 바로 보여 준다. 직접 물어본 채팅이 성공하면 바로 풀린다.
+  let FIRST_MS = 50000;
+  let IDLE_MS = 30000;
+  const COOLDOWN_MS = 10 * 60 * 1000;
+  let cooldownUntil = 0;
+  let fails = 0;
+  const troubleFns = [];
+  function noteOk() {
+    fails = 0;
+    if (cooldownUntil) {
+      cooldownUntil = 0;
+      troubleFns.forEach((f) => f(false));
+    }
+  }
+  function noteFail(e) {
+    const code = e && e.code;
+    if (code === 'cancelled') return;
+    fails += 1;
+    if (code === 'rate_limited' || fails >= 2) {
+      const was = Date.now() < cooldownUntil;
+      cooldownUntil = Date.now() + COOLDOWN_MS;
+      fails = 0;
+      if (!was) troubleFns.forEach((f) => f(true));
+    }
+  }
+  const cooling = () => Date.now() < cooldownUntil;
+  // sample 호출 + 응답이 안 오면 끊기
+  function callSample(input, opts) {
+    const ac = new AbortController();
+    const outer = opts && opts.signal;
+    if (outer) {
+      if (outer.aborted) ac.abort();
+      else outer.addEventListener('abort', () => ac.abort());
+    }
+    let timedOut = false;
+    let partial = '';
+    let timer = 0;
+    return new Promise((resolve, reject) => {
+      const arm = (ms) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          timedOut = true;
+          ac.abort();
+          reject({ code: 'timeout', text: partial });
+        }, ms);
+      };
+      arm(FIRST_MS);
+      const o2 = Object.assign({}, opts, {
+        signal: ac.signal,
+        onText: (x) => {
+          if (x && typeof x.text === 'string') partial = x.text;
+          if (!timedOut) arm(IDLE_MS);
+          if (opts && opts.onText) opts.onText(x);
+        },
+      });
+      Promise.resolve()
+        .then(() => sample(input, o2))
+        .then(
+          (r) => {
+            clearTimeout(timer);
+            if (!timedOut) resolve(r);
+          },
+          (e) => {
+            clearTimeout(timer);
+            if (!timedOut) reject(e);
+          }
+        );
+    });
+  }
   let getCtx = null; // 사이드 패널이 쓸 "지금 화면" 제공 함수
   let side = null; // 만들어진 사이드 패널
   const readyFns = [];
@@ -301,6 +373,7 @@
     refused: '이 질문에는 답할 수 없대. 다르게 물어봐 줘.',
     empty_completion: '답이 비어서 왔어. 질문을 조금 바꿔서 다시 물어봐.',
     prompt_too_large: '대화가 너무 길어졌어. 대화를 지우고 다시 물어봐.',
+    timeout: '답이 너무 오래 안 와서 멈췄어. AI 사용량이 다 됐거나 연결이 느릴 수 있어. 잠시 뒤에 다시 물어봐.',
   };
   const HIDE = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
 
@@ -573,7 +646,7 @@
       const history = recent[0].role === 'user' ? recent : recent.slice(1);
       pacer = makePacer((t) => put(out, t));
       try {
-        const res = await sample([{ role: 'user', content: promptFor(o.getCtx()) }].concat(history), {
+        const res = await callSample([{ role: 'user', content: promptFor(o.getCtx()) }].concat(history), {
           cache: false,
           signal: ctl.signal,
           onText: ({ text: t }) => {
@@ -581,6 +654,7 @@
             pacer.set(t);
           },
         });
+        noteOk();
         out.classList.remove('pending');
         pacer.set(res.text + (res.truncated ? '\n(답이 길어서 중간에 끊겼어. 더 짧게 물어봐 줘.)' : ''));
         await pacer.finish(); // 느리게 보여 주는 중이면 끝까지 보여 준 다음에 이어간다
@@ -595,6 +669,7 @@
       } catch (e) {
         if (pacer) pacer.cancel();
         const code = (e && e.code) || 'upstream_error';
+        if (HIDE.indexOf(code) === -1) noteFail(e);
         out.classList.remove('pending');
         if (code === 'cancelled') {
           put(out, (e.text || '') + (e.text ? '\n' : '') + '(멈췄어)', true);
@@ -945,7 +1020,7 @@
       const sig = o && o.signal;
       if (sig) sig.addEventListener('abort', () => pc.cancel());
       try {
-        const res = await sample([{ role: 'user', content }], {
+        const res = await callSample([{ role: 'user', content }], {
           cache: false,
           signal: sig,
           onText: ({ text }) => pc.set(text),
@@ -953,13 +1028,21 @@
         pc.set(res.text);
         await pc.finish();
         if (sig && sig.aborted) throw { code: 'cancelled', text: '' };
+        noteOk();
         return res;
       } catch (e) {
         pc.cancel();
+        noteFail(e);
         throw e;
       }
     },
-    available: () => !!(sample && enabled()), // 지금 쓸 수 있나(꺼 두면 false)
+    available: () => !!(sample && enabled() && !cooling()), // 지금 자동으로 쓸 수 있나(꺼 두거나 AI가 안 되는 동안은 false)
+    cooling,
+    onTrouble: (fn) => troubleFns.push(fn),
+    _setTimeouts(first, idle) {
+      FIRST_MS = first;
+      IDLE_MS = idle;
+    },
     supported: () => !!sample, // 이 환경이 AI를 지원하나(토글 버튼을 보일지)
     enabled,
     speeds: () => Object.keys(SPEEDS),

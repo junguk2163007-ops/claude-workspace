@@ -2735,8 +2735,77 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForSelector('#side .side-head');
     check((await page.evaluate(() => GISA.aiTutor.hasPhoto(4) && GISA.aiTutor.hasPhoto(1))), '새로고침해도 넣은 사진이 남음');
     // 사진 파일은 앱 안(빌드 결과)에 들어 있지 않음: 내가 고른 사진은 이 계정·이 브라우저에만
-    check(!(await page.content()).includes(srcs[0].slice(0, 120)), '내가 고른 사진은 앱 파일(HTML)에 들어 있지 않음');
+    check(!fs.readFileSync(path.join(__dirname, '..', 'dist', 'index.html'), 'utf8').includes(srcs[0].slice(30, 150)), '내가 고른 사진은 앱 파일(HTML)에 들어 있지 않음');
     check(errors.length === 0, 'AI 선생님 요일 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 2-17r. AI가 안 될 때(응답이 안 옴 / 사용량 한도)도 앱이 멈추지 않음 ──
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      window.__mode = 'hang';
+      window.__calls = 0;
+      const fake = async (input, opts) => {
+        window.__calls += 1;
+        if (window.__mode === 'hang') {
+          await new Promise((r) => opts && opts.signal && opts.signal.addEventListener('abort', () => r()));
+          throw { code: 'cancelled', text: '' };
+        }
+        if (window.__mode === 'rate') throw { code: 'rate_limited', message: 'limit' };
+        const t = '정상 답변이야.';
+        opts.onText({ text: t, delta: t });
+        return { text: t, truncated: false };
+      };
+      window.claude = { use: async (n) => (n === 'sample' ? fake : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#side .side-head');
+    await page.evaluate(() => GISA.aiTutor._setTimeouts(700, 500));
+    // 1) 응답이 안 오는 AI: Why? 는 기다리다 기본 설명으로, 다음 문제는 그대로 넘어감
+    await page.click('#tab-units');
+    await page.click('.chip[data-subject="circuit"]');
+    await page.click('.lesson-row[data-unit="rlc"]');
+    await page.click('[data-why="rlc-xtol"]');
+    await page.waitForFunction(() => document.getElementById('why-text') && !document.getElementById('why-text').textContent.includes('설명을 쓰는 중') && document.getElementById('why-text').textContent.length > 20, null, { timeout: 8000 });
+    check((await page.textContent('.why-foot')).includes('기본 설명'), '응답이 안 오는 AI: Why?가 기다리다 기본 설명으로 바뀜');
+    await page.click('#why-close');
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    const a1 = await page.evaluate(() => GISA.ui._view.q.answerIndex);
+    await page.click('.choice[data-i="' + a1 + '"]');
+    await page.click('#next');
+    check((await page.evaluate(() => GISA.ui._view.q.key)) !== 't:ohm-current#3' && !(await page.isVisible('.verdict')), 'AI가 안 돼도 "다음 문제"는 그대로 넘어감');
+    // 2) 사용량 한도: 한 번 실패하면 AI 기능을 잠시 접고 기본 설명으로 바로 보여 줌
+    await page.evaluate(() => { window.__mode = 'rate'; window.__calls = 0; });
+    await page.click('#tab-units');
+    await page.click('.chip[data-subject="circuit"]');
+    await page.click('.lesson-row[data-unit="rlc"]');
+    await page.click('[data-why="rlc-xtol"]');
+    await page.waitForFunction(() => document.querySelector('.why-foot') && document.querySelector('.why-foot').textContent.includes('기본 설명'), null, { timeout: 8000 });
+    check((await page.evaluate(() => GISA.aiTutor.cooling())) && !(await page.evaluate(() => GISA.aiTutor.available())), '사용량 한도(rate_limited)를 만나면 AI 기능을 잠시 쉼');
+    check((await page.textContent('.toast')).includes('AI가 지금 안 돼'), '한 번 알려 줌(토스트)');
+    await page.click('#why-close');
+    const calls = await page.evaluate(() => window.__calls);
+    await page.click('[data-why="rlc-xtol"]');
+    check((await page.textContent('.why-foot')).includes('기본 설명') && (await page.evaluate(() => window.__calls)) === calls && (await page.$$('#more-wrap')).length === 0, '쉬는 동안은 AI를 부르지 않고 바로 기본 설명(추가 설명 버튼도 없음)');
+    await page.click('#why-close');
+    // 3) 직접 물어본 채팅이 성공하면 바로 풀림
+    await page.evaluate(() => { window.__mode = 'ok'; });
+    await page.fill('#ai-side-input', '다시 물어볼게');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#side .ai-msg.ai:not(.pending)', { timeout: 8000 });
+    check(!(await page.evaluate(() => GISA.aiTutor.cooling())) && (await page.evaluate(() => GISA.aiTutor.available())), '직접 물어본 질문이 성공하면 AI 기능이 바로 다시 켜짐');
+    // 4) 채팅도 응답이 안 오면 멈춰서 안내(입력창이 다시 쓸 수 있음)
+    await page.evaluate(() => { window.__mode = 'hang'; });
+    await page.fill('#ai-side-input', '이건 답이 안 올 거야');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => [...document.querySelectorAll('#side .ai-msg.ai')].some((m) => m.textContent.includes('오래 안 와서')), null, { timeout: 8000 });
+    check(!(await page.isDisabled('#ai-side-input')), '채팅 응답이 안 오면 안내하고 입력창을 다시 쓸 수 있음');
+    check(errors.length === 0, 'AI 장애 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }
 
