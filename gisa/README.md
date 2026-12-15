@@ -112,6 +112,11 @@
 - 따라가는 기기는 고른 답을 정답으로 세지 않고(`P.record` 안 부름) 4.5초 뒤 `G.sync.syncNow()` 로 푼 기록을 받아 온다. 머리글 아래 `#live-banner` 띠로 상태를 보이고 `#live-off` 로 끈다.
 - `test/browser-check.js` 2-5: 두 기기(컨텍스트 둘 + 공유 가짜 서버)로 탭·문제·정답·기록 도착·만지는 동안 멈춤·끄기를 검사한다.
 
+## AI 없이 나오는 Why?·기출 해설 (`app/ui.js`)
+- Why? 팝업의 기본 내용은 앱 안 데이터로 만든다(`whyStaticBody`): 풀이 핵심(`p.key`) + 왜(개념의 `G.conceptEasy[개념].talk`·`words`, 포인트별 `G.pointWhy[포인트 id] = {why:[문단…]}` 가 있으면 그게 우선) + 비유(`c.analogy`) + 숫자 예시(`G.questionForPoint(p, seed)` 의 풀이 단계, "다른 숫자로 보기") + 착각(`p.trap`). AI는 `#why-ai` 버튼을 눌렀을 때만 부르고, 받은 글은 `localStorage['gisa-why']` 에 저장·`view.whyText` 로 따라가기 기기에 전달한다.
+- 기출 해설은 답을 골라도 AI를 부르지 않는다. `kgStaticBlock` 이 `q.cids[0]` 개념의 카드·쉬운 설명 앞 두 문단·공식·기억할 점을 바로 보여 주고, `#kg-expl-ask` 를 눌러야 `kgxLoad` 로 AI 해설을 받는다(저장된 것은 `kgxPeek` 이 꺼내 온다).
+- 채팅(AI 패널)만 AI 전용이다.
+
 ## AI 선생님 요일별 이름·사진, AI 장애 대응 (`app/ai.js`)
 - 이름은 `TUTOR_NAMES[Date.getDay()]`(일 채원, 월 서연, 화 지우, 수 하은, 목 수아, 금 다은, 토 유나). 프롬프트의 `@@NAME@@` 가 그날 이름으로 바뀐다. 사진은 `localStorage['gisa-ai-avatars']`({t, p:{요일:data URL}}, 192px) + 계정 개인 문서 `avatars` 에 동기화하고, 앱 파일에는 넣지 않는다. 사진이 없는 요일은 `G.aiAvatarPhoto`(기본). 설정 UI는 `ui.js renderTutorSettings`.
 - `callSample()`: 첫 응답 `FIRST_MS`(50초)·글이 오다 멈추면 `IDLE_MS`(30초) 안에 안 오면 `timeout` 으로 끊는다. `noteFail()`: `rate_limited` 이거나 연속 2번 실패하면 `COOLDOWN_MS`(10분) 동안 `G.aiTutor.available()` 이 false 가 되어 Why?·기출 해설·추가 설명이 AI를 부르지 않고 기본 설명으로 간다(`onTrouble` 로 한 번 알림). 직접 물어본 채팅이 성공하면 `noteOk()` 로 풀린다.
