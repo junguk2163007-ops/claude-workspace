@@ -4605,6 +4605,29 @@ details.point-card:not([open]) {
   display: none;
 }
 
+/* AI 선생님 요일별 이름·사진 */
+.tutor-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tutor-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--line);
+  flex: none;
+}
+.tutor-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 120px;
+}
+
 /* 다른 기기 따라가기: 켜져 있는 동안 머리글 바로 아래에 상태 띠 */
 .live-banner {
   display: flex;

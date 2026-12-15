@@ -1456,7 +1456,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(FILE);
     await page.waitForSelector('#side .side-head');
-    check((await page.textContent('#side .side-head')).includes('서연') && !(await page.textContent('#side .side-head')).includes('쌤') && (await page.isVisible('#side img.side-avatar')), '서연 이름과 사진이 머리에 보임(쌤 호칭 없음)');
+    check((await page.textContent('#side .side-head')).includes(await page.evaluate(() => GISA.aiTutor.name())) && !(await page.textContent('#side .side-head')).includes('쌤') && (await page.isVisible('#side img.side-avatar')), '오늘 요일의 AI 선생님 이름과 사진이 머리에 보임(쌤 호칭 없음)');
     check((await page.textContent('#side .ai-hint')).includes('막히는 거 있어?') && !(await page.textContent('#side .ai-hint')).includes('쌤이야'), '자기소개 없이 친구처럼 먼저 말을 건넴');
     await page.fill('#ai-side-input', '임피던스가 뭐야?');
     await page.keyboard.press('Enter');
@@ -1490,7 +1490,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForSelector('#side .side-head');
     check((await page.$$('#side .ai-msg')).length === 0 && (await page.isVisible('#side .ai-hint')), '지운 대화는 새로고침해도 돌아오지 않음');
     const av = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ai-avatar'));
-    check(av.includes('data:image/jpeg'), '서연 기본 사진이 앱 안에 들어 있어서 새 기기에서도 보임');
+    check(av.includes('data:image/jpeg'), '기본 사진이 앱 안에 들어 있어서 새 기기에서도 보임');
     await page.screenshot({ path: path.join(SHOTS, '23-seoyeon.png'), fullPage: false });
     check(errors.length === 0, '서연 쌤 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
@@ -2666,6 +2666,78 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(errors.length === 0, '공유 구경 콘솔 오류: ' + errors.join(' | '));
     await O.ctx.close();
     await V.ctx.close();
+  }
+
+  // ── 2-17t. AI 선생님: 요일별 이름 7개, 요일별 사진(내가 고른 것만) ──
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      window.claude = { use: async (n) => (n === 'sample' ? async (i, o) => ({ text: '응', truncated: false }) : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#side .side-head');
+    const names = await page.evaluate(() => GISA.aiTutor.names);
+    check(names.length === 7 && new Set(names).size === 7 && names.every((n) => /^[가-힣]{2}$/.test(n)), 'AI 선생님 이름 7개(서로 다른 한국 여자 이름): ' + names.join(','));
+    // 요일마다 이름이 바뀜(머리·입력칸·기다리는 말·프롬프트)
+    for (const d of [0, 1, 2, 3, 4, 5, 6]) {
+      await page.evaluate((x) => GISA.aiTutor._setDay(x), d);
+      const nm = await page.evaluate(() => GISA.aiTutor.name());
+      const head = await page.textContent('#side .side-name strong');
+      check(head === nm && nm === names[d], '요일 ' + d + ': 머리의 이름이 ' + nm);
+    }
+    await page.evaluate(() => GISA.aiTutor._setDay(2));
+    const nm2 = await page.evaluate(() => GISA.aiTutor.name());
+    check((await page.getAttribute('#ai-side-input', 'placeholder')).length > 0, '입력칸 안내문이 있음');
+    // 설정: 요일별 이름·사진 목록, 7장 한꺼번에 넣기
+    await page.click('#tab-settings');
+    check((await page.$$('.tutor-row')).length === 7, '설정에 요일별 이름·사진 7줄');
+    check((await page.textContent('.tutor-row[data-day="1"]')).includes('월요일 · ' + names[1]) && (await page.textContent('.tutor-row[data-day="0"]')).includes('일요일 · ' + names[0]), '월요일부터 요일·이름이 보임');
+    check((await page.$$('.tutor-row .state.open')).length === 1 && (await page.textContent('.tutor-row[data-day="2"] .state')).includes('오늘'), '오늘 요일에 "오늘" 표시');
+    const def = await page.evaluate(() => GISA.aiTutor.defaultPhoto);
+    check((await page.evaluate(() => [0, 1, 2, 3, 4, 5, 6].every((i) => GISA.aiTutor.photoFor(i) === GISA.aiTutor.defaultPhoto))), '사진을 안 넣은 요일은 모두 기본 사진');
+    // 서로 다른 색 사진 7장 만들어 한꺼번에 넣기
+    const nAdded = await page.evaluate(async () => {
+      const files = [];
+      const colors = ['#c33', '#3a3', '#33c', '#cc3', '#c3c', '#3cc', '#888'];
+      for (let k = 0; k < 7; k++) {
+        const c = document.createElement('canvas');
+        c.width = 300;
+        c.height = 400;
+        const g = c.getContext('2d');
+        g.fillStyle = colors[k];
+        g.fillRect(0, 0, 300, 400);
+        const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+        files.push(new File([blob], 'p' + k + '.jpg', { type: 'image/jpeg' }));
+      }
+      return await GISA.aiTutor.setPhotos(files);
+    });
+    check(nAdded === 7, '사진 7장을 한꺼번에 넣음');
+    const srcs = await page.evaluate(() => [1, 2, 3, 4, 5, 6, 0].map((i) => GISA.aiTutor.photoFor(i)));
+    check(new Set(srcs).size === 7 && srcs.every((s) => s.indexOf('data:image/jpeg') === 0 && s !== def), '요일마다 서로 다른 내 사진이 들어감(월→일 순서)');
+    check((await page.$$eval('.tutor-thumb', (is) => new Set(is.map((i) => i.src)).size)) === 7, '설정 목록에 7장이 모두 보임');
+    // 요일이 바뀌면 옆 창의 사진도 바뀜
+    const seen = [];
+    for (const d of [1, 2, 3, 4, 5, 6, 0]) {
+      await page.evaluate((x) => GISA.aiTutor._setDay(x), d);
+      seen.push(await page.getAttribute('#side img.side-avatar', 'src'));
+    }
+    check(new Set(seen).size === 7 && JSON.stringify(seen) === JSON.stringify(srcs), '요일이 바뀔 때마다 AI 선생님 사진이 돌아가며 바뀜');
+    // 사진 하나만 기본으로 되돌리기
+    await page.evaluate(() => GISA.aiTutor._setDay(3));
+    await page.click('.tutor-row[data-day="3"] button:has-text("기본 사진")');
+    check((await page.evaluate(() => GISA.aiTutor.photoFor(3) === GISA.aiTutor.defaultPhoto && GISA.aiTutor.hasPhoto(4))), '"기본 사진"은 그 요일만 되돌림');
+    // 새로고침해도 유지
+    await page.reload();
+    await page.waitForSelector('#side .side-head');
+    check((await page.evaluate(() => GISA.aiTutor.hasPhoto(4) && GISA.aiTutor.hasPhoto(1))), '새로고침해도 넣은 사진이 남음');
+    // 사진 파일은 앱 안(빌드 결과)에 들어 있지 않음: 내가 고른 사진은 이 계정·이 브라우저에만
+    check(!(await page.content()).includes(srcs[0].slice(0, 120)), '내가 고른 사진은 앱 파일(HTML)에 들어 있지 않음');
+    check(errors.length === 0, 'AI 선생님 요일 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
   }
 
   // ── 3. 맥 화면 ──

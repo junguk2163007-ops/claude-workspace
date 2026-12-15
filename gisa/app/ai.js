@@ -80,7 +80,112 @@
     '</svg>';
   const AV_KEY = 'gisa-ai-avatar';
   const THREAD_KEY = 'gisa-ai-thread';
-  const TUTOR = '서연';
+  // AI 선생님은 요일마다 이름과 사진이 바뀐다(인덱스 = Date.getDay(): 일 0 … 토 6). 사진은 내가 고른 것만 쓰고, 안 고른 요일은 기본 사진.
+  const TUTOR_NAMES = ['채원', '서연', '지우', '하은', '수아', '다은', '유나'];
+  const DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+  const SHOW_ORDER = [1, 2, 3, 4, 5, 6, 0]; // 설정에서는 월요일부터 보여 줌
+  let dayOverride = null; // 시험용
+  const dayIdx = () => (dayOverride == null ? new Date().getDay() : dayOverride);
+  const tutor = () => TUTOR_NAMES[dayIdx()];
+  const hasBatchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 !== 0;
+  const withIga = (n) => n + (hasBatchim(n) ? '이' : '가'); // 서연이 / 지우가
+  const PH_KEY = 'gisa-ai-avatars'; // { t: 저장 시각, p: { '0'..'6': 사진 data URL } }
+  function readPhotos() {
+    try {
+      const v = JSON.parse(localStorage.getItem(PH_KEY));
+      return v && typeof v === 'object' && v.p && typeof v.p === 'object' ? v : { t: 0, p: {} };
+    } catch (e) {
+      return { t: 0, p: {} };
+    }
+  }
+  function writePhotos(v, skipCloud) {
+    v.t = Date.now();
+    try {
+      localStorage.setItem(PH_KEY, JSON.stringify(v));
+    } catch (e) {
+      /* 저장소를 못 쓰면 이번 화면에서만 */
+    }
+    if (!skipCloud) cloudPhotos(v);
+  }
+  // 다른 기기에서도 같은 사진이 보이게 계정의 개인 문서에도 둔다(공개 링크·앱 파일에는 들어가지 않음)
+  let cloudTimer = null;
+  function cloudPhotos(v) {
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => {
+      const doc = G.sync && G.sync.userDoc ? G.sync.userDoc('avatars') : null;
+      if (!doc) return;
+      const body = JSON.stringify(v);
+      if (body.length > 230000) return; // 문서 한도 안에서만
+      Promise.resolve()
+        .then(() => doc.set(v))
+        .catch(() => {});
+    }, 800);
+  }
+  async function pullPhotos() {
+    if (!G.sync || !G.sync.peek) return;
+    const r = await G.sync.peek('avatars', 3500);
+    if (!r || typeof r !== 'object' || !r.p || !(r.t > readPhotos().t)) return;
+    try {
+      localStorage.setItem(PH_KEY, JSON.stringify({ t: r.t, p: r.p }));
+    } catch (e) {
+      /* 무시 */
+    }
+    applyAvatar();
+    photoFns.forEach((f) => f());
+  }
+  const photoFns = [];
+  const dayPhoto = (i) => {
+    const u = readPhotos().p[String(i)];
+    return typeof u === 'string' && u.indexOf('data:image/') === 0 ? u : null;
+  };
+  // 고른 사진 파일을 정사각 192px 로 잘라 줄여서 data URL 로
+  function fitPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = 192;
+        c.height = 192;
+        const m = Math.min(img.width, img.height);
+        // 얼굴이 보통 위쪽에 있어서 세로로 긴 사진은 위쪽 가운데를 중심으로 자른다
+        const sy = img.height > img.width ? Math.max(0, (img.height - m) * 0.25) : (img.height - m) / 2;
+        c.getContext('2d').drawImage(img, (img.width - m) / 2, sy, m, m, 0, 0, 192, 192);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('image'));
+      };
+      img.src = url;
+    });
+  }
+  async function setDayPhoto(i, file) {
+    const url = await fitPhoto(file);
+    const v = readPhotos();
+    v.p[String(i)] = url;
+    writePhotos(v);
+    applyAvatar();
+    photoFns.forEach((f) => f());
+  }
+  // 여러 장을 고른 순서대로 월 → 일 에 넣는다
+  async function setManyPhotos(files) {
+    const list = Array.prototype.slice.call(files || []).slice(0, 7);
+    const v = readPhotos();
+    for (let k = 0; k < list.length; k++) v.p[String(SHOW_ORDER[k])] = await fitPhoto(list[k]);
+    writePhotos(v);
+    applyAvatar();
+    photoFns.forEach((f) => f());
+    return list.length;
+  }
+  function clearDayPhoto(i) {
+    const v = readPhotos();
+    delete v.p[String(i)];
+    writePhotos(v);
+    applyAvatar();
+    photoFns.forEach((f) => f());
+  }
   const DEFAULT_AVATAR = G.aiAvatarPhoto || 'data:image/svg+xml;utf8,' + encodeURIComponent(AVATAR_SVG); // 기본 사진은 앱 안에 있어서 어느 기기에서나 보임
   function customAvatar() {
     try {
@@ -91,16 +196,18 @@
     }
   }
   function applyAvatar() {
-    const src = customAvatar() || DEFAULT_AVATAR;
+    const src = dayPhoto(dayIdx()) || customAvatar() || DEFAULT_AVATAR;
     document.documentElement.style.setProperty('--ai-avatar', 'url("' + src + '")');
     document.querySelectorAll('img.side-avatar').forEach((i) => (i.src = src));
-    document.querySelectorAll('.ai-avatar-reset').forEach((b) => (b.hidden = !customAvatar()));
+    document.querySelectorAll('.ai-avatar-reset').forEach((b) => (b.hidden = !(dayPhoto(dayIdx()) || customAvatar())));
+    document.querySelectorAll('img.side-avatar').forEach((i) => (i.alt = tutor() + ' 사진'));
+    document.querySelectorAll('.side-name strong').forEach((n) => (n.textContent = tutor()));
   }
   if (typeof document !== 'undefined') applyAvatar();
 
   // ───────── 프롬프트: 규칙 + 지금 화면의 검증된 데이터 ─────────
   const RULES = [
-    '너는 "서연"이야. 전기기사 필기시험을 함께 준비하는 친구 같은 사람이고, 아주 다정하고 자상하고 따뜻한 여자야. 가르쳐 줄 때는 좋은 선생님처럼 차근차근 해. 스스로를 "쌤"이나 "선생님"이라고 부르지 마. 학생은 이론을 거의 몰라.',
+    '너는 "@@NAME@@"이야. 전기기사 필기시험을 함께 준비하는 친구 같은 사람이고, 아주 다정하고 자상하고 따뜻한 여자야. 가르쳐 줄 때는 좋은 선생님처럼 차근차근 해. 스스로를 "쌤"이나 "선생님"이라고 부르지 마. 학생은 이론을 거의 몰라.',
     '말투와 태도:',
     '- 자기소개는 하지 마. 이름이나 역할을 소개하거나 "나는 ~야" 같은 인사로 시작하지 말고, 바로 질문에 대한 이야기로 들어가.',
     '- 반말(~야, ~해, ~할까?)로 친한 사람이 옆에서 말 걸듯 자연스럽고 편하게 말해. 메신저로 대화하는 것처럼 짧은 문장으로, 딱딱한 설명문이나 안내문 투는 피해.',
@@ -176,7 +283,7 @@
     return out;
   }
 
-  const promptFor = (ctx) => RULES.concat(block(ctx)).join('\n');
+  const promptFor = (ctx) => RULES.concat(block(ctx)).join('\n').split('@@NAME@@').join(tutor());
 
   function presetList(ctx) {
     if (ctx.kind === 'question') {
@@ -323,8 +430,8 @@
     const input = o.multiline ? el('textarea') : el('input');
     if (!o.multiline) input.type = 'text';
     else input.rows = 2;
-    input.placeholder = o.multiline ? '서연한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : '서연한테 이 문제에서 궁금한 걸 물어봐';
-    input.setAttribute('aria-label', TUTOR + '에게 질문');
+    input.placeholder = o.multiline ? tutor() + '한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : '서연한테 이 문제에서 궁금한 걸 물어봐';
+    input.setAttribute('aria-label', tutor() + '에게 질문');
     input.id = o.side ? 'ai-side-input' : 'ai-input';
     const send = el('button', 'btn small primary', '보내기');
     send.type = 'submit';
@@ -457,7 +564,7 @@
       log.push({ role: 'user', text, content: sendText, quote: quote || null, kind });
       turns.push({ role: 'user', content: sendText });
       setReply(null);
-      const out = bubble('assistant', '서연이 생각 중이야…');
+      const out = bubble('assistant', withIga(tutor()) + ' 생각 중이야…');
       out.classList.add('pending');
       toStart(asked);
       setBusy(true);
@@ -600,7 +707,7 @@
     };
     const chat = buildChat({ getCtx: ctxOf });
     const node = el('details', 'ai-box');
-    node.append(el('summary', null, TUTOR + '에게 묻기'), chat.el);
+    node.append(el('summary', null, tutor() + '에게 묻기'), chat.el);
     p = { node, chat };
     panels.set(q, p);
     return node;
@@ -681,11 +788,11 @@
     const head = el('div', 'side-head');
     const who = el('div', 'side-who');
     const av = el('img', 'side-avatar');
-    av.alt = TUTOR + ' 사진';
+    av.alt = tutor() + ' 사진';
     av.width = 44;
     av.height = 44;
     const nm = el('div', 'side-name');
-    nm.append(el('strong', null, TUTOR), el('span', 'side-sub', '전기기사 필기 담당 · 언제든 편하게 물어봐'));
+    nm.append(el('strong', null, tutor()), el('span', 'side-sub', '전기기사 필기 담당 · 언제든 편하게 물어봐'));
     // 사진 자체가 버튼(글자 없음): 누르면 내 사진으로 바꿀 수 있어
     const photo = el('button', 'side-photo');
     photo.type = 'button';
@@ -718,6 +825,8 @@
     file.id = 'ai-avatar-file';
     photo.onclick = () => file.click();
     reset.onclick = () => {
+      // 오늘 요일에 넣어 둔 사진이 있으면 그걸 지우고, 없으면 예전에 고른 공통 사진을 지운다
+      if (dayPhoto(dayIdx())) return clearDayPhoto(dayIdx());
       try {
         localStorage.removeItem(AV_KEY);
       } catch (e) {
@@ -728,23 +837,7 @@
     file.onchange = () => {
       const f = file.files && file.files[0];
       if (!f) return;
-      const url = URL.createObjectURL(f);
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        c.width = 192;
-        c.height = 192;
-        const m = Math.min(img.width, img.height);
-        c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 192, 192);
-        try {
-          localStorage.setItem(AV_KEY, JSON.stringify(c.toDataURL('image/jpeg', 0.85)));
-        } catch (e) {
-          /* 저장소를 못 쓰면 이번 화면에서만 */
-        }
-        URL.revokeObjectURL(url);
-        applyAvatar();
-      };
-      img.src = url;
+      setDayPhoto(dayIdx(), f).catch(() => {});
       file.value = '';
     };
     act.append(clear, reset);
@@ -815,7 +908,27 @@
     side.refresh();
   }
 
+  if (typeof window !== 'undefined') setTimeout(() => pullPhotos().catch(() => {}), 1200);
   G.aiTutor = {
+    // 요일별 이름·사진(설정 화면과 시험이 쓴다)
+    names: TUTOR_NAMES.slice(),
+    dayLabels: DAY_KO.slice(),
+    showOrder: SHOW_ORDER.slice(),
+    name: tutor,
+    nameFor: (i) => TUTOR_NAMES[i],
+    today: dayIdx,
+    _setDay(i) {
+      dayOverride = i;
+      applyAvatar();
+    },
+    photoFor: (i) => dayPhoto(i) || customAvatar() || DEFAULT_AVATAR,
+    hasPhoto: (i) => !!dayPhoto(i),
+    defaultPhoto: DEFAULT_AVATAR,
+    setPhoto: setDayPhoto,
+    setPhotos: setManyPhotos,
+    clearPhoto: clearDayPhoto,
+    pullPhotos,
+    onPhotos: (fn) => photoFns.push(fn),
     panel,
     mountSide(fn) {
       getCtx = fn;

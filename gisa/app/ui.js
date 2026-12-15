@@ -830,6 +830,43 @@
     paintLive();
     if (view.tab === 'settings') render();
   }
+  // 설정: AI 선생님의 요일별 이름과 사진(사진은 내가 고른 것만, 이 계정에만 저장)
+  function renderTutorSettings(root) {
+    const T = G.aiTutor;
+    if (!T || !T.names || !T.supported || !T.supported()) return;
+    const today = T.today();
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, 'AI 선생님 요일별 이름·사진'));
+    const many = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, id: 'tutor-photos-many' });
+    many.onchange = () => {
+      const n = T.setPhotos(many.files);
+      many.value = '';
+      Promise.resolve(n).then((c) => toast(c + '장을 월요일부터 차례로 넣었어'));
+    };
+    const rows = T.showOrder.map((i) => {
+      const file = h('input', { type: 'file', accept: 'image/*', hidden: true, id: 'tutor-photo-' + i });
+      file.onchange = () => {
+        const f = file.files && file.files[0];
+        file.value = '';
+        if (f) T.setPhoto(i, f).catch(() => toast('사진을 읽지 못했어'));
+      };
+      return h(
+        'div',
+        { class: 'row tutor-row', 'data-day': String(i) },
+        h('img', { class: 'tutor-thumb', src: T.photoFor(i), alt: T.nameFor(i) + ' 사진', width: 48, height: 48 }),
+        h('div', { class: 'tutor-info' }, h('strong', null, T.dayLabels[i] + '요일 · ' + T.nameFor(i)), i === today ? h('span', { class: 'state open' }, '오늘') : null),
+        h('div', { class: 'inline' }, h('button', { class: 'btn small', type: 'button', onclick: () => file.click() }, '사진 바꾸기'), T.hasPhoto(i) ? h('button', { class: 'btn small soft', type: 'button', onclick: () => T.clearPhoto(i) }, '기본 사진') : null, file)
+      );
+    });
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows' },
+        h('div', { class: 'field' }, h('p', { class: 'small muted' }, 'AI 선생님은 요일마다 이름이 바뀌어. 사진은 내가 고른 것만 쓰고, 안 넣은 요일은 기본 사진이 나와. 사진은 이 계정에만 저장돼서 앱 파일이나 공개 링크에는 들어가지 않아.'), h('div', { class: 'inline' }, h('button', { class: 'btn', type: 'button', id: 'tutor-many-btn', onclick: () => many.click() }, '7장 한꺼번에 넣기 (월→일 순서)'), many)),
+        rows
+      )
+    );
+  }
+  if (G.aiTutor && G.aiTutor.onPhotos) G.aiTutor.onPhotos(() => { if (view.tab === 'settings') render(); });
   function renderFollowSettings(root) {
     const canUse = !!(G.sync && G.sync.available && G.sync.available());
     const isOwner = !!(G.sync && G.sync.isOwner && G.sync.isOwner());
@@ -3497,6 +3534,7 @@
       )
     );
     renderAiqaSettings(root);
+    renderTutorSettings(root);
     renderSyncSettings(root, sw);
     renderFollowSettings(root);
 
