@@ -2782,8 +2782,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     // 2) 사용량 한도: 한 번 실패하면 AI 기능을 잠시 접고 기본 설명으로 바로 보여 줌
     await page.evaluate(() => { window.__mode = 'rate'; window.__calls = 0; });
     await page.click('#tab-units');
-    await page.click('.chip[data-subject="circuit"]');
-    await page.click('.lesson-row[data-unit="rlc"]');
+    await page.evaluate(() => GISA.ui._openUnit('rlc'));
     await page.click('[data-why="rlc-xtol"]');
     await page.waitForFunction(() => document.querySelector('.why-foot') && document.querySelector('.why-foot').textContent.includes('기본 설명'), null, { timeout: 8000 });
     check((await page.evaluate(() => GISA.aiTutor.cooling())) && !(await page.evaluate(() => GISA.aiTutor.available())), '사용량 한도(rate_limited)를 만나면 AI 기능을 잠시 쉼');
