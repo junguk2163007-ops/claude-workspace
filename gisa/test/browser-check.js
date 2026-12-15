@@ -2687,7 +2687,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await ctx.addInitScript(() => {
-      window.claude = { use: async (n) => (n === 'sample' ? async (i, o) => ({ text: '응', truncated: false }) : null) };
+      window.__in = [];
+      window.claude = { use: async (n) => (n === 'sample' ? async (i, o) => { window.__in.push(JSON.stringify(i)); return { text: '응', truncated: false }; } : null) };
     });
     const page = await ctx.newPage();
     const errors = [];
@@ -2695,7 +2696,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.goto(FILE);
     await page.waitForSelector('#side .side-head');
     const names = await page.evaluate(() => GISA.aiTutor.names);
-    check(names.length === 7 && new Set(names).size === 7 && names.every((n) => /^[가-힣]{2}$/.test(n)), 'AI 선생님 이름 7개(서로 다른 한국 여자 이름): ' + names.join(','));
+    check(names.length === 7 && new Set(names).size === 7 && names.every((n) => /^[가-힣]{2,3}$/.test(n)), 'AI 선생님 이름 7개(서로 다른 한국 여자 이름): ' + names.join(','));
     // 요일마다 이름이 바뀜(머리·입력칸·기다리는 말·프롬프트)
     for (const d of [0, 1, 2, 3, 4, 5, 6]) {
       await page.evaluate((x) => GISA.aiTutor._setDay(x), d);
@@ -2709,7 +2710,21 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     // 설정: 요일별 이름·사진 목록, 7장 한꺼번에 넣기
     await page.click('#tab-settings');
     check((await page.$$('.tutor-row')).length === 7, '설정에 요일별 이름·사진 7줄');
-    check((await page.textContent('.tutor-row[data-day="1"]')).includes('월요일 · ' + names[1]) && (await page.textContent('.tutor-row[data-day="0"]')).includes('일요일 · ' + names[0]), '월요일부터 요일·이름이 보임');
+    check((await page.textContent('.tutor-row[data-day="1"]')).includes('월요일') && (await page.getAttribute('#tutor-name-1', 'placeholder')) === names[1] && (await page.getAttribute('#tutor-name-0', 'placeholder')) === '한서아', '월요일부터 요일이 보이고 이름 칸에 기본 이름이 안내로 보임(일요일은 가상 멤버 한서아)');
+    // 이름은 내가 직접 적을 수 있고(이 계정에만 저장), 비우면 기본 이름. AI 에게는 기본 이름만 알려 줌
+    await page.fill('#tutor-name-2', '내가정한이름');
+    await page.keyboard.press('Tab');
+    check((await page.evaluate(() => GISA.aiTutor.nameFor(2) === '내가정한이름' && GISA.aiTutor.defaultNameFor(2) === '지우')), '직접 적은 이름이 그 요일의 이름이 됨');
+    await page.evaluate(() => GISA.aiTutor._setDay(2));
+    check((await page.textContent('#side .side-name strong')) === '내가정한이름', '옆 창 머리에 내가 적은 이름이 보임');
+    await page.fill('#ai-side-input', '질문 하나');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__in.length >= 1);
+    const sentPrompt = await page.evaluate(() => window.__in[0]);
+    check(sentPrompt.includes('지우') && !sentPrompt.includes('내가정한이름'), 'AI 에게는 기본(가상) 이름만 알려 주고 내가 적은 이름은 보내지 않음');
+    await page.fill('#tutor-name-2', '');
+    await page.keyboard.press('Tab');
+    check((await page.evaluate(() => GISA.aiTutor.nameFor(2))) === '지우', '이름을 비우면 기본 이름으로 돌아감');
     check((await page.$$('.tutor-row .state.open')).length === 1 && (await page.textContent('.tutor-row[data-day="2"] .state')).includes('오늘'), '오늘 요일에 "오늘" 표시');
     const def = await page.evaluate(() => GISA.aiTutor.defaultPhoto);
     check((await page.evaluate(() => [0, 1, 2, 3, 4, 5, 6].every((i) => GISA.aiTutor.photoFor(i) === GISA.aiTutor.defaultPhoto))), '사진을 안 넣은 요일은 모두 기본 사진');

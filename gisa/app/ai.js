@@ -153,21 +153,31 @@
   const AV_KEY = 'gisa-ai-avatar';
   const THREAD_KEY = 'gisa-ai-thread';
   // AI 선생님은 요일마다 이름과 사진이 바뀐다(인덱스 = Date.getDay(): 일 0 … 토 6). 사진은 내가 고른 것만 쓰고, 안 고른 요일은 기본 사진.
-  const TUTOR_NAMES = ['채원', '서연', '지우', '하은', '수아', '다은', '유나'];
+  const TUTOR_NAMES = ['한서아', '서연', '지우', '하은', '수아', '다은', '유나']; // 기본 이름(가상의 인물). 화면에 보이는 이름은 설정에서 요일마다 직접 바꿀 수 있다.
   const DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
   const SHOW_ORDER = [1, 2, 3, 4, 5, 6, 0]; // 설정에서는 월요일부터 보여 줌
   let dayOverride = null; // 시험용
   const dayIdx = () => (dayOverride == null ? new Date().getDay() : dayOverride);
-  const tutor = () => TUTOR_NAMES[dayIdx()];
-  const hasBatchim = (s) => (s.charCodeAt(s.length - 1) - 0xac00) % 28 !== 0;
-  const withIga = (n) => n + (hasBatchim(n) ? '이' : '가'); // 서연이 / 지우가
+  // 화면에 보이는 이름 = 내가 설정에서 적은 이름(이 계정에만 저장) 또는 기본 이름. AI 에게는 항상 기본(가상) 이름만 알려 준다.
+  const customName = (i) => {
+    const n = readPhotos().n;
+    return n && typeof n[String(i)] === 'string' && n[String(i)].trim() ? n[String(i)].trim() : '';
+  };
+  const nameOf = (i) => customName(i) || TUTOR_NAMES[i];
+  const tutor = () => nameOf(dayIdx());
+  const promptName = () => TUTOR_NAMES[dayIdx()];
+  const isHangul = (c) => c >= 0xac00 && c <= 0xd7a3;
+  const withIga = (n) => {
+    const c = n.charCodeAt(n.length - 1);
+    return n + (!isHangul(c) ? '(이)가' : (c - 0xac00) % 28 !== 0 ? '이' : '가'); // 서연이 / 지우가
+  };
   const PH_KEY = 'gisa-ai-avatars'; // { t: 저장 시각, p: { '0'..'6': 사진 data URL } }
   function readPhotos() {
     try {
       const v = JSON.parse(localStorage.getItem(PH_KEY));
-      return v && typeof v === 'object' && v.p && typeof v.p === 'object' ? v : { t: 0, p: {} };
+      return v && typeof v === 'object' && v.p && typeof v.p === 'object' ? v : { t: 0, p: {}, n: {} };
     } catch (e) {
-      return { t: 0, p: {} };
+      return { t: 0, p: {}, n: {} };
     }
   }
   function writePhotos(v, skipCloud) {
@@ -198,7 +208,7 @@
     const r = await G.sync.peek('avatars', 3500);
     if (!r || typeof r !== 'object' || !r.p || !(r.t > readPhotos().t)) return;
     try {
-      localStorage.setItem(PH_KEY, JSON.stringify({ t: r.t, p: r.p }));
+      localStorage.setItem(PH_KEY, JSON.stringify({ t: r.t, p: r.p, n: r.n && typeof r.n === 'object' ? r.n : {} }));
     } catch (e) {
       /* 무시 */
     }
@@ -232,6 +242,16 @@
       };
       img.src = url;
     });
+  }
+  function setDayName(i, name) {
+    const v = readPhotos();
+    v.n = v.n && typeof v.n === 'object' ? v.n : {};
+    const t = String(name || '').trim().slice(0, 12);
+    if (t) v.n[String(i)] = t;
+    else delete v.n[String(i)];
+    writePhotos(v);
+    applyAvatar();
+    photoFns.forEach((f) => f());
   }
   async function setDayPhoto(i, file) {
     const url = await fitPhoto(file);
@@ -355,7 +375,7 @@
     return out;
   }
 
-  const promptFor = (ctx) => RULES.concat(block(ctx)).join('\n').split('@@NAME@@').join(tutor());
+  const promptFor = (ctx) => RULES.concat(block(ctx)).join('\n').split('@@NAME@@').join(promptName());
 
   function presetList(ctx) {
     if (ctx.kind === 'question') {
@@ -990,7 +1010,10 @@
     dayLabels: DAY_KO.slice(),
     showOrder: SHOW_ORDER.slice(),
     name: tutor,
-    nameFor: (i) => TUTOR_NAMES[i],
+    nameFor: nameOf, // 화면에 보이는 이름(내가 적은 것 우선)
+    defaultNameFor: (i) => TUTOR_NAMES[i],
+    customName,
+    setName: setDayName,
     today: dayIdx,
     _setDay(i) {
       dayOverride = i;

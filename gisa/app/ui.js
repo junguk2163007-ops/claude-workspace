@@ -853,7 +853,13 @@
         'div',
         { class: 'row tutor-row', 'data-day': String(i) },
         h('img', { class: 'tutor-thumb', src: T.photoFor(i), alt: T.nameFor(i) + ' 사진', width: 48, height: 48 }),
-        h('div', { class: 'tutor-info' }, h('strong', null, T.dayLabels[i] + '요일 · ' + T.nameFor(i)), i === today ? h('span', { class: 'state open' }, '오늘') : null),
+        h(
+          'div',
+          { class: 'tutor-info' },
+          h('strong', null, T.dayLabels[i] + '요일'),
+          i === today ? h('span', { class: 'state open' }, '오늘') : null,
+          h('input', { type: 'text', class: 'tutor-name', id: 'tutor-name-' + i, maxlength: 12, placeholder: T.defaultNameFor(i), value: T.customName(i), 'aria-label': T.dayLabels[i] + '요일 이름', onchange: (e) => T.setName(i, e.target.value) })
+        ),
         h('div', { class: 'inline' }, h('button', { class: 'btn small', type: 'button', onclick: () => file.click() }, '사진 바꾸기'), T.hasPhoto(i) ? h('button', { class: 'btn small soft', type: 'button', onclick: () => T.clearPhoto(i) }, '기본 사진') : null, file)
       );
     });
@@ -861,7 +867,7 @@
       h(
         'div',
         { class: 'rows' },
-        h('div', { class: 'field' }, h('p', { class: 'small muted' }, 'AI 선생님은 요일마다 이름이 바뀌어. 사진은 내가 고른 것만 쓰고, 안 넣은 요일은 기본 사진이 나와. 사진은 이 계정에만 저장돼서 앱 파일이나 공개 링크에는 들어가지 않아.'), h('div', { class: 'inline' }, h('button', { class: 'btn', type: 'button', id: 'tutor-many-btn', onclick: () => many.click() }, '7장 한꺼번에 넣기 (월→일 순서)'), many)),
+        h('div', { class: 'field' }, h('p', { class: 'small muted' }, 'AI 선생님은 요일마다 이름과 사진이 바뀌어. 이름은 칸에 직접 적으면 그 이름으로 보이고(비우면 기본 이름), 사진은 내가 고른 것만 써(안 넣은 요일은 기본 사진). 이름과 사진은 이 계정에만 저장돼서 앱 파일이나 공개 링크에는 들어가지 않아. AI는 이 이름을 쓰지 않고 항상 기본 이름의 선생님으로 말해.'), h('div', { class: 'inline' }, h('button', { class: 'btn', type: 'button', id: 'tutor-many-btn', onclick: () => many.click() }, '7장 한꺼번에 넣기 (월→일 순서)'), many)),
         rows
       )
     );

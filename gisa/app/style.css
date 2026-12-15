@@ -4625,7 +4625,13 @@ details.point-card:not([open]) {
   align-items: center;
   gap: 8px;
   flex: 1;
-  min-width: 120px;
+  min-width: 160px;
+  flex-wrap: wrap;
+}
+.tutor-name {
+  flex: 1 1 110px;
+  min-width: 0;
+  max-width: 220px;
 }
 
 /* 다른 기기 따라가기: 켜져 있는 동안 머리글 바로 아래에 상태 띠 */
