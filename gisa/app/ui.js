@@ -793,11 +793,12 @@
     clearTimeout(live.retry);
     live.poll = null;
   }
+  let liveObs = null; // 따라가는 중이 아닐 때 마지막으로 본 상대 기기의 화면 문서
   // 따라가는 중이 아닐 때 상대 기기의 "공부 중" 표시를 보고 자동으로 따라가기를 켠다
   function liveObserve(d) {
     if (live.on || autoDeclined || !autoOn() || !d || typeof d !== 'object' || !d.st || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
     if (d.dev === devInfo().id || Date.now() - (d.t || 0) > AUTO_FRESH_MS) return;
-    if (studying() || Date.now() - lastTouch < ACTIVE_MS) return; // 이 기기를 지금 쓰는 중이면 끌고 가지 않음
+    if (studying() || Date.now() - lastTouch < STUDY.ms) return; // 이 기기를 5분 안에 만졌으면(쓰는 중이면) 자동으로 켜지 않음
     live.on = true; // 저장하지 않는 임시 켜짐(새로고침하면 사라짐)
     live.auto = true;
     live.src = 'self';
@@ -849,7 +850,10 @@
           return;
         }
         if (live.on) liveApply(d, init);
-        else liveObserve(d);
+        else {
+          liveObs = d;
+          liveObserve(d);
+        }
       } catch (e) {
         /* 한 번 못 읽어도 다음에 다시 */
       }
@@ -866,7 +870,7 @@
     live.poll = setInterval(poll, live.on ? (live.unsub ? 20000 : 3000) : live.unsub ? 30000 : 15000); // 실시간 구독이 안 되면 따라가는 중엔 3초, 지켜보기만 할 땐 15초마다 확인
   }
   // 20초마다: 내 "공부 중" 표시가 바뀌었으면 올리고, 자동으로 따라가는 중에 상대 소식이 오래 끊겼으면 자동으로 끈다
-  setInterval(() => {
+  function liveBeat() {
     if (document.hidden) return;
     if (lastTouch && studying() !== lastStudying) {
       lastStudying = studying();
@@ -874,7 +878,9 @@
       rememberView();
     }
     if (live.on && live.auto && Date.now() - live.seenAt > AUTO_STALE_MS) autoEnd('다른 기기에서 공부가 멈춘 것 같아서 자동 따라가기를 껐어.');
-  }, 20000);
+    else if (!live.on && liveObs) liveObserve(liveObs); // 이 기기를 5분 넘게 안 만진 상태가 됐으면 지금이라도 따라감
+  }
+  setInterval(liveBeat, 20000);
   let lastStudying = false;
   function setFollow(on, src) {
     if (!on && live.auto) autoDeclined = true; // 자동으로 따라가던 걸 내가 직접 끔 → 이번 접속 동안은 다시 자동으로 켜지 않음
@@ -962,7 +968,7 @@
           'label',
           { class: 'switch field', for: 'autofollow-switch' },
           h('input', { type: 'checkbox', id: 'autofollow-switch', checked: autoOn(), disabled: !canUse, onchange: (e) => { lsSet(AUTO_KEY, e.target.checked); autoDeclined = false; if (!e.target.checked && live.auto) autoEnd(''); else liveStart(); if (view.tab === 'settings') render(); } }),
-          h('span', null, h('strong', null, '다른 기기에서 5분 넘게 공부하면 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '한 기기에서 조작이 5분 넘게 이어지면(단순 테스트가 아니라 실제 공부로 보고) 이 기기가 알아서 그 화면을 따라가. 이 기기를 직접 만지는 동안에는 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번에는 멈춰. 기기마다 따로 켜고 꺼.'))
+          h('span', null, h('strong', null, '다른 기기에서 5분 넘게 공부하면 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '한 기기에서 조작이 5분 넘게 이어지면(단순 테스트가 아니라 실제 공부로 보고) 이 기기가 알아서 그 화면을 따라가. 이 기기를 5분 넘게 안 만졌을 때만 켜지고, 만지고 있는 기기는 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번에는 멈춰. 기기마다 따로 켜고 꺼.'))
         ),
         h(
           'label',
@@ -4018,7 +4024,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { _liveTune: (o) => { if (o && o.study != null) STUDY.ms = o.study; if (o && o.gap != null) STUDY.gap = o.gap; }, _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { _liveBeat: liveBeat, _liveTune: (o) => { if (o && o.study != null) STUDY.ms = o.study; if (o && o.gap != null) STUDY.gap = o.gap; }, _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);

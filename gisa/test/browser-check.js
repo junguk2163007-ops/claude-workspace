@@ -2882,7 +2882,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await page.goto(FILE);
       await page.waitForSelector('#bar .tab');
       await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
-      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 3000 }));
+      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 700 }));
       return { ctx, page };
     };
     const A = await device({ width: 1280, height: 860 });
@@ -2908,9 +2908,14 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await a.keyboard.press('Shift');
       await a.waitForTimeout(250);
     }
+    await b.click('#tab-settings'); // 따라갈 기기를 방금 만짐(= 쓰는 중)
     await a.click('#tab-learn');
+    await b.waitForTimeout(600);
+    check((await banner()) === '' && (await b.evaluate(() => GISA.ui._view.tab)) === 'settings', '방금 만진 기기는 상대가 공부 중이어도 자동으로 켜지지 않음(안 만진 지 5분 안 됐을 때)');
+    await b.waitForTimeout(1000); // 시험에서는 5분을 1.2초로 줄임: 이제 안 만진 지 충분히 지남
+    await b.evaluate(() => GISA.ui._liveBeat());
     await b.waitForFunction(() => { const el = document.getElementById('live-banner'); return el && !el.hidden && el.textContent.includes('자동으로'); }, null, { timeout: 10000 });
-    check((await b.evaluate(() => GISA.ui._view.tab)) === 'learn', '한 기기에서 조작이 오래 이어지면 다른 기기가 자동으로 따라가기를 켜고 같은 화면으로 감');
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'learn', '한 기기에서 조작이 오래 이어지고 이 기기를 한동안 안 만졌으면 자동으로 따라가기를 켜고 같은 화면으로 감');
     check((await banner()).includes('PC') || (await banner()).includes('자동으로 따라가는 중'), '띠에 "자동으로 따라가는 중"이 보임');
     check((await b.evaluate(() => localStorage.getItem('gisa-follow'))) !== 'true', '자동으로 켜진 건 저장하지 않음(새로고침하면 원래대로)');
     // 직접 끄면 이번 접속 동안은 다시 자동으로 켜지지 않음
