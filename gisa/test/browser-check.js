@@ -2840,6 +2840,92 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-5a. 한 기기에서 5분 넘게 조작하면(시험에서는 1.2초로 줄임) 다른 기기가 자동으로 따라감 ──
+  {
+    const server = new Map();
+    const uid = 'u-auto';
+    const errors = [];
+    const device = async (viewport) => {
+      const ctx = await browser.newContext({ colorScheme: 'light', viewport });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
+      await ctx.exposeFunction('__dbSet', async (path, data) => {
+        server.set(path, data);
+      });
+      await ctx.addInitScript((id) => {
+        const db = {
+          doc: (path) => ({
+            get: async () => {
+              const v = await window.__dbGet(path);
+              return { exists: v !== null, data: () => v || undefined };
+            },
+            set: async (d) => {
+              await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
+            },
+            onSnapshot: (cb) => {
+              let last = null;
+              const t = setInterval(async () => {
+                const v = await window.__dbGet(path);
+                const j = JSON.stringify(v);
+                if (j === last) return;
+                last = j;
+                cb({ exists: v !== null, data: () => v || undefined });
+              }, 250);
+              return () => clearInterval(t);
+            },
+          }),
+        };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => id, isOwner: async () => true } : null) };
+      }, uid);
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
+      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 3000 }));
+      return { ctx, page };
+    };
+    const A = await device({ width: 1280, height: 860 });
+    const B = await device({ width: 390, height: 800 });
+    const a = A.page;
+    const b = B.page;
+    await b.evaluate(() => GISA.ui._liveIdle());
+    await b.click('#tab-settings');
+    check((await b.isChecked('#autofollow-switch')), '설정에 "5분 넘게 공부하면 자동으로 따라가기" 스위치(기본 켜짐)');
+    await b.evaluate(() => GISA.ui._liveIdle());
+    const banner = () => b.evaluate(() => { const el = document.getElementById('live-banner'); return el && !el.hidden ? el.textContent : ''; });
+
+    // 짧은 조작(단순 테스트)은 따라가지 않음
+    await a.click('#tab-practice');
+    await a.click('#tab-learn');
+    await b.waitForTimeout(1200);
+    check((await banner()) === '' && (await b.evaluate(() => GISA.ui._view.tab)) === 'settings', '짧게 만져 보는 것만으로는 다른 기기가 따라가지 않음');
+    await a.waitForTimeout(3400); // 조작이 끊겨서 "공부 중" 기록이 초기화됨
+
+    // 조작을 계속 이어 가면(공부 중) 자동으로 따라감
+    await a.click('#tab-practice');
+    for (let i = 0; i < 7; i++) {
+      await a.keyboard.press('Shift');
+      await a.waitForTimeout(250);
+    }
+    await a.click('#tab-learn');
+    await b.waitForFunction(() => { const el = document.getElementById('live-banner'); return el && !el.hidden && el.textContent.includes('자동으로'); }, null, { timeout: 10000 });
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'learn', '한 기기에서 조작이 오래 이어지면 다른 기기가 자동으로 따라가기를 켜고 같은 화면으로 감');
+    check((await banner()).includes('PC') || (await banner()).includes('자동으로 따라가는 중'), '띠에 "자동으로 따라가는 중"이 보임');
+    check((await b.evaluate(() => localStorage.getItem('gisa-follow'))) !== 'true', '자동으로 켜진 건 저장하지 않음(새로고침하면 원래대로)');
+    // 직접 끄면 이번 접속 동안은 다시 자동으로 켜지지 않음
+    await b.click('#live-off');
+    check((await banner()) === '', '끄기를 누르면 자동 따라가기가 멈춤');
+    await b.evaluate(() => GISA.ui._liveIdle());
+    await a.click('#tab-today');
+    await a.click('#tab-practice');
+    await b.waitForTimeout(1500);
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'learn' && (await banner()) === '', '직접 끈 뒤에는 상대가 계속 공부해도 다시 자동으로 켜지지 않음');
+    check(errors.length === 0, '자동 따라가기 콘솔 오류: ' + errors.join(' | '));
+    await A.ctx.close();
+    await B.ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

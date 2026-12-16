@@ -538,7 +538,7 @@
   const FOLLOW_KEY = 'gisa-follow';
   const ACTIVE_MS = 8000;
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
-  const live = { on: false, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
+  const live = { on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
   live.on = lsGet(FOLLOW_KEY) === true;
   // 따라갈 곳: 'self' = 내 계정의 다른 기기 / 'shared' = 주인이 공개한 화면(다른 계정으로 구경)
   const FOLLOW_SRC_KEY = 'gisa-follow-src';
@@ -550,14 +550,34 @@
   const share = { on: lsGet(SHARE_KEY) === true };
   let lastTouch = 0; // 이 기기를 마지막으로 만진 시각(0 = 아직 안 만짐)
   let liveApplying = false;
-  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+  // "공부 중" 판단: 조작이 GAP 이상 끊기지 않고 STUDY 이상 이어지면(기본 5분) 단순 테스트가 아니라 실제 공부로 본다.
+  // 그러면 이 기기가 live 문서에 st:true 를 적고, 자동 따라가기를 켜 둔 다른 기기가 알아서 이 화면을 따라온다.
+  const STUDY = { ms: 5 * 60 * 1000, gap: 2 * 60 * 1000 };
+  let studyFrom = 0;
+  const studying = () => !!studyFrom && Date.now() - studyFrom >= STUDY.ms && Date.now() - lastTouch < STUDY.gap;
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) =>
+    document.addEventListener(
+      ev,
+      () => {
+        const now = Date.now();
+        if (!studyFrom || now - lastTouch > STUDY.gap) studyFrom = now;
+        lastTouch = now;
+      },
+      { passive: true, capture: true }
+    )
+  );
+  const AUTO_KEY = 'gisa-autofollow'; // 다른 기기에서 오래 공부하면 자동으로 따라가기(기기별, 기본 켜짐)
+  const autoOn = () => lsGet(AUTO_KEY) !== false;
+  let autoDeclined = false; // 자동으로 따라가던 걸 내가 직접 끄면 이번 접속 동안은 다시 자동으로 켜지 않음
+  const AUTO_FRESH_MS = 3 * 60 * 1000; // 이보다 오래 전에 올라온 공부 중 표시는 무시
+  const AUTO_STALE_MS = 10 * 60 * 1000; // 자동으로 따라가는 중에 이만큼 상대 소식이 없으면 자동으로 끔
   // 지금 이 기기에 실제로 보이는 밝기('dark' | 'light')
   const effTheme = () => {
     const t = document.documentElement.getAttribute('data-theme');
     if (t === 'dark' || t === 'light') return t;
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
-  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '') + '|' + (r.th || '');
+  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '') + '|' + (r.th || '') + '|' + (r.st ? 1 : 0);
   const LIVE_TABS = ['learn', 'units', 'today', 'practice', 'review', 'stats'];
 
   let liveTimer = null;
@@ -577,6 +597,7 @@
       why: view.why || null,
       whyText: view.why && view.whyText ? view.whyText : null,
       th: effTheme(),
+      st: studying(),
       dev: d.id,
       dn: d.n,
       lbl: pageLabel(),
@@ -675,7 +696,7 @@
         'span',
         { class: 'live-text', id: 'live-text' },
         f
-          ? (live.src === 'shared' ? '공유된 화면 구경 중 · ' : '따라가는 중 · ' + f.dn + ' · ') + (f.lbl || '화면')
+          ? (live.src === 'shared' ? '공유된 화면 구경 중 · ' : (live.auto ? '자동으로 따라가는 중 · ' : '따라가는 중 · ') + f.dn + ' · ') + (f.lbl || '화면')
           : live.note || (live.src === 'shared' ? '공유된 화면 구경 중 · 주인이 풀기 시작하면 여기도 같이 움직여' : '따라가는 중 · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여')
       ),
       h('button', { class: 'btn small', id: 'live-off', type: 'button', onclick: () => setFollow(false) }, '끄기')
@@ -703,6 +724,7 @@
     const key = liveKey(d) + '|' + d.t;
     if (key === live.seen) return;
     live.seen = key;
+    live.seenAt = Date.now();
     if (initial ? Date.now() - (d.t || 0) > LIVE_FRESH_MS : Date.now() - lastTouch < ACTIVE_MS) return; // 최근 것이 아니거나, 내가 지금 이 기기를 쓰는 중
     live.from = { dn: d.dn || '다른 기기', lbl: d.lbl || '', at: Date.now() };
     live.note = '';
@@ -771,10 +793,39 @@
     clearTimeout(live.retry);
     live.poll = null;
   }
+  // 따라가는 중이 아닐 때 상대 기기의 "공부 중" 표시를 보고 자동으로 따라가기를 켠다
+  function liveObserve(d) {
+    if (live.on || autoDeclined || !autoOn() || !d || typeof d !== 'object' || !d.st || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
+    if (d.dev === devInfo().id || Date.now() - (d.t || 0) > AUTO_FRESH_MS) return;
+    if (studying() || Date.now() - lastTouch < ACTIVE_MS) return; // 이 기기를 지금 쓰는 중이면 끌고 가지 않음
+    live.on = true; // 저장하지 않는 임시 켜짐(새로고침하면 사라짐)
+    live.auto = true;
+    live.src = 'self';
+    live.seen = '';
+    live.theme = null;
+    live.seenAt = Date.now();
+    toast((d.dn || '다른 기기') + '에서 5분 넘게 공부 중이라 자동으로 따라가요. 그만하려면 위 띠의 "끄기"를 눌러.');
+    liveStart();
+    liveApply(d, false);
+    paintLive();
+    if (view.tab === 'settings') render();
+  }
+  function autoEnd(msg) {
+    live.on = false;
+    live.auto = false;
+    live.from = null;
+    live.theme = null;
+    applyTheme();
+    if (msg) toast(msg);
+    liveStart();
+    paintLive();
+    if (view.tab === 'settings') render();
+  }
   function liveStart() {
     liveStop();
-    if (!live.on) return;
-    const doc = G.sync ? (live.src === 'shared' ? G.sync.docAt && G.sync.docAt(SHARE_PATH) : G.sync.userDoc && G.sync.userDoc('live')) : null;
+    if (!live.on && !autoOn()) return;
+    const src = live.on ? live.src : 'self';
+    const doc = G.sync ? (src === 'shared' ? G.sync.docAt && G.sync.docAt(SHARE_PATH) : G.sync.userDoc && G.sync.userDoc('live')) : null;
     if (!doc) {
       // 계정 연결이 조금 늦게 붙을 수 있어서 잠깐 기다려 다시 해 본다
       if (live.tries++ < 20) live.retry = setTimeout(liveStart, 1500);
@@ -791,13 +842,14 @@
         const d = snap && snap.exists ? snap.data() : null;
         const init = first;
         first = false;
-        if (!d && live.src === 'shared') {
+        if (!d && live.on && live.src === 'shared') {
           live.from = null;
           live.note = '아직 공유된 화면이 없어 · 주인이 공개를 켜고 화면을 열면 여기서 구경할 수 있어';
           paintLive();
           return;
         }
-        liveApply(d, init);
+        if (live.on) liveApply(d, init);
+        else liveObserve(d);
       } catch (e) {
         /* 한 번 못 읽어도 다음에 다시 */
       }
@@ -811,9 +863,22 @@
     }
     const poll = () => Promise.resolve().then(() => doc.get()).then(onData).catch(() => {});
     poll();
-    live.poll = setInterval(poll, live.unsub ? 20000 : 3000); // 실시간 구독이 안 되면 3초마다 확인
+    live.poll = setInterval(poll, live.on ? (live.unsub ? 20000 : 3000) : live.unsub ? 30000 : 15000); // 실시간 구독이 안 되면 따라가는 중엔 3초, 지켜보기만 할 땐 15초마다 확인
   }
+  // 20초마다: 내 "공부 중" 표시가 바뀌었으면 올리고, 자동으로 따라가는 중에 상대 소식이 오래 끊겼으면 자동으로 끈다
+  setInterval(() => {
+    if (document.hidden) return;
+    if (lastTouch && studying() !== lastStudying) {
+      lastStudying = studying();
+      liveWritten = '';
+      rememberView();
+    }
+    if (live.on && live.auto && Date.now() - live.seenAt > AUTO_STALE_MS) autoEnd('다른 기기에서 공부가 멈춘 것 같아서 자동 따라가기를 껐어.');
+  }, 20000);
+  let lastStudying = false;
   function setFollow(on, src) {
+    if (!on && live.auto) autoDeclined = true; // 자동으로 따라가던 걸 내가 직접 끔 → 이번 접속 동안은 다시 자동으로 켜지 않음
+    live.auto = false;
     live.on = !!on;
     if (src === 'self' || src === 'shared') {
       live.src = src;
@@ -825,8 +890,7 @@
     live.seen = '';
     live.theme = null;
     applyTheme(); // 따라가던 밝기를 내 설정으로 되돌림
-    if (live.on) liveStart();
-    else liveStop();
+    liveStart(); // 따라가는 중이 아니어도 자동 따라가기를 켜 두었으면 지켜보기는 계속
     paintLive();
     if (view.tab === 'settings') render();
   }
@@ -894,6 +958,12 @@
           )
         ),
         h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.'),
+        h(
+          'label',
+          { class: 'switch field', for: 'autofollow-switch' },
+          h('input', { type: 'checkbox', id: 'autofollow-switch', checked: autoOn(), disabled: !canUse, onchange: (e) => { lsSet(AUTO_KEY, e.target.checked); autoDeclined = false; if (!e.target.checked && live.auto) autoEnd(''); else liveStart(); if (view.tab === 'settings') render(); } }),
+          h('span', null, h('strong', null, '다른 기기에서 5분 넘게 공부하면 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '한 기기에서 조작이 5분 넘게 이어지면(단순 테스트가 아니라 실제 공부로 보고) 이 기기가 알아서 그 화면을 따라가. 이 기기를 직접 만지는 동안에는 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번에는 멈춰. 기기마다 따로 켜고 꺼.'))
+        ),
         h(
           'label',
           { class: 'switch field', for: 'watch-switch' },
@@ -3929,10 +3999,8 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !booting) refreshResume();
     });
-    if (live.on) {
-      paintLive();
-      liveStart();
-    }
+    if (live.on) paintLive();
+    liveStart(); // 따라가기를 켜 두었거나 자동 따라가기가 켜져 있으면 구독을 시작
     paintShare();
     setInterval(() => {
       if (!document.hidden && !booting) refreshResume();
@@ -3950,7 +4018,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { _liveTune: (o) => { if (o && o.study != null) STUDY.ms = o.study; if (o && o.gap != null) STUDY.gap = o.gap; }, _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);
