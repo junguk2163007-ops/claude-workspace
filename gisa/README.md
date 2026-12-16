@@ -123,7 +123,7 @@
 
 ## 자동 따라가기 (공부 중 판단, `app/ui.js`)
 - `studying()`: 조작(pointerdown·keydown·touchstart·wheel)이 `STUDY.gap`(2분) 이상 끊기지 않고 `STUDY.ms`(5분) 이상 이어지면 true. live 문서에 `st:true` 로 적는다(20초마다 상태가 바뀌었는지 확인해 다시 올림).
-- 따라가기를 켜지 않은 기기도(설정 `#autofollow-switch`, 기기별 localStorage `gisa-autofollow`, 기본 켜짐) 개인 `live` 문서를 지켜보다가(`liveObserve`) 다른 기기의 `st:true`(3분 안에 올라온 것)를 보면 임시로 따라가기를 켠다(`live.auto`, 저장 안 함). 이 기기를 만진 지 8초 안이거나 이 기기도 공부 중이면 끌려가지 않는다. 띠의 "끄기"로 끄면 `autoDeclined` 로 이번 접속 동안 다시 자동으로 켜지지 않고, 상대 소식이 10분(`AUTO_STALE_MS`) 없으면 `autoEnd` 로 자동으로 끈다.
+- 따라가기를 켜지 않은 기기도(설정 `#autofollow-switch`, 기기별 localStorage `gisa-autofollow`, 기본 켜짐) 개인 `live` 문서를 지켜보다가(`liveObserve`) 다른 기기의 `st:true`(3분 안에 올라온 것)를 보면 임시로 따라가기를 켠다(`live.auto`, 저장 안 함). 이 기기를 `STUDY.ms`(5분) 안에 만졌거나 이 기기도 공부 중이면 켜지지 않고, 20초마다(`liveBeat`) 마지막으로 본 상대 문서로 다시 확인한다. 띠의 "끄기"로 끄면 `autoDeclined` 로 이번 접속 동안 다시 자동으로 켜지지 않고, 상대 소식이 10분(`AUTO_STALE_MS`) 없으면 `autoEnd` 로 자동으로 끈다.
 - 시험은 `G.ui._liveTune({study, gap})` 로 시간을 줄여서 돌린다.
 
 ## 다른 계정으로 구경 (공개 화면, `app/ui.js`)
