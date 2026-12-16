@@ -536,7 +536,7 @@
   //  - 따라가는 쪽은 이 기기를 만진 지 얼마 안 됐으면(ACTIVE_MS) 멈춘다. 따라가며 옮긴 화면은 다시 올리지 않는다(핑퐁 방지).
   //  - 푼 기록(정답 수·익숙해짐)은 따라가는 기기의 "정답 고르기"로 세지 않고, 계정 동기화로 받아 온다.
   const FOLLOW_KEY = 'gisa-follow';
-  const ACTIVE_MS = 8000;
+  let ACTIVE_MS = 8000;
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
   const live = { on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
   live.on = lsGet(FOLLOW_KEY) === true;
@@ -697,7 +697,7 @@
         { class: 'live-text', id: 'live-text' },
         f
           ? (live.src === 'shared' ? '공유된 화면 구경 중 · ' : (live.auto ? '자동으로 따라가는 중 · ' : '따라가는 중 · ') + f.dn + ' · ') + (f.lbl || '화면')
-          : live.note || (live.src === 'shared' ? '공유된 화면 구경 중 · 주인이 풀기 시작하면 여기도 같이 움직여' : '따라가는 중 · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여')
+          : live.note || (live.src === 'shared' ? '공유된 화면 구경 중 · 주인이 풀기 시작하면 여기도 같이 움직여' : (live.auto ? '자동으로 따라가는 중' : '따라가는 중') + ' · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여')
       ),
       h('button', { class: 'btn small', id: 'live-off', type: 'button', onclick: () => setFollow(false) }, '끄기')
     );
@@ -4024,7 +4024,7 @@
     view.tab = 'practice';
     render();
   }
-  G.ui = { _liveBeat: liveBeat, _liveTune: (o) => { if (o && o.study != null) STUDY.ms = o.study; if (o && o.gap != null) STUDY.gap = o.gap; }, _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
+  G.ui = { _liveDbg: () => ({ on: live.on, auto: live.auto, obs: liveObs && { st: liveObs.st, t: liveObs.t, dev: liveObs.dev, tab: liveObs.tab }, now: Date.now(), touch: lastTouch, studying: studying(), declined: autoDeclined, autoOn: autoOn(), me: devInfo().id }), _liveBeat: liveBeat, _liveTune: (o) => { if (o && o.study != null) STUDY.ms = o.study; if (o && o.gap != null) STUDY.gap = o.gap; if (o && o.active != null) ACTIVE_MS = o.active; }, _remember: rememberView, _liveIdle: () => { lastTouch = 1; }, startKigeum, openLesson, openUnit, start, _view: view, _state: () => S, _next: nextQuestion, _setKgOnly: setKgOnly, _recentOk: recentConceptOk, _load, _answer: answer, _openLesson: openLesson, _openUnit: openUnit, _startDrill: startDrill, startExam, examPick, examGo, examSubmit, giveUp, startWeak };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(globalThis.GISA);

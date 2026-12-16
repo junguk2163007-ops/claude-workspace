@@ -2882,7 +2882,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await page.goto(FILE);
       await page.waitForSelector('#bar .tab');
       await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
-      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 1500 }));
+      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 1500, active: 300 }));
       return { ctx, page };
     };
     const A = await device({ width: 1280, height: 860 });
