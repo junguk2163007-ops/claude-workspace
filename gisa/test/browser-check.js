@@ -2592,7 +2592,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
   {
     const server = new Map();
     const errors = [];
-    const device = async (uid, owner, viewport) => {
+    const device = async (uid, owner, viewport, noUser) => {
       const ctx = await browser.newContext({ colorScheme: 'light', viewport });
       await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
       await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
@@ -2631,8 +2631,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
             },
           }),
         };
-        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => cfg.uid, isOwner: async () => cfg.owner } : null) };
-      }, { uid, owner });
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? (cfg.noUser ? null : { id: async () => cfg.uid, isOwner: async () => cfg.owner }) : null) };
+      }, { uid, owner, noUser: !!noUser });
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(FILE);
@@ -2656,12 +2656,22 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await v.waitForFunction(() => { const el = document.getElementById('live-banner'); return el && !el.hidden && el.textContent.includes('구경'); }, null, { timeout: 8000 });
     check(await v.isChecked('#watch-switch'), '링크로 들어온 다른 계정은 구경 스위치를 안 눌러도 바로 구경 모드(주인이 아직 화면을 안 열었으면 기다리는 안내)');
     await v.evaluate(() => GISA.ui._liveIdle());
+    // 내 계정 정보(user)가 아예 없는 링크 방문 계정도 구경할 수 있어야 함: 스위치가 켜지고 상태가 보임
+    const W = await device('', false, { width: 390, height: 800 }, true);
+    const w = W.page;
+    await w.click('#tab-settings');
+    await w.waitForFunction(() => { const el = document.getElementById('live-banner'); return el && !el.hidden && el.textContent.includes('구경'); }, null, { timeout: 8000 });
+    check((await w.isVisible('#watch-switch')) && !(await w.isDisabled('#watch-switch')) && (await w.$$('#follow-switch')).length === 0, '내 저장소가 없는 링크 방문 계정도 구경 스위치가 켜져 있고, 다른 기기용 스위치는 숨겨짐');
+    check((await w.textContent('#follow-diag')).includes('링크로 들어온 계정') && (await w.textContent('#follow-diag')).includes('데이터 ✓'), '설정에 연결 상태(데이터·계정·주인 여부)가 보임');
+    await w.evaluate(() => GISA.ui._liveIdle());
 
     // 주인이 화면을 바꾸면 구경하는 쪽이 따라감
     await o.click('#tab-practice');
     await o.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     await v.waitForFunction(() => GISA.ui._view.tab === 'practice' && GISA.ui._view.q && GISA.ui._view.q.key === 't:ohm-current#3', null, { timeout: 8000 });
     check(true, '주인이 연 문제가 다른 계정 화면에도 똑같이 열림');
+    await w.waitForFunction(() => GISA.ui._view.q && GISA.ui._view.q.key === 't:ohm-current#3', null, { timeout: 8000 });
+    check(true, '내 저장소가 없는 링크 방문 계정에도 똑같이 열림');
     const sd = server.get('watch/live');
     check(!!sd && sd.q === 't:ohm-current#3' && !('dn' in sd) && !('kg' in sd) && !('rq' in sd) && !('y' in sd), '공유 문서에는 화면 자리만 올라감(기기 이름·기출·기록 없음): ' + JSON.stringify(sd));
     // 주인이 답을 고르면 같이 보임
@@ -2682,6 +2692,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(errors.length === 0, '공유 구경 콘솔 오류: ' + errors.join(' | '));
     await O.ctx.close();
     await V.ctx.close();
+    await W.ctx.close();
   }
 
   // ── 2-17t. AI 선생님: 요일별 이름 7개, 요일별 사진(내가 고른 것만) ──

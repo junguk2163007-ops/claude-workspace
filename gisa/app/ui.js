@@ -538,7 +538,7 @@
   const FOLLOW_KEY = 'gisa-follow';
   let ACTIVE_MS = 8000;
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
-  const live = { on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
+  const live = { err: '', on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
   live.on = lsGet(FOLLOW_KEY) === true;
   // 따라갈 곳: 'self' = 내 계정의 다른 기기 / 'shared' = 주인이 공개한 화면(다른 계정으로 구경)
   const FOLLOW_SRC_KEY = 'gisa-follow-src';
@@ -682,7 +682,7 @@
         { class: 'live-text', id: 'live-text' },
         f
           ? (live.src === 'shared' ? '공유된 화면 구경 중 · ' : (live.auto ? '자동으로 따라가는 중 · ' : '따라가는 중 · ') + f.dn + ' · ') + (f.lbl || '화면')
-          : live.note || (live.src === 'shared' ? '공유된 화면 구경 중 · 주인이 풀기 시작하면 여기도 같이 움직여' : (live.auto ? '자동으로 따라가는 중' : '따라가는 중') + ' · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여')
+          : live.err && live.src === 'shared' ? '공유 화면을 읽지 못했어(' + live.err + ') · 로그인 상태와 링크를 확인해 줘' : live.note || (live.src === 'shared' ? '공유된 화면 구경 중 · 주인이 풀기 시작하면 여기도 같이 움직여' : (live.auto ? '자동으로 따라가는 중' : '따라가는 중') + ' · 다른 기기에서 화면이 바뀌면 여기도 같이 움직여')
       ),
       h('button', { class: 'btn small', id: 'live-off', type: 'button', onclick: () => setFollow(false) }, '끄기')
     );
@@ -823,6 +823,11 @@
     paintLive();
     if (view.tab === 'settings') render();
   }
+  function liveErr(e) {
+    live.err = String((e && (e.code || e.message)) || '오류').slice(0, 60);
+    if (live.on && live.src === 'shared') paintLive();
+    if (view.tab === 'settings') render();
+  }
   function liveStart() {
     liveStop();
     if (!live.on && !autoOn()) return;
@@ -842,6 +847,7 @@
     const onData = (snap) => {
       try {
         const d = snap && snap.exists ? snap.data() : null;
+        live.err = '';
         const init = first;
         first = false;
         if (!d && live.on && live.src === 'shared') {
@@ -861,12 +867,12 @@
     };
     if (typeof doc.onSnapshot === 'function') {
       try {
-        live.unsub = doc.onSnapshot(onData, () => {});
+        live.unsub = doc.onSnapshot(onData, (e) => liveErr(e));
       } catch (e) {
         live.unsub = null;
       }
     }
-    const poll = () => Promise.resolve().then(() => doc.get()).then(onData).catch(() => {});
+    const poll = () => Promise.resolve().then(() => doc.get()).then(onData).catch((e) => liveErr(e));
     poll();
     live.poll = setInterval(poll, live.on ? (live.unsub ? 20000 : 3000) : live.unsub ? 30000 : 15000); // 실시간 구독이 안 되면 따라가는 중엔 3초, 지켜보기만 할 땐 15초마다 확인
   }
@@ -949,12 +955,15 @@
   function renderFollowSettings(root) {
     const canUse = !!(G.sync && G.sync.available && G.sync.available());
     const isOwner = !!(G.sync && G.sync.isOwner && G.sync.isOwner());
-    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '다른 기기 따라가기'));
+    const notOwner = !!(G.sync && G.sync.notOwner && G.sync.notOwner()); // 링크로 들어온 다른 계정
+    const canWatch = !!(G.sync && G.sync.docAt && G.sync.docAt(SHARE_PATH)); // 공유 화면 읽기는 내 저장소가 없어도 됨
+    const dg = G.sync && G.sync.diag ? G.sync.diag() : { db: false, user: false, id: false, err: '' };
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, notOwner ? '공유된 학습 화면 구경' : '다른 기기 따라가기'));
     root.appendChild(
       h(
         'div',
         { class: 'rows' },
-        h(
+        notOwner ? null : h(
           'label',
           { class: 'switch field', for: 'follow-switch' },
           h('input', { type: 'checkbox', id: 'follow-switch', checked: live.on && live.src === 'self', disabled: !canUse, onchange: (e) => setFollow(e.target.checked, 'self') }),
@@ -966,8 +975,8 @@
             h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면(밝게·어둡게 테마 포함)으로 옮겨 가. 이 기기를 직접 만지는 동안(약 8초)은 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
           )
         ),
-        h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.'),
-        h(
+        notOwner ? null : h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.'),
+        notOwner ? null : h(
           'label',
           { class: 'switch field', for: 'autofollow-switch' },
           h('input', { type: 'checkbox', id: 'autofollow-switch', checked: autoOn(), disabled: !canUse, onchange: (e) => { lsSet(AUTO_KEY, e.target.checked); autoDeclined = false; if (!e.target.checked && live.auto) autoEnd(''); else liveStart(); if (view.tab === 'settings') render(); } }),
@@ -976,7 +985,7 @@
         h(
           'label',
           { class: 'switch field', for: 'watch-switch' },
-          h('input', { type: 'checkbox', id: 'watch-switch', checked: live.on && live.src === 'shared', disabled: !canUse, onchange: (e) => setFollow(e.target.checked, 'shared') }),
+          h('input', { type: 'checkbox', id: 'watch-switch', checked: live.on && live.src === 'shared', disabled: !canWatch, onchange: (e) => setFollow(e.target.checked, 'shared') }),
           h(
             'span',
             null,
@@ -985,7 +994,8 @@
             h('span', { class: 'muted small' }, '이 링크의 주인이 공개 중이면(기본), 링크로 들어와 claude.ai에 로그인한 계정은 아무 설정 없이 바로 그 사람이 보는 개념·문제 화면을 따라가며 구경해. 여기서 끄면 이 기기에서는 다시 자동으로 켜지지 않아. 로그인하지 않으면 볼 수 없어.')
           )
         ),
-        h(
+        h('p', { class: 'small muted', id: 'follow-diag' }, '연결 상태: 데이터 ' + (dg.db ? '✓' : '✗') + ' · 계정 확인 ' + (dg.user ? '✓' : '✗') + ' · 내 저장소 ' + (dg.id ? '✓' : '✗') + ' · ' + (isOwner ? '이 링크의 주인 계정' : notOwner ? '링크로 들어온 계정(구경만 가능)' : '주인 여부 확인 중') + (live.err ? ' · 읽기 오류: ' + live.err : '') + (dg.err ? ' · 연결 오류: ' + dg.err : '') + (canWatch ? '' : ' · 로그인한 claude.ai 에서 열어야 구경할 수 있어')),
+        notOwner ? null : h(
           'label',
           { class: 'switch field', for: 'share-switch' },
           h('input', { type: 'checkbox', id: 'share-switch', checked: share.on && isOwner, disabled: !canUse || !isOwner, onchange: (e) => setShare(e.target.checked) }),

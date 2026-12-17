@@ -103,6 +103,7 @@
   let dbHandle = null;
   let userId = null;
   let owner = null; // 이 앱(링크)을 만든 계정으로 열었나: true 주인 / false 링크로 들어온 다른 계정 / null 모름
+  const diag = { db: false, user: false, id: false, err: '' }; // 설정 화면에서 어디까지 연결됐는지 보여 주려고
   // 계정과 상관없이 공유되는 문서(예: 'watch/live'). 못 쓰는 환경이면 null
   const docAt = (path) => (dbHandle ? dbHandle.doc(path) : null);
   // 이 사용자만 보는 작은 문서(예: 보던 화면). 못 쓰는 환경이면 null
@@ -147,18 +148,23 @@
     try {
       if (typeof window === 'undefined' || !window.claude || typeof window.claude.use !== 'function') return set('unavailable');
       const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      diag.db = !!db;
+      diag.user = !!user;
       if (!db) return set('unavailable');
       dbHandle = db; // 내 계정 정보가 없어도(링크로 들어온 다른 계정) 공유 화면은 읽을 수 있게 먼저 잡아 둔다
       try {
-        owner = user && typeof user.isOwner === 'function' ? !!(await user.isOwner()) : null;
+        // user 가 없으면(링크로 들어온 계정 등) 문서 설명대로 "주인이 아님"으로 본다
+        owner = user ? (typeof user.isOwner === 'function' ? !!(await user.isOwner()) : null) : false;
       } catch (e) {
         owner = null;
       }
       const id = user ? await user.id() : null;
+      diag.id = !!id;
       if (!id) return set('unavailable');
       ref = db.doc('data/users/' + id + '/save');
       userId = id;
     } catch (e) {
+      diag.err = String((e && (e.code || e.message)) || e).slice(0, 60);
       return set('unavailable');
     }
     if (!enabled()) {
@@ -183,5 +189,5 @@
     else set('off');
   }
 
-  G.sync = { userDoc, docAt, isOwner: () => owner === true, notOwner: () => owner === false, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
+  G.sync = { userDoc, docAt, isOwner: () => owner === true, notOwner: () => owner === false, diag: () => diag, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
 })(globalThis.GISA);
