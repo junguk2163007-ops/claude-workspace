@@ -569,7 +569,7 @@
   const AUTO_KEY = 'gisa-autofollow'; // 다른 기기에서 오래 공부하면 자동으로 따라가기(기기별, 기본 켜짐)
   const autoOn = () => lsGet(AUTO_KEY) !== false;
   let autoDeclined = false; // 자동으로 따라가던 걸 내가 직접 끄면 이번 접속 동안은 다시 자동으로 켜지 않음
-  const AUTO_FRESH_MS = 3 * 60 * 1000; // 이보다 오래 전에 올라온 공부 중 표시는 무시
+  const AUTO_FRESH_MS = 60 * 1000; // 상대가 이 시간 안에 화면을 바꿨을 때만 자동으로 따라감
   const AUTO_STALE_MS = 10 * 60 * 1000; // 자동으로 따라가는 중에 이만큼 상대 소식이 없으면 자동으로 끔
   // 지금 이 기기에 실제로 보이는 밝기('dark' | 'light')
   const effTheme = () => {
@@ -796,16 +796,16 @@
   let liveObs = null; // 따라가는 중이 아닐 때 마지막으로 본 상대 기기의 화면 문서
   // 따라가는 중이 아닐 때 상대 기기의 "공부 중" 표시를 보고 자동으로 따라가기를 켠다
   function liveObserve(d) {
-    if (live.on || autoDeclined || !autoOn() || !d || typeof d !== 'object' || !d.st || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
+    if (live.on || autoDeclined || !autoOn() || !d || typeof d !== 'object' || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
     if (d.dev === devInfo().id || Date.now() - (d.t || 0) > AUTO_FRESH_MS) return;
-    if (studying() || Date.now() - lastTouch < STUDY.ms) return; // 이 기기를 5분 안에 만졌으면(쓰는 중이면) 자동으로 켜지 않음
+    if (Date.now() - lastTouch < ACTIVE_MS) return; // 이 기기를 방금 만지고 있으면 끌고 가지 않음
     live.on = true; // 저장하지 않는 임시 켜짐(새로고침하면 사라짐)
     live.auto = true;
     live.src = 'self';
     live.seen = '';
     live.theme = null;
     live.seenAt = Date.now();
-    toast((d.dn || '다른 기기') + '에서 5분 넘게 공부 중이라 자동으로 따라가요. 그만하려면 위 띠의 "끄기"를 눌러.');
+    toast((d.dn || '다른 기기') + '에서 화면을 바꿔서 자동으로 따라가요. 그만하려면 위 띠의 "끄기"를 눌러.');
     liveStart();
     liveApply(d, false);
     paintLive();
@@ -894,7 +894,7 @@
       rememberView();
     }
     if (live.on && live.auto && Date.now() - live.seenAt > AUTO_STALE_MS) autoEnd('다른 기기에서 공부가 멈춘 것 같아서 자동 따라가기를 껐어.');
-    else if (!live.on && liveObs) liveObserve(liveObs); // 이 기기를 5분 넘게 안 만진 상태가 됐으면 지금이라도 따라감
+    else if (!live.on && liveObs) liveObserve(liveObs); // 방금 만지던 기기가 잠잠해졌으면 지금이라도 따라감
   }
   setInterval(liveBeat, 20000);
   let lastStudying = false;
@@ -986,7 +986,7 @@
           'label',
           { class: 'switch field', for: 'autofollow-switch' },
           h('input', { type: 'checkbox', id: 'autofollow-switch', checked: autoOn(), disabled: !canUse, onchange: (e) => { lsSet(AUTO_KEY, e.target.checked); autoDeclined = false; if (!e.target.checked && live.auto) autoEnd(''); else liveStart(); if (view.tab === 'settings') render(); } }),
-          h('span', null, h('strong', null, '다른 기기에서 5분 넘게 공부하면 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '한 기기에서 조작이 5분 넘게 이어지면(단순 테스트가 아니라 실제 공부로 보고) 이 기기가 알아서 그 화면을 따라가. 이 기기를 5분 넘게 안 만졌을 때만 켜지고, 만지고 있는 기기는 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번에는 멈춰. 기기마다 따로 켜고 꺼.'))
+          h('span', null, h('strong', null, '다른 기기를 만지면 바로 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '같은 계정의 다른 기기에서 화면을 바꾸면 이 기기가 스위치를 켜지 않아도 바로 그 화면을 따라가. 이 기기를 방금 만지고 있으면 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번 접속 동안은 다시 켜지지 않아. 기기마다 따로 켜고 꺼.'))
         ),
         h(
           'label',

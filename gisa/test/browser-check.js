@@ -2842,7 +2842,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
-  // ── 2-5a. 한 기기에서 5분 넘게 조작하면(시험에서는 1.2초로 줄임) 다른 기기가 자동으로 따라감 ──
+  // ── 2-5a. 한 기기에서 화면을 바꾸면 다른 기기가 바로 자동으로 따라감(방금 만진 기기는 제외) ──
   {
     const server = new Map();
     const uid = 'u-auto';
@@ -2884,7 +2884,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await page.goto(FILE);
       await page.waitForSelector('#bar .tab');
       await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
-      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 1500, active: 300 }));
+      await page.evaluate(() => GISA.ui._liveTune({ study: 1200, gap: 1500, active: 1500 }));
       return { ctx, page };
     };
     const A = await device({ width: 1280, height: 860 });
@@ -2893,32 +2893,21 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const b = B.page;
     await b.evaluate(() => GISA.ui._liveIdle());
     await b.click('#tab-settings');
-    check((await b.isChecked('#autofollow-switch')), '설정에 "5분 넘게 공부하면 자동으로 따라가기" 스위치(기본 켜짐)');
+    check((await b.isChecked('#autofollow-switch')), '설정에 "다른 기기를 만지면 바로 자동으로 따라가기" 스위치(기본 켜짐)');
     await b.evaluate(() => GISA.ui._liveIdle());
     const banner = () => b.evaluate(() => { const el = document.getElementById('live-banner'); return el && !el.hidden ? el.textContent : ''; });
 
-    // 짧은 조작(단순 테스트)은 따라가지 않음
+    // 방금 만지고 있는 기기는 끌려가지 않음
+    await b.click('#tab-settings');
     await a.click('#tab-practice');
-    await a.click('#tab-learn');
-    await b.waitForTimeout(1200);
-    check((await banner()) === '' && (await b.evaluate(() => GISA.ui._view.tab)) === 'settings', '짧게 만져 보는 것만으로는 다른 기기가 따라가지 않음');
-    await a.waitForTimeout(3400); // 조작이 끊겨서 "공부 중" 기록이 초기화됨
-
-    // 조작을 계속 이어 가면(공부 중) 자동으로 따라감
-    await a.click('#tab-practice');
-    for (let i = 0; i < 7; i++) {
-      await a.keyboard.press('Shift');
-      await a.waitForTimeout(250);
-    }
-    await b.click('#tab-settings'); // 따라갈 기기를 방금 만짐(= 쓰는 중)
-    await a.click('#tab-learn');
-    await b.waitForTimeout(600);
-    check((await banner()) === '' && (await b.evaluate(() => GISA.ui._view.tab)) === 'settings', '방금 만진 기기는 상대가 공부 중이어도 자동으로 켜지지 않음(안 만진 지 5분 안 됐을 때)');
-    await b.waitForTimeout(1000); // 시험에서는 5분을 1.2초로 줄임: 이제 안 만진 지 충분히 지남
+    await b.waitForTimeout(700);
+    check((await banner()) === '' && (await b.evaluate(() => GISA.ui._view.tab)) === 'settings', '방금 만진 기기는 상대가 화면을 바꿔도 자동으로 켜지지 않음');
+    // 잠잠해지면(시험에서는 1.5초) 상대 화면을 바로 따라감
+    await b.waitForTimeout(1100);
     await b.evaluate(() => GISA.ui._liveBeat());
     await b.waitForFunction(() => { const el = document.getElementById('live-banner'); return el && !el.hidden && el.textContent.includes('자동으로'); }, null, { timeout: 10000 });
-    check((await b.evaluate(() => GISA.ui._view.tab)) === 'learn', '한 기기에서 조작이 오래 이어지고 이 기기를 한동안 안 만졌으면 자동으로 따라가기를 켜고 같은 화면으로 감');
-    check((await banner()).includes('PC') || (await banner()).includes('자동으로 따라가는 중'), '띠에 "자동으로 따라가는 중"이 보임');
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'practice', '다른 기기에서 화면을 바꾸면 스위치 없이 바로 자동으로 따라가기를 켜고 같은 화면으로 감');
+    check((await banner()).includes('자동으로 따라가는 중'), '띠에 "자동으로 따라가는 중"이 보임');
     check((await b.evaluate(() => localStorage.getItem('gisa-follow'))) !== 'true', '자동으로 켜진 건 저장하지 않음(새로고침하면 원래대로)');
     // 직접 끄면 이번 접속 동안은 다시 자동으로 켜지지 않음
     await b.click('#live-off');
