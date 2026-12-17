@@ -547,7 +547,7 @@
   // 기출 보관함 내용·기록·기기 이름은 올리지 않고, 화면 자리(탭·개념·문제·고른 답)만 올린다.
   const SHARE_KEY = 'gisa-share';
   const SHARE_PATH = 'watch/live';
-  const share = { on: lsGet(SHARE_KEY) === true };
+  const share = { on: lsGet(SHARE_KEY) !== false }; // 주인 계정은 기본으로 공개(끄지 않는 한). 주인이 아니면 아무 일도 안 함
   let lastTouch = 0; // 이 기기를 마지막으로 만진 시각(0 = 아직 안 만짐)
   let liveApplying = false;
   // "공부 중" 판단: 조작이 GAP 이상 끊기지 않고 STUDY 이상 이어지면(기본 5분) 단순 테스트가 아니라 실제 공부로 본다.
@@ -642,7 +642,7 @@
   }
   function paintShare() {
     let el = document.getElementById('share-banner');
-    if (!share.on) {
+    if (!share.on || !(G.sync && G.sync.isOwner && G.sync.isOwner())) {
       if (el) el.hidden = true;
       return;
     }
@@ -656,7 +656,7 @@
     el.textContent = '';
     el.append(
       h('span', { class: 'live-dot', 'aria-hidden': 'true' }),
-      h('span', { class: 'live-text', id: 'share-text' }, '내 학습 화면 공개 중 · 링크로 들어와 로그인한 사람이 구경할 수 있어'),
+      h('span', { class: 'live-text', id: 'share-text' }, '내 학습 화면 공개 중 · 링크로 들어와 로그인한 사람은 바로 구경할 수 있어'),
       h('button', { class: 'btn small', id: 'share-off', type: 'button', onclick: () => setShare(false) }, '끄기')
     );
   }
@@ -811,6 +811,22 @@
     paintLive();
     if (view.tab === 'settings') render();
   }
+  // 이 링크의 주인이 아닌 계정(링크로 들어와 로그인한 사람)은 아무 설정 없이 바로 주인의 화면을 구경한다(끄면 이 기기에서는 다시 안 켬)
+  let watchAutoTried = false;
+  function maybeAutoWatch() {
+    if (watchAutoTried || live.on || lsGet('gisa-watch-off') === true) return;
+    if (!(G.sync && G.sync.notOwner && G.sync.notOwner()) || !(G.sync.docAt && G.sync.docAt(SHARE_PATH))) return;
+    watchAutoTried = true;
+    live.on = true; // 저장하지 않는 임시 켜짐
+    live.auto = true;
+    live.src = 'shared';
+    live.seen = '';
+    live.theme = null;
+    live.seenAt = Date.now();
+    liveStart();
+    paintLive();
+    if (view.tab === 'settings') render();
+  }
   function autoEnd(msg) {
     live.on = false;
     live.auto = false;
@@ -883,6 +899,8 @@
   setInterval(liveBeat, 20000);
   let lastStudying = false;
   function setFollow(on, src) {
+    if (!on && live.auto && live.src === 'shared') lsSet('gisa-watch-off', true); // 구경을 직접 끄면 이 기기에서는 다시 자동으로 켜지 않음
+    if (on && src === 'shared') lsSet('gisa-watch-off', false);
     if (!on && live.auto) autoDeclined = true; // 자동으로 따라가던 걸 내가 직접 끔 → 이번 접속 동안은 다시 자동으로 켜지 않음
     live.auto = false;
     live.on = !!on;
@@ -979,7 +997,7 @@
             null,
             h('strong', null, '공유된 학습 화면 구경하기 (다른 계정으로)'),
             h('br'),
-            h('span', { class: 'muted small' }, '이 링크의 주인이 "내 학습 화면 공개"를 켜 두면, 링크로 들어와 로그인한 계정에서 그 사람이 보는 개념·문제 화면을 그대로 따라가며 구경할 수 있어. 구경하는 동안 이 계정의 기록은 따로 쌓여.')
+            h('span', { class: 'muted small' }, '이 링크의 주인이 공개 중이면(기본), 링크로 들어와 claude.ai에 로그인한 계정은 아무 설정 없이 바로 그 사람이 보는 개념·문제 화면을 따라가며 구경해. 여기서 끄면 이 기기에서는 다시 자동으로 켜지지 않아. 로그인하지 않으면 볼 수 없어.')
           )
         ),
         h(
@@ -991,7 +1009,7 @@
             null,
             h('strong', null, '내 학습 화면 공개 (링크로 다른 계정에서 구경)'),
             h('br'),
-            h('span', { class: 'muted small' }, isOwner ? '켜면 이 링크를 알고 claude.ai에 로그인한 누구나 내가 보는 개념·문제 화면(탭·개념·문제·고른 답)을 볼 수 있어. 정답 수 같은 기록과 기출 보관함 내용은 올라가지 않아. 끄면 공유한 화면이 지워져. 켜고 끄는 건 이 기기에서만 적용돼.' : '이 링크를 만든 계정으로 열었을 때만 켤 수 있어(지금은 구경만 가능).')
+            h('span', { class: 'muted small' }, isOwner ? '기본으로 켜져 있어. 이 링크를 알고 claude.ai에 로그인한 누구나 내가 보는 개념·문제 화면(탭·개념·문제·고른 답)을 바로 볼 수 있어. 정답 수 같은 기록과 기출 보관함 내용은 올라가지 않아. 끄면 공유한 화면이 지워져. 켜고 끄는 건 이 기기에서만 적용돼.' : '이 링크를 만든 계정으로 열었을 때만 켤 수 있어(지금은 구경만 가능).')
           )
         )
       )
@@ -3998,6 +4016,8 @@
         },
         onStatus() {
           paintSyncDot();
+          paintShare(); // 주인 여부가 정해지면 "공개 중" 띠를 맞춰 보여 줌
+          maybeAutoWatch();
           if (view.tab === 'settings') render();
         },
       });

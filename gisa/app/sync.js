@@ -102,7 +102,7 @@
 
   let dbHandle = null;
   let userId = null;
-  let owner = false; // 이 앱(링크)을 만든 계정으로 열었나 — 공유 화면은 주인만 켤 수 있음
+  let owner = null; // 이 앱(링크)을 만든 계정으로 열었나: true 주인 / false 링크로 들어온 다른 계정 / null 모름
   // 계정과 상관없이 공유되는 문서(예: 'watch/live'). 못 쓰는 환경이면 null
   const docAt = (path) => (dbHandle ? dbHandle.doc(path) : null);
   // 이 사용자만 보는 작은 문서(예: 보던 화면). 못 쓰는 환경이면 null
@@ -147,17 +147,17 @@
     try {
       if (typeof window === 'undefined' || !window.claude || typeof window.claude.use !== 'function') return set('unavailable');
       const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
-      if (!db || !user) return set('unavailable');
-      const id = await user.id();
+      if (!db) return set('unavailable');
+      dbHandle = db; // 내 계정 정보가 없어도(링크로 들어온 다른 계정) 공유 화면은 읽을 수 있게 먼저 잡아 둔다
+      try {
+        owner = user && typeof user.isOwner === 'function' ? !!(await user.isOwner()) : null;
+      } catch (e) {
+        owner = null;
+      }
+      const id = user ? await user.id() : null;
       if (!id) return set('unavailable');
       ref = db.doc('data/users/' + id + '/save');
-      dbHandle = db;
       userId = id;
-      try {
-        owner = !!(user.isOwner && (await user.isOwner()));
-      } catch (e) {
-        owner = false;
-      }
     } catch (e) {
       return set('unavailable');
     }
@@ -183,5 +183,5 @@
     else set('off');
   }
 
-  G.sync = { userDoc, docAt, isOwner: () => owner, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
+  G.sync = { userDoc, docAt, isOwner: () => owner === true, notOwner: () => owner === false, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
 })(globalThis.GISA);

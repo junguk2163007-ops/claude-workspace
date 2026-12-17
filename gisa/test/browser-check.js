@@ -2647,15 +2647,15 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
 
     // 주인이 아닌 계정은 공개를 못 켬, 구경 스위치는 쓸 수 있음
     await v.click('#tab-settings');
-    check((await v.isDisabled('#share-switch')) && !(await v.isDisabled('#watch-switch')), '주인이 아닌 계정: 공개 스위치는 못 켜고, 구경 스위치는 켤 수 있음');
-    // 주인이 공개 켜기
+    check(await v.isDisabled('#share-switch'), '주인이 아닌 계정: 공개 스위치는 못 켬');
+    // 주인은 아무것도 안 해도 기본으로 공개 중
     await o.click('#tab-settings');
-    check(!(await o.isDisabled('#share-switch')), '주인 계정: 공개 스위치를 켤 수 있음');
-    await o.click('#share-switch');
-    check(await o.isVisible('#share-banner'), '공개를 켜면 "공개 중" 띠가 보임');
-    // 다른 계정이 구경 켜기
-    await v.click('#watch-switch');
-    check((await v.textContent('#live-banner')).includes('구경'), '구경을 켜면 "구경" 띠(주인이 아직 화면을 안 열었으면 기다리는 안내)');
+    check((await o.isChecked('#share-switch')) && !(await o.isDisabled('#share-switch')), '주인 계정: 공개 스위치가 기본으로 켜져 있음');
+    await o.waitForSelector('#share-banner', { state: 'visible' });
+    check(true, '주인은 설정을 안 만져도 "공개 중" 띠가 보임');
+    // 링크로 들어온 다른 계정은 아무 설정 없이 바로 구경
+    await v.waitForFunction(() => { const el = document.getElementById('live-banner'); return el && !el.hidden && el.textContent.includes('구경'); }, null, { timeout: 8000 });
+    check(await v.isChecked('#watch-switch'), '링크로 들어온 다른 계정은 구경 스위치를 안 눌러도 바로 구경 모드(주인이 아직 화면을 안 열었으면 기다리는 안내)');
     await v.evaluate(() => GISA.ui._liveIdle());
 
     // 주인이 화면을 바꾸면 구경하는 쪽이 따라감
@@ -2677,6 +2677,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await o.click('#share-off');
     await v.waitForFunction(() => document.getElementById('live-text').textContent.includes('아직 공유된 화면이 없어'), null, { timeout: 8000 });
     check(!server.has('watch/live') && !(await o.isVisible('#share-banner')), '주인이 끄면 공유 화면이 지워지고 구경하는 쪽에 안내가 뜸');
+    await v.click('#live-off');
+    check((await v.evaluate(() => localStorage.getItem('gisa-watch-off'))) === 'true', '구경을 직접 끄면 이 기기에서는 다시 자동으로 켜지지 않게 기억함');
     check(errors.length === 0, '공유 구경 콘솔 오류: ' + errors.join(' | '));
     await O.ctx.close();
     await V.ctx.close();
