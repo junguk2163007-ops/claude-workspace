@@ -640,25 +640,10 @@
       .then(() => sd.set(shareBody(o)))
       .catch(() => {});
   }
+  // "공개 중" 안내는 화면 위에 띄우지 않고 설정 화면의 스위치에서만 보여 준다(예전 띠가 남아 있으면 지운다)
   function paintShare() {
-    let el = document.getElementById('share-banner');
-    if (!share.on || !(G.sync && G.sync.isOwner && G.sync.isOwner())) {
-      if (el) el.hidden = true;
-      return;
-    }
-    if (!el) {
-      el = h('div', { class: 'live-banner share-banner', id: 'share-banner', role: 'status' });
-      const bar = document.getElementById('bar');
-      if (bar && bar.parentNode) bar.parentNode.insertBefore(el, bar.nextSibling);
-      else document.body.appendChild(el);
-    }
-    el.hidden = false;
-    el.textContent = '';
-    el.append(
-      h('span', { class: 'live-dot', 'aria-hidden': 'true' }),
-      h('span', { class: 'live-text', id: 'share-text' }, '내 학습 화면 공개 중 · 링크로 들어와 로그인한 사람은 바로 구경할 수 있어'),
-      h('button', { class: 'btn small', id: 'share-off', type: 'button', onclick: () => setShare(false) }, '끄기')
-    );
+    const el = document.getElementById('share-banner');
+    if (el) el.remove();
   }
   function setShare(on) {
     on = !!on && !!(G.sync && G.sync.isOwner && G.sync.isOwner());
