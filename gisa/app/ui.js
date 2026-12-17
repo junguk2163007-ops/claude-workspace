@@ -538,7 +538,7 @@
   const FOLLOW_KEY = 'gisa-follow';
   let ACTIVE_MS = 8000;
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
-  const live = { err: '', on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
+  const live = { lagMs: -1, err: '', on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
   live.on = lsGet(FOLLOW_KEY) === true;
   // 따라갈 곳: 'self' = 내 계정의 다른 기기 / 'shared' = 주인이 공개한 화면(다른 계정으로 구경)
   const FOLLOW_SRC_KEY = 'gisa-follow-src';
@@ -582,6 +582,8 @@
 
   let liveTimer = null;
   let liveWritten = '';
+  let lastLiveWrite = 0;
+  const LIVE_MIN_GAP = 250;
   function liveSave(rec) {
     if (!lastTouch || liveApplying || booting || restoring) return;
     if (!G.sync || !G.sync.userDoc || S.settings.syncOn === false) return;
@@ -605,13 +607,15 @@
     const key = liveKey(o);
     if (key === liveWritten) return;
     clearTimeout(liveTimer);
+    const wait = Math.max(0, LIVE_MIN_GAP - (Date.now() - lastLiveWrite)); // 오래 쉬었으면 바로, 연달아 바꾸면 조금 묶어서
     liveTimer = setTimeout(() => {
       liveWritten = key;
+      lastLiveWrite = Date.now();
       Promise.resolve()
         .then(() => doc.set(Object.assign(o, { t: Date.now() })))
         .catch(() => (liveWritten = ''));
       shareWrite(o);
-    }, 500);
+    }, wait);
   }
   function shareBody(o) {
     const kg = !!o.kg; // 기출 보관함 문제는 내용이 내 브라우저에만 있어서 공유하지 않고 "기출 CBT 반복" 자리만 알린다
@@ -710,6 +714,7 @@
     if (key === live.seen) return;
     live.seen = key;
     live.seenAt = Date.now();
+    if (d.t) live.lagMs = Math.max(0, Date.now() - d.t); // 상대가 올린 시각 → 이 기기가 받은 시각(두 기기 시계가 맞으면 거의 정확)
     if (initial ? Date.now() - (d.t || 0) > LIVE_FRESH_MS : Date.now() - lastTouch < ACTIVE_MS) return; // 최근 것이 아니거나, 내가 지금 이 기기를 쓰는 중
     live.from = { dn: d.dn || '다른 기기', lbl: d.lbl || '', at: Date.now() };
     live.note = '';
@@ -872,9 +877,9 @@
         live.unsub = null;
       }
     }
-    const poll = () => Promise.resolve().then(() => doc.get()).then(onData).catch((e) => liveErr(e));
+    const poll = () => (document.hidden ? Promise.resolve() : Promise.resolve().then(() => doc.get()).then(onData).catch((e) => liveErr(e)));
     poll();
-    live.poll = setInterval(poll, live.on ? (live.unsub ? 20000 : 3000) : live.unsub ? 30000 : 15000); // 실시간 구독이 안 되면 따라가는 중엔 3초, 지켜보기만 할 땐 15초마다 확인
+    live.poll = setInterval(poll, live.on ? 1500 : 3000); // 따라가는 중엔 1.5초, 지켜보기만 할 땐 3초마다 확인(실시간 구독과 함께 씀)
   }
   // 20초마다: 내 "공부 중" 표시가 바뀌었으면 올리고, 자동으로 따라가는 중에 상대 소식이 오래 끊겼으면 자동으로 끈다
   function liveBeat() {
@@ -994,7 +999,7 @@
             h('span', { class: 'muted small' }, '이 링크의 주인이 공개 중이면(기본), 링크로 들어와 claude.ai에 로그인한 계정은 아무 설정 없이 바로 그 사람이 보는 개념·문제 화면을 따라가며 구경해. 여기서 끄면 이 기기에서는 다시 자동으로 켜지지 않아. 로그인하지 않으면 볼 수 없어.')
           )
         ),
-        h('p', { class: 'small muted', id: 'follow-diag' }, '연결 상태: 데이터 ' + (dg.db || dg.wdb ? '✓' : '✗') + ' · 계정 확인 ' + (dg.user ? '✓' : '✗') + ' · 내 저장소 ' + (dg.id ? '✓' : '✗') + ' · ' + (isOwner ? '이 링크의 주인 계정' : notOwner ? '링크로 들어온 계정(구경만 가능)' : '주인 여부 확인 중') + (live.err ? ' · 읽기 오류: ' + live.err : '') + (dg.err ? ' · 연결 오류: ' + dg.err : '') + (canWatch ? '' : ' · 로그인한 claude.ai 에서 열어야 구경할 수 있어')),
+        h('p', { class: 'small muted', id: 'follow-diag' }, '연결 상태: 데이터 ' + (dg.db || dg.wdb ? '✓' : '✗') + ' · 계정 확인 ' + (dg.user ? '✓' : '✗') + ' · 내 저장소 ' + (dg.id ? '✓' : '✗') + ' · ' + (isOwner ? '이 링크의 주인 계정' : notOwner ? '링크로 들어온 계정(구경만 가능)' : '주인 여부 확인 중') + (live.lagMs >= 0 ? ' · 마지막 반응 지연 약 ' + (live.lagMs / 1000).toFixed(1) + '초' : '') + (live.unsub ? ' · 실시간 구독 사용 중' : '') + (live.err ? ' · 읽기 오류: ' + live.err : '') + (dg.err ? ' · 연결 오류: ' + dg.err : '') + (canWatch ? '' : ' · 로그인한 claude.ai 에서 열어야 구경할 수 있어')),
         notOwner ? null : h(
           'label',
           { class: 'switch field', for: 'share-switch' },
