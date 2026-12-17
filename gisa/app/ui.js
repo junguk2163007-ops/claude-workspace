@@ -886,7 +886,7 @@
   function setFollow(on, src) {
     if (!on && live.auto && live.src === 'shared') lsSet('gisa-watch-off', true); // 구경을 직접 끄면 이 기기에서는 다시 자동으로 켜지 않음
     if (on && src === 'shared') lsSet('gisa-watch-off', false);
-    if (!on && live.auto) autoDeclined = true; // 자동으로 따라가던 걸 내가 직접 끔 → 이번 접속 동안은 다시 자동으로 켜지 않음
+    if (!on) autoDeclined = true; // 따라가기를 내가 직접 끔(자동으로 켜진 것이든 내가 켠 것이든) → 이번 접속 동안은 다시 자동으로 켜지 않음
     live.auto = false;
     live.on = !!on;
     if (src === 'self' || src === 'shared') {

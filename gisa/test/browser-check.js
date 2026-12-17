@@ -2914,9 +2914,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await banner()) === '', '끄기를 누르면 자동 따라가기가 멈춤');
     await b.evaluate(() => GISA.ui._liveIdle());
     await a.click('#tab-today');
-    await a.click('#tab-practice');
+    await a.click('#tab-learn');
     await b.waitForTimeout(1500);
-    check((await b.evaluate(() => GISA.ui._view.tab)) === 'learn' && (await banner()) === '', '직접 끈 뒤에는 상대가 계속 공부해도 다시 자동으로 켜지지 않음');
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'practice' && (await banner()) === '', '직접 끈 뒤에는 상대가 계속 공부해도 다시 자동으로 켜지지 않음');
     check(errors.length === 0, '자동 따라가기 콘솔 오류: ' + errors.join(' | '));
     await A.ctx.close();
     await B.ctx.close();
