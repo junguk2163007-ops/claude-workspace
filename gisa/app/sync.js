@@ -105,7 +105,28 @@
   let owner = null; // 이 앱(링크)을 만든 계정으로 열었나: true 주인 / false 링크로 들어온 다른 계정 / null 모름
   const diag = { db: false, user: false, id: false, err: '' }; // 설정 화면에서 어디까지 연결됐는지 보여 주려고
   // 계정과 상관없이 공유되는 문서(예: 'watch/live'). 못 쓰는 환경이면 null
-  const docAt = (path) => (dbHandle ? dbHandle.doc(path) : null);
+  // 구경 전용 연결: 내 기록 동기화(init)와 따로 db 와 "주인 여부"를 알아내서, 동기화가 느리거나 실패해도 공유 화면은 읽을 수 있게 한다
+  let watchDb = null;
+  let vOwner = null;
+  const docAt = (path) => {
+    const d = dbHandle || watchDb;
+    return d ? d.doc(path) : null;
+  };
+  async function watchBoot() {
+    try {
+      if (typeof window === 'undefined' || !window.claude || typeof window.claude.use !== 'function') return;
+      const race = (p, ms) => Promise.race([Promise.resolve(p), new Promise((r) => setTimeout(() => r(undefined), ms))]);
+      const db = await race(window.claude.use('db'), 8000);
+      diag.wdb = !!db;
+      if (!db) return;
+      watchDb = db;
+      const user = await race(window.claude.use('user'), 8000);
+      if (user === undefined) return; // 시간 안에 못 알아냄: 주인 여부 모름
+      vOwner = user && typeof user.isOwner === 'function' ? !!(await race(user.isOwner(), 5000)) : user ? null : false;
+    } catch (e) {
+      diag.err = String((e && (e.code || e.message)) || e).slice(0, 60);
+    }
+  }
   // 이 사용자만 보는 작은 문서(예: 보던 화면). 못 쓰는 환경이면 null
   const userDoc = (name) => (dbHandle && userId ? dbHandle.doc('data/users/' + userId + '/' + name) : null);
 
@@ -189,5 +210,5 @@
     else set('off');
   }
 
-  G.sync = { userDoc, docAt, isOwner: () => owner === true, notOwner: () => owner === false, diag: () => diag, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
+  G.sync = { userDoc, docAt, isOwner: () => owner === true || (owner === null && vOwner === true), notOwner: () => owner === false || (owner === null && vOwner === false), watchBoot, diag: () => diag, peek, readDoc, init, schedule, syncNow, setEnabled, status: () => status, available: () => !!ref };
 })(globalThis.GISA);

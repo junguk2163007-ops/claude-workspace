@@ -2647,7 +2647,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
 
     // 주인이 아닌 계정은 공개를 못 켬, 구경 스위치는 쓸 수 있음
     await v.click('#tab-settings');
-    check(await v.isDisabled('#share-switch'), '주인이 아닌 계정: 공개 스위치는 못 켬');
+    check((await v.$$('#share-switch')).length === 0 && !(await v.isDisabled('#watch-switch')), '주인이 아닌 계정: 공개 스위치는 안 보이고 구경 스위치만 켤 수 있음');
     // 주인은 아무것도 안 해도 기본으로 공개 중
     await o.click('#tab-settings');
     check((await o.isChecked('#share-switch')) && !(await o.isDisabled('#share-switch')), '주인 계정: 공개 스위치가 기본으로 켜져 있음');

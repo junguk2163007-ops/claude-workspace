@@ -994,7 +994,7 @@
             h('span', { class: 'muted small' }, '이 링크의 주인이 공개 중이면(기본), 링크로 들어와 claude.ai에 로그인한 계정은 아무 설정 없이 바로 그 사람이 보는 개념·문제 화면을 따라가며 구경해. 여기서 끄면 이 기기에서는 다시 자동으로 켜지지 않아. 로그인하지 않으면 볼 수 없어.')
           )
         ),
-        h('p', { class: 'small muted', id: 'follow-diag' }, '연결 상태: 데이터 ' + (dg.db ? '✓' : '✗') + ' · 계정 확인 ' + (dg.user ? '✓' : '✗') + ' · 내 저장소 ' + (dg.id ? '✓' : '✗') + ' · ' + (isOwner ? '이 링크의 주인 계정' : notOwner ? '링크로 들어온 계정(구경만 가능)' : '주인 여부 확인 중') + (live.err ? ' · 읽기 오류: ' + live.err : '') + (dg.err ? ' · 연결 오류: ' + dg.err : '') + (canWatch ? '' : ' · 로그인한 claude.ai 에서 열어야 구경할 수 있어')),
+        h('p', { class: 'small muted', id: 'follow-diag' }, '연결 상태: 데이터 ' + (dg.db || dg.wdb ? '✓' : '✗') + ' · 계정 확인 ' + (dg.user ? '✓' : '✗') + ' · 내 저장소 ' + (dg.id ? '✓' : '✗') + ' · ' + (isOwner ? '이 링크의 주인 계정' : notOwner ? '링크로 들어온 계정(구경만 가능)' : '주인 여부 확인 중') + (live.err ? ' · 읽기 오류: ' + live.err : '') + (dg.err ? ' · 연결 오류: ' + dg.err : '') + (canWatch ? '' : ' · 로그인한 claude.ai 에서 열어야 구경할 수 있어')),
         notOwner ? null : h(
           'label',
           { class: 'switch field', for: 'share-switch' },
@@ -4023,6 +4023,8 @@
     if (live.on) paintLive();
     liveStart(); // 따라가기를 켜 두었거나 자동 따라가기가 켜져 있으면 구독을 시작
     paintShare();
+    // 구경 전용 연결(기록 동기화와 따로): 주인이 아닌 계정이면 바로 구경을 시작한다
+    if (G.sync && G.sync.watchBoot) G.sync.watchBoot().then(() => { paintShare(); maybeAutoWatch(); if (view.tab === 'settings') render(); });
     setInterval(() => {
       if (!document.hidden && !booting) refreshResume();
     }, 120000);
