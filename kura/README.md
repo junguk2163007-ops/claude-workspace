@@ -12,6 +12,10 @@
 | `js/viewer.js` | 만화·동영상 뷰어 |
 | `js/cloud.js` | R2 요청 서명과 동기화 |
 | `js/zip.js` | ZIP 읽기(부분 읽기 지원)·쓰기 |
+| `js/pair.js` | QR로 다른 기기에 클라우드 설정 옮기기 |
+| `js/dup.js` | 쪽·장면을 비교해 중복 막기 |
 | `js/store.js` | 기기 저장 |
+
+`vendor/`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)(MIT, 파일 머리말 참고), [jsQR](https://github.com/cozmo/jsQR)(Apache-2.0, `vendor/jsQR.LICENSE.txt`).
 
 `sw.js`의 캐시 이름 `V`는 파일 목록이 바뀌면 올린다.

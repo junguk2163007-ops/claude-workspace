@@ -1,21 +1,24 @@
-// 만화·동영상 뷰어
+// 만화·동영상 뷰어. 조작은 꿀뷰·Komga·Kavita(만화), YouTube(영상)의 익숙한 방식을 따른다.
 const Viewer = (() => {
   const KEY = 'kura:view';
-  const opt = Object.assign({ mode: 'paged', rtl: true, two: true, cover: true, fit: 'screen' },
+  const opt = Object.assign({ mode: 'paged', rtl: true, two: true, cover: true, fit: 'screen', bg: 'black', anim: true },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })());
   const save = () => localStorage.setItem(KEY, JSON.stringify(opt));
   let S = null; // 열려 있는 화면의 상태
   const $ = id => document.getElementById(id);
+  const stage = () => $('v-stage');
 
   function open(args) {
     close(true);
+    document.activeElement?.blur?.();
     const root = $('viewer');
     root.hidden = false;
     root.className = args.kind === 'video' ? 'video' : 'book';
+    root.classList.add('bg-' + opt.bg);
     document.body.classList.add('viewing');
-    S = { ...args, cache: new Map(), alive: true, token: 0 };
+    S = { ...args, cache: new Map(), thumbs: new Map(), alive: true, token: 0, zoom: 1 };
     $('v-title').textContent = args.title;
-    $('v-end').hidden = true;
+    hideOverlays();
     if (args.kind === 'video') openVideo(); else openBook();
   }
 
@@ -25,6 +28,7 @@ const Viewer = (() => {
     S = null;
     s.alive = false;
     s.observer?.disconnect();
+    s.thumbObserver?.disconnect();
     const v = $('v-video');
     if (s.kind === 'video') {
       if (v.currentTime > 0) s.onProgress({ t: v.currentTime, dur: v.duration || 0 });
@@ -33,38 +37,79 @@ const Viewer = (() => {
     }
     s.cache.forEach(c => c.url && URL.revokeObjectURL(c.url));
     s.revoke?.();
-    $('v-stage').replaceChildren();
+    stage().replaceChildren();
+    $('v-thumbs').replaceChildren();
+    hideOverlays();
     $('viewer').hidden = true;
     document.body.classList.remove('viewing');
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    // 다음 권으로 넘어갈 때는 전체 화면을 유지한다.
+    if (!silent && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (!silent) s.onClose();
+  }
+
+  function hideOverlays() {
+    for (const id of ['v-end', 'v-thumbs', 'v-help', 'v-options', 'v-flash']) $(id).hidden = true;
+  }
+
+  function full() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else $('viewer').requestFullscreen?.().catch(() => {});
+  }
+
+  let flashTimer;
+  function flash(text) {
+    const f = $('v-flash');
+    f.textContent = text;
+    f.hidden = false;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { f.hidden = true; }, 900);
   }
 
   // ---------- 동영상 ----------
   function openVideo() {
     const s = S, v = $('v-video');
-    $('v-end').hidden = true;
+    stage().replaceChildren();
+    stage().className = '';
     v.onloadedmetadata = () => {
       if (s.start?.t && s.start.t < v.duration - 10) v.currentTime = s.start.t;
       v.playbackRate = Number($('v-speed').value);
     };
     v.onerror = () => { if (s.alive) message('이 영상은 재생할 수 없어요. MP4(H.264) 파일이면 가장 잘 돼요'); };
     v.onpause = () => { if (s.alive && v.currentTime > 0) s.onProgress({ t: v.currentTime, dur: v.duration || 0 }); };
-    v.onended = () => { if (s.alive) showEnd(); };
+    v.onended = () => { if (s.alive) showEdge('end'); };
+    v.onplay = () => { $('v-end').hidden = true; };
     s.timer = setInterval(() => { if (!v.paused) s.onProgress({ t: v.currentTime, dur: v.duration || 0 }); }, 5000);
     v.src = s.url;
     v.play().catch(() => {});
+  }
+
+  function videoKey(e) {
+    const v = $('v-video');
+    const seek = sec => { v.currentTime = Math.min(Math.max(v.currentTime + sec, 0), v.duration || Infinity); flash((sec > 0 ? '+' : '') + sec + '초'); };
+    const volume = d => { v.muted = false; v.volume = Math.min(1, Math.max(0, Math.round((v.volume + d) * 10) / 10)); flash('소리 ' + Math.round(v.volume * 100) + '%'); };
+    if (e.code === 'Space' || e.code === 'KeyK') { if (v.paused) v.play().catch(() => {}); else v.pause(); }
+    else if (e.key === 'ArrowLeft') seek(e.shiftKey ? -30 : -5);
+    else if (e.key === 'ArrowRight') seek(e.shiftKey ? 30 : 5);
+    else if (e.code === 'KeyJ') seek(-10);
+    else if (e.code === 'KeyL') seek(10);
+    else if (e.key === 'ArrowUp') volume(0.1);
+    else if (e.key === 'ArrowDown') volume(-0.1);
+    else if (e.code === 'KeyM') { v.muted = !v.muted; flash(v.muted ? '음소거' : '소리 켬'); }
+    else return false;
+    return true;
   }
 
   function message(text) {
     const p = document.createElement('p');
     p.className = 'v-msg';
     p.textContent = text;
-    $('v-stage').replaceChildren(p);
+    stage().replaceChildren(p);
   }
 
-  // ---------- 만화 ----------
+  // ---------- 만화: 공통 ----------
   const total = () => S.pages.length;
+  const spreadOn = () => opt.mode === 'paged' && opt.two && innerWidth > innerHeight && innerWidth >= 800;
+  const paged = () => opt.mode === 'paged';
 
   function page(i) {
     let c = S.cache.get(i);
@@ -80,7 +125,7 @@ const Viewer = (() => {
       img.draggable = false;
       await img.decode().catch(() => {});
       c.wide = img.naturalWidth > img.naturalHeight;
-      c.ratio = img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1.4;
+      img.style.setProperty('--nw', img.naturalWidth);
       c.img = img;
       return c;
     });
@@ -95,7 +140,7 @@ const Viewer = (() => {
     });
   }
 
-  async function openBook() {
+  function openBook() {
     const s = S;
     $('v-video').removeAttribute('src');
     s.i = Math.min(Math.max(s.start?.page || 0, 0), total() - 1);
@@ -104,15 +149,13 @@ const Viewer = (() => {
     render();
   }
 
-  const spreadOn = () => opt.mode === 'paged' && opt.two && innerWidth > innerHeight && innerWidth >= 800;
-
   function sync() {
-    $('o-mode').value = opt.mode;
-    $('o-fit').value = opt.fit;
-    $('o-rtl').checked = opt.rtl;
-    $('o-two').checked = opt.two;
-    $('o-cover').checked = opt.cover;
-    $('v-slider').style.direction = opt.mode === 'paged' && opt.rtl ? 'rtl' : 'ltr';
+    for (const [id, key] of OPTIONS) {
+      const el = $(id);
+      if (el.type === 'checkbox') el.checked = opt[key]; else el.value = opt[key];
+    }
+    $('v-slider').style.direction = opt.mode !== 'scroll' && opt.rtl ? 'rtl' : 'ltr';
+    for (const b of ['black', 'gray', 'white']) $('viewer').classList.toggle('bg-' + b, b === opt.bg);
   }
 
   function label() {
@@ -126,41 +169,67 @@ const Viewer = (() => {
     S.onProgress({ page: S.i, total: total(), done: last >= total() - 1 });
   }
 
-  async function render() {
-    const s = S, stage = $('v-stage');
+  function render(dir = 0) {
+    const s = S;
     s.observer?.disconnect();
     s.observer = null;
+    s.slots = null;
     $('v-end').hidden = true;
-    if (opt.mode === 'scroll') return renderScroll();
+    stage().style.setProperty('--z', s.zoom);
+    return paged() ? renderPaged(dir) : renderStrip();
+  }
+
+  // ---------- 한 장씩(두 쪽) 넘김 ----------
+  async function renderPaged(dir) {
+    const s = S, el = stage();
     const token = ++s.token;
-    stage.className = 'paged ' + (opt.fit === 'width' ? 'fitw' : 'fits');
-    let wait = setTimeout(() => { if (s.alive && token === s.token) message('불러오는 중…'); }, 250);
+    const current = () => s.alive && token === s.token && paged();
+    let wait = setTimeout(() => { if (current()) message('불러오는 중…'); }, 250);
     try {
-      let list = [await page(s.i)];
+      const list = [await page(s.i)];
       const pairable = spreadOn() && !(opt.cover && s.i === 0) && !list[0].wide && s.i + 1 < total();
       if (pairable) {
         const next = await page(s.i + 1);
         if (!next.wide) list.push(next);
       }
-      if (!s.alive || token !== s.token || opt.mode !== 'paged') return;
+      if (!current()) return;
       s.shown = list.length;
       const box = document.createElement('div');
       box.className = 'spread n' + list.length + (opt.rtl ? ' rtl' : '');
       list.forEach(c => box.append(c.img));
-      stage.replaceChildren(box);
-      stage.scrollTop = 0;
+      el.className = 'paged fit-' + opt.fit;
+      el.replaceChildren(box);
+      const over = el.scrollWidth > el.clientWidth + 1;
+      el.classList.toggle('ovx', over);
+      el.classList.toggle('ovy', el.scrollHeight > el.clientHeight + 1);
+      // 읽기 시작하는 쪽 모서리부터 보여준다. 뒤로 갈 때는 끝에서 시작한다.
+      el.scrollTop = dir < 0 ? el.scrollHeight : 0;
+      el.scrollLeft = (opt.rtl !== dir < 0) ? el.scrollWidth : 0;
+      if (dir && opt.anim && box.animate) {
+        const from = (dir > 0) === opt.rtl ? -18 : 18;
+        box.animate([{ transform: `translateX(${from}%)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
+      }
       label(); report();
       trim(s.i, 5);
       for (const n of [s.i + list.length, s.i + list.length + 1, s.i - 1]) if (n >= 0 && n < total()) page(n).catch(() => {});
     } catch (e) {
-      if (s.alive && token === s.token) { message(e.message); s.shown = 1; label(); }
+      if (current()) { message(e.message); s.shown = 1; label(); }
     } finally { clearTimeout(wait); }
   }
 
-  function renderScroll() {
-    const s = S, stage = $('v-stage');
+  // ---------- 가로·세로 이어보기 ----------
+  const sideways = () => opt.mode === 'strip';
+  // 이어보기에서 i쪽의 앞 모서리를 화면의 앞 모서리에 맞춘다.
+  function align(i) {
+    const el = stage(), a = S.slots[i].getBoundingClientRect(), b = el.getBoundingClientRect();
+    if (sideways()) el.scrollBy(opt.rtl ? a.right - b.right : a.left - b.left, 0);
+    else el.scrollBy(0, a.top - b.top);
+  }
+
+  function renderStrip() {
+    const s = S, el = stage();
     const token = ++s.token;
-    stage.className = 'scroll';
+    el.className = sideways() ? 'strip' + (opt.rtl ? ' rtl' : '') : 'scroll';
     s.shown = 1;
     const slots = s.pages.map((_, i) => {
       const d = document.createElement('div');
@@ -168,13 +237,15 @@ const Viewer = (() => {
       d.dataset.i = i;
       return d;
     });
-    stage.replaceChildren(...slots);
+    el.replaceChildren(...slots);
     s.slots = slots;
-    // 위쪽 페이지의 높이가 바뀌어도 보던 자리가 밀리지 않게 직접 보정한다.
-    const resize = (slot, fn) => {
-      const before = slot.offsetHeight, above = slot.offsetTop < stage.scrollTop;
+    // 앞 페이지의 크기가 바뀌어도 보던 자리가 밀리지 않게 직접 보정한다.
+    const keep = fn => {
+      const anchor = slots[s.i], a = anchor.getBoundingClientRect();
       fn();
-      if (above) stage.scrollTop += slot.offsetHeight - before;
+      const b = anchor.getBoundingClientRect();
+      const dx = sideways() ? (opt.rtl ? b.right - a.right : b.left - a.left) : 0, dy = sideways() ? 0 : b.top - a.top;
+      if (dx || dy) el.scrollBy(dx, dy);
     };
     s.observer = new IntersectionObserver(list => list.forEach(en => {
       const slot = en.target, i = Number(slot.dataset.i);
@@ -183,59 +254,96 @@ const Viewer = (() => {
         if (slot.firstChild) return;
         page(i).then(c => {
           if (!s.alive || token !== s.token || !slot.wanted || slot.firstChild) return;
-          resize(slot, () => { slot.style.minHeight = '0'; slot.style.height = ''; slot.append(c.img); });
+          keep(() => { slot.classList.add('loaded'); slot.style.height = slot.style.width = ''; slot.append(c.img); });
         }).catch(e => { if (s.alive && token === s.token) slot.textContent = e.message === 'closed' ? '' : e.message; });
       } else if (slot.firstElementChild) {
-        slot.style.height = slot.offsetHeight + 'px';
+        if (sideways()) slot.style.width = slot.offsetWidth + 'px'; else slot.style.height = slot.offsetHeight + 'px';
         slot.replaceChildren();
         const c = s.cache.get(i);
         if (c?.url) { URL.revokeObjectURL(c.url); s.cache.delete(i); }
       }
-    }), { root: stage, rootMargin: '1500px 0px' });
-    stage.scrollTop = slots[s.i].offsetTop;
-    slots.forEach(el => s.observer.observe(el));
-    label();
+    }), { root: el, rootMargin: '1500px' });
+    align(s.i);
+    slots.forEach(x => s.observer.observe(x));
+    label(); report();
   }
 
   let raf = 0;
   function onScroll() {
-    if (!S || S.kind !== 'book' || opt.mode !== 'scroll' || raf) return;
+    if (!S || S.kind !== 'book' || paged() || raf) return;
     raf = requestAnimationFrame(() => {
       raf = 0;
       if (!S || !S.slots) return;
-      const stage = $('v-stage'), mid = stage.scrollTop + stage.clientHeight / 2;
+      const el = stage(), box = el.getBoundingClientRect();
+      // 세로는 화면 가운데, 가로는 읽기 시작하는 쪽에서 1/4 지점에 걸친 쪽이 지금 쪽이다.
+      const mid = !sideways() ? box.top + box.height / 2 : opt.rtl ? box.right - box.width / 4 : box.left + box.width / 4;
+      const passed = x => {
+        const r = x.getBoundingClientRect();
+        return !sideways() ? r.top <= mid : opt.rtl ? r.right >= mid : r.left <= mid;
+      };
       let lo = 0, hi = S.slots.length - 1;
-      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (S.slots[m].offsetTop <= mid) lo = m; else hi = m - 1; }
-      const end = stage.scrollTop + stage.clientHeight >= stage.scrollHeight - 4 && S.slots[S.slots.length - 1].firstElementChild;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (passed(S.slots[m])) lo = m; else hi = m - 1; }
+      const end = atEnd() && S.slots[S.slots.length - 1].firstElementChild;
       if (end) lo = S.slots.length - 1;
       if (lo !== S.i) { S.i = lo; label(); report(); }
-      $('v-end').hidden = !(end && S.hasNext);
+      $('v-end').hidden = true;
+      if (end && S.hasNext) showEdge('end');
     });
   }
 
-  function showEnd() {
-    $('v-end').hidden = false;
-    $('v-next').hidden = !S.hasNext;
-    $('v-end-text').textContent = S.hasNext ? '마지막이에요' : '마지막이에요. 같은 폴더에 다음 것이 없어요';
-  }
+  const atEnd = () => {
+    const el = stage();
+    if (!sideways()) return el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+    return Math.abs(el.scrollLeft) + el.clientWidth >= el.scrollWidth - 4;
+  };
 
-  function go(i) {
+  // ---------- 이동 ----------
+  function showEdge(where) {
+    const next = where === 'end';
+    const has = next ? S.hasNext : S.hasPrev;
+    S.edge = where;
+    $('v-end').hidden = false;
+    $('v-next').hidden = !has;
+    $('v-next').textContent = next ? '다음 것 보기' : '이전 것 보기';
+    $('v-end-text').textContent = (next ? '마지막이에요' : '처음이에요') + (has ? '' : '. 같은 폴더에 ' + (next ? '다음' : '이전') + ' 것이 없어요');
+  }
+  const goNeighbor = where => {
+    if (!S) return;
+    if (where === 'end' && S.hasNext) S.onNext();
+    else if (where === 'start' && S.hasPrev) S.onPrev();
+    else flash(where === 'end' ? '다음 것이 없어요' : '이전 것이 없어요');
+  };
+
+  function go(i, dir = 0) {
     if (!S || S.kind !== 'book') return;
     S.i = Math.min(Math.max(i, 0), total() - 1);
-    if (opt.mode === 'scroll') { $('v-stage').scrollTop = S.slots[S.i].offsetTop; label(); report(); }
-    else render();
+    $('v-end').hidden = true;
+    if (paged()) render(dir);
+    else { align(S.i); label(); report(); }
   }
 
-  async function step(dir) {
+  // 한 번 더 넘기면 다음(이전) 것으로 간다.
+  function edge(where) {
+    if (!$('v-end').hidden && S.edge === where) goNeighbor(where);
+    else showEdge(where);
+  }
+
+  async function step(dir, one = false) {
     if (!S || S.kind !== 'book') return;
-    if (opt.mode === 'scroll') { $('v-stage').scrollBy({ top: dir * $('v-stage').clientHeight * 0.85, behavior: 'smooth' }); return; }
-    if (dir > 0) {
-      if (S.i + (S.shown || 1) >= total()) return showEnd();
-      return go(S.i + (S.shown || 1));
+    if (!paged()) {
+      if (dir > 0 && S.i >= total() - 1) return edge('end');
+      if (dir < 0 && S.i <= 0) return edge('start');
+      return go(S.i + dir);
     }
-    if (!$('v-end').hidden) { $('v-end').hidden = true; return; }
+    if (dir > 0) {
+      const n = one ? 1 : S.shown || 1;
+      if (S.i + n >= total()) return edge('end');
+      return go(S.i + n, 1);
+    }
+    if (!$('v-end').hidden && S.edge === 'end') { $('v-end').hidden = true; return; }
+    if (S.i <= 0) return edge('start');
     let back = 1;
-    if (spreadOn() && S.i >= 2 && !(opt.cover && S.i === 2)) {
+    if (!one && spreadOn() && S.i >= 2 && !(opt.cover && S.i === 2)) {
       const s = S, i = S.i;
       try {
         const [a, b] = await Promise.all([page(i - 2), page(i - 1)]);
@@ -243,73 +351,216 @@ const Viewer = (() => {
         if (!a.wide && !b.wide) back = 2;
       } catch (_) {}
     }
-    go(S.i - back);
+    go(S.i - back, -1);
   }
 
-  const forward = side => (opt.rtl ? side === 'left' : side === 'right') ? 1 : -1;
+  // 화면의 왼쪽·오른쪽이 '다음'인지 '이전'인지. 세로 스크롤은 항상 오른쪽이 다음.
+  const forward = side => (opt.rtl && opt.mode !== 'scroll' ? side === 'left' : side === 'right') ? 1 : -1;
+
+  // 화면보다 큰 페이지는 먼저 그 안에서 움직이고, 끝에 닿으면 넘긴다.
+  function pan(axis, sign) {
+    const el = stage();
+    const pos = axis === 'x' ? el.scrollLeft : el.scrollTop;
+    const size = axis === 'x' ? el.clientWidth : el.clientHeight;
+    const max = (axis === 'x' ? el.scrollWidth : el.scrollHeight) - size;
+    if (max <= 1 || (sign > 0 ? pos >= max - 2 : pos <= 2)) return false;
+    el.scrollBy({ [axis === 'x' ? 'left' : 'top']: sign * size * 0.8, behavior: 'smooth' });
+    return true;
+  }
+
+  function scrollStrip(amount, repeat) {
+    stage().scrollBy({ [sideways() ? 'left' : 'top']: amount, behavior: repeat ? 'auto' : 'smooth' });
+  }
+
+  function arrow(e, side) {
+    const sign = side === 'right' ? 1 : -1;
+    if (sideways()) return scrollStrip(sign * stage().clientWidth * (e.repeat ? 0.12 : 0.45), e.repeat);
+    if (paged() && !e.shiftKey && pan('x', sign)) return;
+    step(forward(side), e.shiftKey);
+  }
+
+  // 위아래·스페이스: 읽는 방향으로 앞/뒤.
+  function vertical(e, dir, big) {
+    if (paged()) { if (!pan('y', dir)) step(dir); return; }
+    const size = sideways() ? stage().clientWidth : stage().clientHeight;
+    const sign = sideways() && opt.rtl ? -dir : dir;
+    scrollStrip(sign * size * (big ? 0.9 : e.repeat ? 0.1 : 0.25), e.repeat);
+    if (atEnd() && dir > 0) edge('end');
+  }
+
+  function zoom(z) {
+    S.zoom = Math.min(4, Math.max(0.5, Math.round(z * 4) / 4));
+    flash(Math.round(S.zoom * 100) + '%');
+    render();
+  }
+
+  // ---------- 쪽 목록 ----------
+  function toggleThumbs() {
+    const s = S, grid = $('v-thumbs');
+    if (!grid.hidden) { grid.hidden = true; return; }
+    s.thumbObserver?.disconnect();
+    grid.classList.toggle('rtl', opt.rtl && opt.mode !== 'scroll');
+    let chain = Promise.resolve();
+    s.thumbObserver = new IntersectionObserver(list => list.forEach(en => {
+      const cell = en.target, i = Number(cell.dataset.i);
+      cell.wanted = en.isIntersecting;
+      if (!en.isIntersecting || cell.querySelector('canvas')) return;
+      chain = chain.then(async () => {
+        if (!s.alive || !cell.wanted || cell.querySelector('canvas')) return;
+        let c = s.thumbs.get(i);
+        if (!c) {
+          const bmp = await createImageBitmap(await s.pages[i]());
+          c = document.createElement('canvas');
+          c.width = 160;
+          c.height = Math.round(160 * bmp.height / bmp.width);
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+          bmp.close();
+          s.thumbs.set(i, c);
+        }
+        cell.prepend(c);
+      }).catch(() => {});
+    }), { root: grid, rootMargin: '200px' });
+    grid.replaceChildren(...s.pages.map((_, i) => {
+      const b = document.createElement('button');
+      b.dataset.i = i;
+      b.className = i === s.i ? 'on' : '';
+      const n = document.createElement('span');
+      n.textContent = i + 1;
+      b.append(n);
+      b.onclick = () => { grid.hidden = true; go(i); };
+      return b;
+    }));
+    grid.hidden = false;
+    grid.querySelector('.on')?.scrollIntoView({ block: 'center' });
+    [...grid.children].forEach(c => s.thumbObserver.observe(c));
+  }
+
+  const toggle = id => { $(id).hidden = !$(id).hidden; };
+
+  function onKey(e) {
+    if (!S || e.ctrlKey || e.metaKey || e.altKey) return;
+    const handled = () => { e.preventDefault(); e.stopPropagation(); };
+    if (e.key === 'Escape') {
+      const open = ['v-thumbs', 'v-help', 'v-options'].find(id => !$(id).hidden);
+      if (open) $(open).hidden = true;
+      else if (!document.fullscreenElement) close();
+      return handled();
+    }
+    if (e.target.tagName === 'SELECT') return;
+    // 한글 입력 상태에서도 되도록 글자 단축키는 자판 위치(code)로 본다.
+    if (e.code === 'KeyF' || e.key === 'Enter') { if (!e.repeat) full(); return handled(); }
+    if (e.key === '?' || e.code === 'KeyH') { toggle('v-help'); return handled(); }
+    if (e.key === '[') { goNeighbor('start'); return handled(); }
+    if (e.key === ']') { goNeighbor('end'); return handled(); }
+    if (S.kind === 'video') { if (videoKey(e)) handled(); return; }
+    if (e.code === 'KeyT') { toggleThumbs(); return handled(); }
+    if (!$('v-thumbs').hidden) return;
+    if (e.key === 'ArrowLeft') arrow(e, 'left');
+    else if (e.key === 'ArrowRight') arrow(e, 'right');
+    else if (e.key === 'ArrowDown') vertical(e, 1);
+    else if (e.key === 'ArrowUp') vertical(e, -1);
+    else if (e.code === 'Space') vertical(e, e.shiftKey ? -1 : 1, true);
+    else if (e.key === 'PageDown') vertical(e, 1, true);
+    else if (e.key === 'PageUp') vertical(e, -1, true);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(total() - 1);
+    else if (e.code === 'KeyG') {
+      const n = parseInt(prompt(`몇 쪽으로 갈까요? (1-${total()})`), 10);
+      if (n) go(n - 1);
+    }
+    else if (e.code === 'KeyD') setOption('two', !opt.two, opt.two ? '한 쪽 보기' : '두 쪽 보기');
+    else if (e.code === 'KeyR') setOption('rtl', !opt.rtl, opt.rtl ? '왼쪽에서 오른쪽' : '오른쪽에서 왼쪽');
+    else if (e.key === '+' || e.key === '=') zoom(S.zoom + 0.25);
+    else if (e.key === '-') zoom(S.zoom - 0.25);
+    else if (e.key === '0') zoom(1);
+    else return;
+    handled();
+  }
+
+  function setOption(key, value, say) {
+    opt[key] = value;
+    save(); sync();
+    if (say) flash(say);
+    if (S?.kind === 'book') render();
+  }
+
   const zoomed = () => (window.visualViewport?.scale || 1) > 1.05;
-  const toggleBars = () => $('viewer').classList.toggle('bare');
+  const OPTIONS = [['o-mode', 'mode'], ['o-fit', 'fit'], ['o-rtl', 'rtl'], ['o-two', 'two'], ['o-cover', 'cover'], ['o-anim', 'anim'], ['o-bg', 'bg']];
 
   function init() {
-    const stage = $('v-stage');
+    const el = stage();
     let down = null;
-    stage.addEventListener('pointerdown', e => { down = e.isPrimary ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; });
-    stage.addEventListener('pointercancel', () => { down = null; });
-    stage.addEventListener('pointerup', e => {
+    el.addEventListener('pointerdown', e => {
+      down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop, at: Date.now(), mouse: e.pointerType === 'mouse' } : null;
+    });
+    // 마우스로는 끌어서 큰 페이지를 움직인다.
+    el.addEventListener('pointermove', e => {
+      if (!down || !down.mouse || !(e.buttons & 1) || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) return;
+      el.scrollLeft = down.l - (e.clientX - down.x);
+      el.scrollTop = down.t - (e.clientY - down.y);
+    });
+    el.addEventListener('pointercancel', () => { down = null; });
+    el.addEventListener('pointerup', e => {
       if (!S || S.kind !== 'book' || !down || !e.isPrimary) return;
-      const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = Date.now() - down.t;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = Date.now() - down.at, mouse = down.mouse;
       down = null;
-      if (zoomed() || e.button > 0) return;
+      if (zoomed()) return;
       const moved = Math.hypot(dx, dy);
-      if (opt.mode === 'paged' && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) {
+      if (paged() && !mouse && !el.classList.contains('ovx') && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 600) {
         // 손가락을 오른쪽으로 밀면 왼쪽 가장자리의 페이지를 넘기는 것과 같다.
         step(forward(dx > 0 ? 'left' : 'right'));
       } else if (moved < 12 && dt < 500) {
         const r = e.clientX / innerWidth;
-        if (opt.mode === 'paged' && r < 0.32) step(forward('left'));
-        else if (opt.mode === 'paged' && r > 0.68) step(forward('right'));
-        else toggleBars();
+        if (paged() && r < 0.32) step(forward('left'));
+        else if (paged() && r > 0.68) step(forward('right'));
+        else $('viewer').classList.toggle('bare');
       }
     });
-    stage.addEventListener('scroll', onScroll, { passive: true });
-    document.addEventListener('keydown', e => {
-      if (!S) return;
-      if (e.key === 'Escape') { if (!document.fullscreenElement) close(); return; }
-      if (e.target.closest('select, input[type=range]') || S.kind !== 'book') return;
-      const paged = opt.mode === 'paged';
-      if (e.key === 'ArrowLeft' && paged) step(forward('left'));
-      else if (e.key === 'ArrowRight' && paged) step(forward('right'));
-      else if (e.key === 'PageDown' || e.key === ' ' || (e.key === 'ArrowDown' && paged)) step(1);
-      else if (e.key === 'PageUp' || (e.key === 'ArrowUp' && paged)) step(-1);
-      else if (e.key === 'Home') go(0);
-      else if (e.key === 'End') go(total() - 1);
-      else if (e.key === 'f') full();
-      else return;
+    let sum = 0, rest = 0;
+    el.addEventListener('wheel', e => {
+      if (!S || S.kind !== 'book' || e.ctrlKey) return;
+      const main = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      const unit = e.deltaMode === 1 ? 40 : 1;
+      if (sideways()) { // 세로 휠로도 가로 이동
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollLeft += e.deltaY * unit * (opt.rtl ? -1 : 1); }
+        return;
+      }
+      if (!paged()) return;
+      const room = main > 0 ? el.scrollTop < el.scrollHeight - el.clientHeight - 2 : el.scrollTop > 2;
+      if (room) return;
       e.preventDefault();
-    });
-    const full = () => {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else $('viewer').requestFullscreen?.().catch(() => {});
-    };
+      const now = Date.now();
+      if (now < rest) return;
+      sum += main * unit;
+      if (Math.abs(sum) < 40) return;
+      step(sum > 0 ? 1 : -1);
+      sum = 0;
+      rest = now + 220;
+    }, { passive: false });
+    el.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('keydown', onKey, true);
     $('v-full').onclick = full;
     $('v-full').hidden = !document.documentElement.requestFullscreen;
     $('v-close').onclick = () => close();
-    $('v-gear').onclick = () => { $('v-options').hidden = !$('v-options').hidden; };
+    $('v-gear').onclick = () => toggle('v-options');
+    $('v-list').onclick = toggleThumbs;
+    $('v-keys').onclick = () => { $('v-options').hidden = true; toggle('v-help'); };
+    $('v-help').onclick = () => { $('v-help').hidden = true; };
     $('v-slider').oninput = e => { $('v-count').textContent = `${e.target.value} / ${total()}`; };
-    $('v-slider').onchange = e => go(Number(e.target.value) - 1);
-    $('v-next').onclick = () => S?.onNext();
-    $('v-speed').onchange = e => { $('v-video').playbackRate = Number(e.target.value); };
-    for (const [id, key] of [['o-mode', 'mode'], ['o-fit', 'fit'], ['o-rtl', 'rtl'], ['o-two', 'two'], ['o-cover', 'cover']]) {
+    // 놓은 뒤에는 방향키가 다시 페이지를 넘기도록 초점을 뺀다.
+    $('v-slider').onchange = e => { go(Number(e.target.value) - 1); e.target.blur(); };
+    $('v-next').onclick = () => S && goNeighbor(S.kind === 'video' ? 'end' : S.edge);
+    $('v-speed').onchange = e => { $('v-video').playbackRate = Number(e.target.value); e.target.blur(); };
+    for (const [id, key] of OPTIONS) {
       $(id).onchange = e => {
-        opt[key] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-        save(); sync(); e.target.blur();
-        if (S?.kind === 'book') render();
+        e.target.blur();
+        setOption(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
       };
     }
     let timer;
     addEventListener('resize', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => { if (S?.kind === 'book' && opt.mode === 'paged' && !zoomed()) render(); }, 200);
+      timer = setTimeout(() => { if (S?.kind === 'book' && !zoomed()) { if (paged()) render(); else align(S.i); } }, 200);
     });
   }
 

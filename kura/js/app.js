@@ -192,10 +192,76 @@
     if (!Cloud.on) return toast('클라우드를 연결한 뒤에 지울 수 있어요');
     if (!confirm(question)) return;
     await Cloud.remove(it.cloud.key);
+    await Cloud.remove(`kura/fp/${id}.json`).catch(() => {});
     state.cloud = (await Cloud.updateIndex(list => list.filter(x => x.id !== id))).items;
     await Store.set('cloudIndex', state.cloud);
     render();
     refreshUsage();
+  }
+
+  // ---------- 중복 확인 ----------
+  const offlineError = e => Object.assign(e, { network: true });
+
+  // 기기(local) 또는 클라우드(cloud)에 있는 것의 비교용 지문. 한 번 만들면 저장해 둔다.
+  async function printOf(it, onProgress) {
+    const cached = await Store.get('fp:' + it.id);
+    if (cached) return cached;
+    let print = null;
+    if (!it.local) {
+      if (!Cloud.on || !navigator.onLine) return null;
+      print = await Cloud.readPrint(it.id);
+    }
+    if (!print) {
+      if (it.kind === 'video') {
+        if (it.local) {
+          const blob = await Store.blob(it.id, 0), url = URL.createObjectURL(blob);
+          try { print = await Dup.video(Zip.blobSource(blob), url); } finally { URL.revokeObjectURL(url); }
+        } else print = await Dup.video(Cloud.source(it.cloud.key, it.cloud.size), await Cloud.streamUrl(it.cloud.key), true);
+      } else {
+        let loaders;
+        if (it.local?.format === 'files') loaders = it.local.names.map((_, n) => () => Store.blob(it.id, n));
+        else {
+          const src = it.local ? Zip.blobSource(await Store.blob(it.id, 0)) : Cloud.source(it.cloud.key, it.cloud.size);
+          loaders = (await zipImages(src)).map(e => () => Zip.extract(src, e, MIME[ext(e.name)]).catch(x => { throw it.local ? x : offlineError(x); }));
+        }
+        print = await Dup.book(loaders, onProgress);
+      }
+      // 장면을 못 뽑은 영상 지문은 남기지 않고 다음에 다시 만든다.
+      if (it.kind === 'video' && !print.n) return print;
+      if (!it.local) await Cloud.writePrint(it.id, print).catch(() => {});
+    }
+    await Store.set('fp:' + it.id, print);
+    return print;
+  }
+
+  // print와 겹치는 것을 others에서 찾는다. 비교하지 못한 개수도 알려준다.
+  async function findDuplicate(print, kind, pages, others, say) {
+    let missed = 0;
+    for (const other of others) {
+      if (other.kind !== kind) continue;
+      if (kind === 'book' && pages && other.pages && Math.min(pages, other.pages) / Math.max(pages, other.pages) < 0.6) continue;
+      let theirs = null;
+      try { theirs = await printOf(other, (n, total) => say(`기존 '${other.name}' 분석 중 ${n}/${total}`)); } catch (_) {}
+      if (!theirs) { missed++; continue; }
+      const hit = Dup.compare(print, theirs);
+      if (hit) return { other, hit, missed };
+      await new Promise(r => setTimeout(r));
+    }
+    return { other: null, missed };
+  }
+
+  // 겹친 것을 알려주는 팝업. 열려 있으면 줄을 더한다.
+  function showDuplicate(title, name, thumb, other, hit) {
+    const d = $('dup');
+    if (!d.open) $('dup-list').replaceChildren();
+    $('dup-title').textContent = title;
+    const cover = (src, kind) => src ? h('img', { src, alt: '' }) : h('span', { class: 'ph' }, kind === 'video' ? '▶' : '📖');
+    const place = [other.local ? '기기' : null, other.cloud ? '클라우드' : null].filter(Boolean).join('+');
+    $('dup-list').append(h('li', {},
+      h('figure', {}, cover(thumb, other.kind), h('figcaption', {}, '넣으려던 것', h('b', {}, name))),
+      h('figure', {}, cover(other.thumb, other.kind), h('figcaption', {}, `이미 있는 것 (${place})`, h('b', {}, [...other.path, other.name].join(' / ')))),
+      h('p', {}, other.kind === 'video' ? (hit.exact ? '같은 영상 파일이에요' : '장면과 길이가 같은 영상이에요') : hit.matched != null ? `비교한 ${hit.total}쪽 중 ${hit.matched}쪽이 같아요` : '이름과 크기가 같아요')));
+    if (!d.open) d.showModal();
   }
 
   // ---------- 올리기·내려받기 (한 번에 하나씩) ----------
@@ -235,6 +301,16 @@
       const it = find(id);
       if (!it?.local || it.cloud) return;
       const l = it.local;
+      // 다른 기기에서 올린 것까지 보려고 목록을 새로 읽는다.
+      state.cloud = (await Cloud.readIndex()).items;
+      await Store.set('cloudIndex', state.cloud);
+      if (state.cloud.some(x => x.id === id)) return;
+      const say = t => progress(0, ' · ' + t);
+      say('중복 확인 중');
+      const print = await printOf(it, (n, total) => say(`중복 확인 중 ${n}/${total}`));
+      const found = await findDuplicate(print, l.kind, l.pages, items().filter(x => x.cloud && x.id !== id), say);
+      if (found.other) return showDuplicate('중복이라 올리지 않았어요', l.name, l.thumb, found.other, found.hit);
+      if (found.missed) throw new Error(`클라우드의 ${found.missed}개와 비교하지 못해 올리지 않았어요. 잠시 뒤 다시 해 주세요`);
       let blob;
       if (l.format === 'files') {
         const files = [];
@@ -244,6 +320,7 @@
       const e = it.kind === 'book' ? 'zip' : l.ext;
       const key = `kura/items/${id}.${e}`;
       await Cloud.upload(key, blob, MIME[e], progress);
+      await Cloud.writePrint(id, print).catch(() => {});
       const entry = { id, name: l.name, kind: l.kind, path: l.path, size: blob.size, pages: l.pages, thumb: l.thumb, addedAt: l.addedAt, ext: e, key };
       state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), entry])).items;
       await Store.set('cloudIndex', state.cloud);
@@ -338,8 +415,12 @@
 
     // 지금 보고 있는 폴더 안에 넣는다.
     const base = [...state.path];
-    let added = 0, skipped = 0;
+    let added = 0, skipped = 0, unchecked = 0;
     const errors = [];
+    // 클라우드 목록을 새로 읽어 다른 기기에서 올린 것과도 비교한다.
+    if (Cloud.on && navigator.onLine) {
+      try { state.cloud = (await Cloud.readIndex()).items; await Store.set('cloudIndex', state.cloud); } catch (_) {}
+    }
     for (const [i, t] of tasks.entries()) {
       const name = t.name || t.file.name.replace(/\.[^.]+$/, '');
       const path = [...base, ...t.path];
@@ -347,15 +428,17 @@
       try {
         const size = t.files ? t.files.reduce((s, f) => s + f.size, 0) : t.file.size;
         const kind = t.type === 'video' ? 'video' : 'book';
-        if (items().some(x => x.local && x.name === name && x.size === size && x.path.join('/') === path.join('/'))) { skipped++; continue; }
+        const twin = items().find(x => x.kind === kind && x.name === name && x.size === size && x.path.join('/') === path.join('/'));
+        if (twin) { skipped++; showDuplicate('중복이라 넣지 않았어요', name, twin.thumb, twin, {}); continue; }
         const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, kind, path, size, addedAt: Date.now(), format: t.type };
-        let blobs;
+        let blobs, loaders;
         if (t.type === 'files') {
           t.files.sort(byName);
           rec.names = t.files.map(f => f.name);
           rec.pages = t.files.length;
           rec.thumb = await imageThumb(t.files[0]);
           blobs = t.files;
+          loaders = t.files.map(f => async () => f);
         } else if (t.type === 'zip') {
           const src = Zip.blobSource(t.file);
           const pages = await zipImages(src);
@@ -364,20 +447,32 @@
           rec.ext = 'zip';
           rec.thumb = await imageThumb(await Zip.extract(src, pages[0], MIME[ext(pages[0].name)]));
           blobs = [t.file];
+          loaders = pages.map(e => () => Zip.extract(src, e, MIME[ext(e.name)]));
         } else {
           rec.ext = ext(t.file.name);
           const blob = t.file.type ? t.file : new Blob([t.file], { type: MIME[rec.ext] });
           rec.thumb = await videoThumb(blob);
           blobs = [blob];
         }
+        const say = text => toast(`${i + 1}/${tasks.length} · ${name} · ${text}`, 0);
+        say('중복 확인 중');
+        let print;
+        if (kind === 'video') {
+          const url = URL.createObjectURL(blobs[0]);
+          try { print = await Dup.video(Zip.blobSource(blobs[0]), url); } finally { URL.revokeObjectURL(url); }
+        } else print = await Dup.book(loaders, (n, total) => say(`중복 확인 중 ${n}/${total}`));
+        const found = await findDuplicate(print, kind, rec.pages, items(), say);
+        if (found.other) { skipped++; showDuplicate('중복이라 넣지 않았어요', name, rec.thumb, found.other, found.hit); continue; }
+        unchecked = Math.max(unchecked, found.missed);
         await save(rec, blobs);
+        await Store.set('fp:' + rec.id, print);
         added++;
         render();
       } catch (e) { errors.push(`${name}: ${e.message}`); }
     }
     render();
     if (errors.length) toast(`${added}개 넣었고 ${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
-    else toast(`${added}개 넣었어요` + (skipped ? ` (이미 있는 ${skipped}개는 건너뜀)` : ''));
+    else toast(`${added}개 넣었어요` + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked ? 8000 : 3500);
   }
 
   const fromInput = input => [...input.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
@@ -404,9 +499,9 @@
   }
 
   // ---------- 열기 ----------
-  function neighbor(it) {
+  function neighbor(it, step) {
     const same = items().filter(x => x.kind === it.kind && x.path.join('/') === it.path.join('/')).sort(byName);
-    return same[same.findIndex(x => x.id === it.id) + 1];
+    return same[same.findIndex(x => x.id === it.id) + step];
   }
 
   let opening = 0;
@@ -417,10 +512,11 @@
     try {
       if (!it.local && !Cloud.on) throw new Error('클라우드를 연결해야 볼 수 있어요');
       toast('여는 중…', 0);
-      const next = neighbor(it);
+      const next = neighbor(it, 1), prev = neighbor(it, -1);
       const common = {
-        id, kind: it.kind, title: it.name, start: state.progress[id], hasNext: !!next,
+        id, kind: it.kind, title: it.name, start: state.progress[id], hasNext: !!next, hasPrev: !!prev,
         onNext: () => next && openItem(next.id),
+        onPrev: () => prev && openItem(prev.id),
         onProgress: p => setProgress(id, p),
         onClose: () => { render(); pushProgress().catch(() => {}); }
       };
@@ -504,20 +600,42 @@
     $('s-off').hidden = !c;
     $('s-msg').textContent = c ? '연결돼 있어요' : '';
     $('s-cors').textContent = corsJson();
+    pairButtons();
     $('settings').showModal();
   }
 
-  async function connect(e) {
-    e.preventDefault();
+  function pairButtons() {
+    Pair.hide();
+    $('qr-scan').hidden = $('qr-scan-hint').hidden = Cloud.on;
+  }
+
+  async function connectWith(input) {
     const msg = $('s-msg');
     msg.textContent = '확인 중…';
     try {
-      state.used = await Cloud.connect({ endpoint: $('s-endpoint').value, bucket: $('s-bucket').value, accessKey: $('s-access').value, secretKey: $('s-secret').value });
+      state.used = await Cloud.connect(input);
       msg.textContent = '연결됐어요';
       $('s-off').hidden = false;
+      pairButtons();
       await sync(false);
       render();
     } catch (err) { msg.textContent = err.message; }
+  }
+
+  function connect(e) {
+    e.preventDefault();
+    connectWith({ endpoint: $('s-endpoint').value, bucket: $('s-bucket').value, accessKey: $('s-access').value, secretKey: $('s-secret').value });
+  }
+
+  // QR에서 읽은 설정. 남이 만든 QR에 연결되지 않게 버킷을 보여주고 묻는다.
+  function paired(cfg) {
+    const account = new URL(cfg.endpoint).host.slice(0, 6);
+    if (!confirm(`버킷 '${cfg.bucket}' (계정 ${account}…)에 연결할까요? 내 PC에서 띄운 QR일 때만 확인을 누르세요`)) return;
+    $('s-endpoint').value = cfg.endpoint;
+    $('s-bucket').value = cfg.bucket;
+    $('s-access').value = cfg.accessKey;
+    $('s-secret').value = cfg.secretKey;
+    connectWith(cfg);
   }
 
   async function disconnect() {
@@ -595,6 +713,8 @@
   // ---------- 시작 ----------
   function wire() {
     Viewer.init();
+    Pair.init(paired);
+    $('dup-ok').onclick = () => $('dup').close();
     $('add').onclick = () => sheet('넣기', [
       ['파일 고르기 (ZIP · 동영상 · 이미지)', () => $('pick-files').click()],
       'webkitdirectory' in document.createElement('input') && ['폴더 고르기', () => $('pick-folder').click()]
