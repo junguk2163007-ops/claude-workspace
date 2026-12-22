@@ -1,0 +1,664 @@
+// 서재, 가져오기, 클라우드 작업, 사이트 탭
+(() => {
+  const $ = id => document.getElementById(id);
+  const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
+  const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
+  const ARC = /\.(zip|cbz)$/i;
+  const MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo', zip: 'application/zip', cbz: 'application/zip' };
+  const ext = n => (n.split('.').pop() || '').toLowerCase();
+  const coll = new Intl.Collator('ko', { numeric: true, sensitivity: 'base' });
+  const byName = (a, b) => coll.compare(a.name, b.name);
+  const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'GB' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'MB' : Math.max(1, Math.round(n / 1e3)) + 'KB';
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
+
+  function h(tag, attrs = {}, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) el[k] = v;
+      else if (k === 'class') el.className = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    el.append(...kids.filter(x => x != null && x !== false));
+    return el;
+  }
+
+  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set() };
+
+  let toastTimer;
+  function toast(text, ms = 3500) {
+    const t = $('toast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    if (ms) toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  }
+  const hideToast = () => { $('toast').hidden = true; };
+  const fail = e => toast(e?.message || '문제가 생겼어요', 6000);
+
+  // ---------- 목록 합치기 ----------
+  function items() {
+    const map = new Map();
+    for (const c of state.cloud) map.set(c.id, { ...c, cloud: c, local: null });
+    for (const l of state.local.values()) {
+      const m = map.get(l.id);
+      if (m) m.local = l;
+      else map.set(l.id, { ...l, local: l, cloud: null });
+    }
+    return [...map.values()];
+  }
+  const find = id => items().find(x => x.id === id);
+  const inFolder = (it, path) => path.every((p, i) => it.path[i] === p);
+  const passes = it => state.filter === 'all' || (state.filter === 'device' ? it.local : it.cloud);
+
+  // ---------- 그리기 ----------
+  function percent(it) {
+    const p = state.progress[it.id];
+    if (!p) return 0;
+    if (it.kind === 'video') return p.dur ? Math.min(1, p.t / p.dur) : 0;
+    if (p.done) return 1;
+    return p.page ? Math.min(1, (p.page + 1) / (p.total || it.pages || 1)) : 0;
+  }
+
+  function card(it) {
+    const where = it.local && it.cloud ? ['both', '기기+클라우드'] : it.local ? ['dev', '기기'] : ['cld', '클라우드'];
+    const pct = percent(it);
+    return h('div', { class: 'card', 'data-id': it.id },
+      h('button', { class: 'cover', 'aria-label': it.name + ' 열기', onclick: () => openItem(it.id) },
+        it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, it.kind === 'video' ? '▶' : '📖'),
+        h('span', { class: 'badge ' + where[0] }, where[1]),
+        it.kind === 'video' && h('span', { class: 'kind' }, '▶ 영상'),
+        pct > 0 && h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(pct * 100)}%` }))),
+      h('div', { class: 'info' },
+        h('div', { class: 'txt' },
+          h('div', { class: 'name', title: it.name }, it.name),
+          h('div', { class: 'meta' }, [it.pages ? it.pages + '쪽' : null, fmt(it.size)].filter(Boolean).join(' · '))),
+        h('button', { class: 'more', 'aria-label': it.name + ' 메뉴', onclick: () => itemMenu(it.id) }, '⋯')));
+  }
+
+  function render() {
+    const all = items();
+    const q = state.q.trim().toLowerCase();
+    const scope = all.filter(it => inFolder(it, state.path) && passes(it));
+    let folders = [], list;
+    if (q) list = scope.filter(it => (it.path.join('/') + '/' + it.name).toLowerCase().includes(q));
+    else {
+      list = scope.filter(it => it.path.length === state.path.length);
+      const names = new Map();
+      scope.filter(it => it.path.length > state.path.length).forEach(it => {
+        const n = it.path[state.path.length];
+        names.set(n, (names.get(n) || 0) + 1);
+      });
+      folders = [...names].map(([name, count]) => ({ name, count })).sort(byName);
+    }
+    list.sort(byName);
+
+    $('crumbs').replaceChildren(...(state.path.length ? ['서재', ...state.path].flatMap((p, i) => [
+      i ? h('span', {}, '›') : null,
+      h('button', { onclick: () => { state.path = state.path.slice(0, i); render(); } }, p)
+    ]).filter(Boolean) : []));
+
+    const recent = !state.path.length && !q ? all.filter(it => passes(it) && percent(it) > 0 && percent(it) < 1)
+      .sort((a, b) => state.progress[b.id].at - state.progress[a.id].at).slice(0, 6) : [];
+    $('recent').hidden = !recent.length;
+    $('recent-list').replaceChildren(...recent.map(card));
+
+    $('grid').replaceChildren(
+      ...folders.map(f => h('div', { class: 'card folder' },
+        h('button', { class: 'cover', 'aria-label': f.name + ' 폴더 열기', onclick: () => { state.path = [...state.path, f.name]; render(); scrollTo(0, 0); $('library').scrollTop = 0; } }, h('span', { class: 'ph' }, '📁')),
+        h('div', { class: 'info' },
+          h('div', { class: 'txt' }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, f.count + '개')),
+          h('button', { class: 'more', 'aria-label': f.name + ' 폴더 메뉴', onclick: () => folderMenu([...state.path, f.name]) }, '⋯')))),
+      ...list.map(card));
+
+    $('empty').hidden = !!(folders.length || list.length);
+    $('empty-text').textContent = all.length ? '여기에는 해당하는 것이 없어요' : 'ZIP, 폴더, 동영상을 넣어 보세요';
+    gauges();
+  }
+
+  async function gauges() {
+    const dev = [...state.local.values()].reduce((s, x) => s + x.size, 0);
+    let free = '';
+    try { const e = await navigator.storage.estimate(); if (e.quota) free = ` · 남은 공간 약 ${fmt(e.quota - e.usage)}`; } catch (_) {}
+    $('g-device').textContent = `기기 ${dev ? fmt(dev) : '0'}${free}`;
+    const box = $('g-cloud');
+    if (!Cloud.on) { box.replaceChildren(h('button', { class: 'link', onclick: openSettings }, '클라우드 연결하기')); return; }
+    const used = state.used;
+    box.replaceChildren(
+      h('span', {}, used == null ? '클라우드 사용량 확인 중' : `클라우드 ${used ? fmt(used) : '0'} / 10GB`),
+      h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (used || 0) / Cloud.LIMIT * 100)}%`, class: used > 8e9 ? 'hot' : '' })));
+  }
+
+  // ---------- 메뉴 ----------
+  function sheet(title, actions) {
+    const d = $('sheet');
+    d.replaceChildren(h('h2', {}, title),
+      ...actions.filter(Boolean).map(([label, fn, danger]) => h('button', { class: danger ? 'danger' : '', onclick: () => { d.close(); Promise.resolve().then(fn).catch(fail); } }, label)),
+      h('button', { class: 'cancel', onclick: () => d.close() }, '닫기'));
+    d.showModal();
+  }
+
+  function itemMenu(id) {
+    const it = find(id);
+    if (!it) return;
+    sheet(it.name, [
+      ['열기', () => openItem(id)],
+      state.progress[id] && ['처음부터 보기', () => { setProgress(id, { page: 0, t: 0, done: false }); openItem(id); }],
+      Cloud.on && it.local && !it.cloud && ['클라우드에 올리기', () => queueUpload(id)],
+      it.cloud && !it.local && ['기기에 저장 (오프라인 보기)', () => queueDownload(id)],
+      ['이름 바꾸기', () => rename(id)],
+      it.local && it.cloud && ['기기에서만 지우기', () => removeLocal(id, `'${it.name}'을 이 기기에서 지울까요? 클라우드에는 남아요.`)],
+      it.local && it.cloud && ['클라우드에서만 지우기', () => removeCloud(id, `'${it.name}'을 클라우드에서 지울까요? 이 기기에는 남아요.`), true],
+      it.local && !it.cloud && ['삭제', () => removeLocal(id, `'${it.name}'을 지울까요? 앱에 저장한 것만 지워지고 PC의 원본 파일은 그대로예요.`), true],
+      !it.local && it.cloud && ['클라우드에서 삭제', () => removeCloud(id, `'${it.name}'을 클라우드에서 지울까요? 기기에 저장돼 있지 않아서 앱에서는 되살릴 수 없어요.`), true]
+    ]);
+  }
+
+  function folderMenu(path) {
+    const inside = items().filter(it => inFolder(it, path));
+    const up = inside.filter(it => it.local && !it.cloud), down = inside.filter(it => it.cloud && !it.local);
+    sheet(path[path.length - 1], [
+      Cloud.on && up.length && [`폴더 안 ${up.length}개 클라우드에 올리기`, () => up.forEach(it => queueUpload(it.id))],
+      down.length && [`폴더 안 ${down.length}개 기기에 저장`, () => down.forEach(it => queueDownload(it.id))]
+    ]);
+  }
+
+  async function rename(id) {
+    const it = find(id);
+    const name = prompt('새 이름', it.name)?.trim();
+    if (!name || name === it.name) return;
+    if (it.cloud) {
+      if (!Cloud.on) return toast('클라우드를 연결한 뒤에 바꿀 수 있어요');
+      state.cloud = (await Cloud.updateIndex(list => list.map(x => x.id === id ? { ...x, name } : x))).items;
+      await Store.set('cloudIndex', state.cloud);
+    }
+    if (it.local) {
+      const next = { ...it.local, name };
+      await Store.putItem(next);
+      state.local.set(id, next);
+    }
+    render();
+  }
+
+  async function removeLocal(id, question) {
+    if (!confirm(question)) return;
+    await Store.remove(id);
+    state.local.delete(id);
+    render();
+  }
+
+  async function removeCloud(id, question) {
+    const it = find(id);
+    if (!Cloud.on) return toast('클라우드를 연결한 뒤에 지울 수 있어요');
+    if (!confirm(question)) return;
+    await Cloud.remove(it.cloud.key);
+    state.cloud = (await Cloud.updateIndex(list => list.filter(x => x.id !== id))).items;
+    await Store.set('cloudIndex', state.cloud);
+    render();
+    refreshUsage();
+  }
+
+  // ---------- 올리기·내려받기 (한 번에 하나씩) ----------
+  let queue = Promise.resolve(), active = 0, lock = null;
+  const busy = new Set();
+
+  function job(key, label, work) {
+    if (busy.has(key)) return;
+    busy.add(key);
+    active++;
+    const text = h('span', {}, label + ' · 대기'), fill = h('i');
+    const row = h('div', { class: 'job' }, text, h('span', { class: 'meter' }, fill));
+    $('jobs').append(row);
+    queue = queue.then(async () => {
+      try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+      try {
+        await work((r, stage = '') => {
+          fill.style.width = Math.round(r * 100) + '%';
+          text.textContent = `${label}${stage} · ${Math.round(r * 100)}%`;
+        });
+        row.remove();
+      } catch (e) {
+        row.classList.add('bad');
+        text.textContent = `${label} 실패: ${e.message}`;
+        row.append(h('button', { class: 'link', onclick: () => row.remove() }, '닫기'));
+      }
+      busy.delete(key);
+      active--;
+      lock?.release().catch(() => {});
+      render();
+    });
+  }
+
+  function queueUpload(id) {
+    const name = find(id)?.name;
+    job('up' + id, `'${name}' 올리기`, async progress => {
+      const it = find(id);
+      if (!it?.local || it.cloud) return;
+      const l = it.local;
+      let blob;
+      if (l.format === 'files') {
+        const files = [];
+        for (let n = 0; n < l.names.length; n++) files.push({ name: l.names[n], blob: await Store.blob(id, n) });
+        blob = await Zip.build(files, r => progress(r, ' 묶는 중'));
+      } else blob = await Store.blob(id, 0);
+      const e = it.kind === 'book' ? 'zip' : l.ext;
+      const key = `kura/items/${id}.${e}`;
+      await Cloud.upload(key, blob, MIME[e], progress);
+      const entry = { id, name: l.name, kind: l.kind, path: l.path, size: blob.size, pages: l.pages, thumb: l.thumb, addedAt: l.addedAt, ext: e, key };
+      state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), entry])).items;
+      await Store.set('cloudIndex', state.cloud);
+      state.dirty.add(id);
+      await pushProgress();
+      await refreshUsage();
+    });
+  }
+
+  function queueDownload(id) {
+    const name = find(id)?.name;
+    job('down' + id, `'${name}' 저장`, async progress => {
+      const it = find(id);
+      if (!it?.cloud || it.local) return;
+      const c = it.cloud;
+      const data = await Cloud.download(c.key, c.size, progress);
+      const blob = new Blob([data], { type: MIME[c.ext] });
+      const rec = { id, name: c.name, kind: c.kind, path: c.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video' };
+      await save(rec, [blob]);
+    });
+  }
+
+  // ---------- 가져오기 ----------
+  async function save(rec, blobs) {
+    try {
+      for (let n = 0; n < blobs.length; n++) await Store.putBlob(rec.id, n, blobs[n]);
+      await Store.putItem(rec);
+    } catch (e) {
+      await Store.remove(rec.id).catch(() => {});
+      throw e;
+    }
+    state.local.set(rec.id, rec);
+  }
+
+  async function imageThumb(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return draw(img, img.naturalWidth, img.naturalHeight);
+    } catch (_) { return ''; } finally { URL.revokeObjectURL(url); }
+  }
+  function draw(src, w, height) {
+    const c = h('canvas');
+    c.width = 240; c.height = 340;
+    const s = Math.max(c.width / w, c.height / height);
+    c.getContext('2d').drawImage(src, (c.width - w * s) / 2, 0, w * s, height * s);
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+  function videoThumb(blob) {
+    return new Promise(res => {
+      const v = h('video'), url = URL.createObjectURL(blob);
+      let done = false;
+      const end = r => { if (done) return; done = true; v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); res(r); };
+      v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.onloadedmetadata = () => { v.currentTime = Math.min(2, v.duration / 3 || 0); };
+      v.onseeked = () => { try { end(draw(v, v.videoWidth, v.videoHeight)); } catch (_) { end(''); } };
+      v.onerror = () => end('');
+      setTimeout(() => end(''), 5000);
+      v.src = url;
+    });
+  }
+
+  const zipImages = async src => (await Zip.entries(src))
+    .filter(e => !e.name.endsWith('/') && IMG.test(e.name) && !/(^|\/)(__MACOSX|\.)/.test(e.name))
+    .sort(byName);
+
+  async function importFiles(list) {
+    list = list.filter(x => !/(^|\/)(__MACOSX\/|\.)/.test(x.rel));
+    const tasks = [], folders = new Map(), loose = [];
+    for (const x of list) {
+      const dirs = x.rel.split('/').slice(0, -1);
+      if (ARC.test(x.file.name)) tasks.push({ type: 'zip', file: x.file, path: dirs });
+      else if (VID.test(x.file.name)) tasks.push({ type: 'video', file: x.file, path: dirs });
+      else if (IMG.test(x.file.name)) {
+        if (!dirs.length) loose.push(x.file);
+        else {
+          const k = dirs.join('/');
+          if (!folders.has(k)) folders.set(k, { type: 'files', name: dirs[dirs.length - 1], path: dirs.slice(0, -1), files: [] });
+          folders.get(k).files.push(x.file);
+        }
+      }
+    }
+    tasks.push(...folders.values());
+    if (loose.length) {
+      const name = prompt(`이미지 ${loose.length}장을 한 권으로 묶을게요. 이름은?`, '새 만화')?.trim();
+      if (name) tasks.push({ type: 'files', name, path: [], files: loose });
+    }
+    if (!tasks.length) return list.length && !loose.length && toast('넣을 수 있는 ZIP, 이미지, 동영상이 없어요');
+    navigator.storage?.persist?.().catch(() => {});
+
+    // 지금 보고 있는 폴더 안에 넣는다.
+    const base = [...state.path];
+    let added = 0, skipped = 0;
+    const errors = [];
+    for (const [i, t] of tasks.entries()) {
+      const name = t.name || t.file.name.replace(/\.[^.]+$/, '');
+      const path = [...base, ...t.path];
+      toast(`넣는 중 ${i + 1}/${tasks.length} · ${name}`, 0);
+      try {
+        const size = t.files ? t.files.reduce((s, f) => s + f.size, 0) : t.file.size;
+        const kind = t.type === 'video' ? 'video' : 'book';
+        if (items().some(x => x.local && x.name === name && x.size === size && x.path.join('/') === path.join('/'))) { skipped++; continue; }
+        const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, kind, path, size, addedAt: Date.now(), format: t.type };
+        let blobs;
+        if (t.type === 'files') {
+          t.files.sort(byName);
+          rec.names = t.files.map(f => f.name);
+          rec.pages = t.files.length;
+          rec.thumb = await imageThumb(t.files[0]);
+          blobs = t.files;
+        } else if (t.type === 'zip') {
+          const src = Zip.blobSource(t.file);
+          const pages = await zipImages(src);
+          if (!pages.length) throw new Error('안에 이미지가 없어요');
+          rec.pages = pages.length;
+          rec.ext = 'zip';
+          rec.thumb = await imageThumb(await Zip.extract(src, pages[0], MIME[ext(pages[0].name)]));
+          blobs = [t.file];
+        } else {
+          rec.ext = ext(t.file.name);
+          const blob = t.file.type ? t.file : new Blob([t.file], { type: MIME[rec.ext] });
+          rec.thumb = await videoThumb(blob);
+          blobs = [blob];
+        }
+        await save(rec, blobs);
+        added++;
+        render();
+      } catch (e) { errors.push(`${name}: ${e.message}`); }
+    }
+    render();
+    if (errors.length) toast(`${added}개 넣었고 ${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
+    else toast(`${added}개 넣었어요` + (skipped ? ` (이미 있는 ${skipped}개는 건너뜀)` : ''));
+  }
+
+  const fromInput = input => [...input.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
+
+  async function fromDrop(dt) {
+    const roots = [...dt.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+    if (!roots.length) return [...dt.files].map(f => ({ file: f, rel: f.name }));
+    const out = [];
+    async function walk(entry, prefix) {
+      if (entry.isFile) {
+        const file = await new Promise((res, rej) => entry.file(res, rej));
+        out.push({ file, rel: prefix + entry.name });
+        return;
+      }
+      const reader = entry.createReader();
+      for (;;) {
+        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const child of batch) await walk(child, prefix + entry.name + '/');
+      }
+    }
+    for (const r of roots) await walk(r, '');
+    return out;
+  }
+
+  // ---------- 열기 ----------
+  function neighbor(it) {
+    const same = items().filter(x => x.kind === it.kind && x.path.join('/') === it.path.join('/')).sort(byName);
+    return same[same.findIndex(x => x.id === it.id) + 1];
+  }
+
+  let opening = 0;
+  async function openItem(id) {
+    const it = find(id);
+    if (!it) return;
+    const ticket = ++opening;
+    try {
+      if (!it.local && !Cloud.on) throw new Error('클라우드를 연결해야 볼 수 있어요');
+      toast('여는 중…', 0);
+      const next = neighbor(it);
+      const common = {
+        id, kind: it.kind, title: it.name, start: state.progress[id], hasNext: !!next,
+        onNext: () => next && openItem(next.id),
+        onProgress: p => setProgress(id, p),
+        onClose: () => { render(); pushProgress().catch(() => {}); }
+      };
+      if (it.kind === 'video') {
+        let url, revoke;
+        if (it.local) {
+          url = URL.createObjectURL(await Store.blob(id, 0));
+          revoke = () => URL.revokeObjectURL(url);
+        } else url = await Cloud.streamUrl(it.cloud.key);
+        if (ticket !== opening) return revoke?.();
+        Viewer.open({ ...common, url, revoke });
+      } else {
+        let pages;
+        if (it.local?.format === 'files') pages = it.local.names.map((_, n) => () => Store.blob(id, n));
+        else {
+          const src = it.local ? Zip.blobSource(await Store.blob(id, 0)) : Cloud.source(it.cloud.key, it.cloud.size);
+          pages = (await zipImages(src)).map(e => () => Zip.extract(src, e, MIME[ext(e.name)]));
+        }
+        if (ticket !== opening) return;
+        if (!pages.length) throw new Error('볼 수 있는 이미지가 없어요');
+        Viewer.open({ ...common, pages });
+      }
+      hideToast();
+    } catch (e) { fail(e); }
+  }
+
+  // ---------- 이어보기 기록 ----------
+  let saveTimer;
+  function setProgress(id, p) {
+    state.progress[id] = { ...state.progress[id], ...p, at: Date.now() };
+    state.dirty.add(id);
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => Store.set('progress', state.progress), 400);
+  }
+  const newer = (a, b) => {
+    const out = { ...a };
+    for (const [id, p] of Object.entries(b)) if (!out[id] || (p.at || 0) > (out[id].at || 0)) out[id] = p;
+    return out;
+  };
+  async function pushProgress() {
+    await Store.set('progress', state.progress);
+    if (!Cloud.on || !navigator.onLine) return;
+    const cloudIds = new Set(state.cloud.map(x => x.id));
+    const send = [...state.dirty].filter(id => cloudIds.has(id));
+    if (!send.length) return;
+    const data = Object.fromEntries(send.map(id => [id, state.progress[id]]));
+    send.forEach(id => state.dirty.delete(id));
+    try { await Cloud.writeProgress(cur => newer(cur, data)); }
+    catch (e) { send.forEach(id => state.dirty.add(id)); throw e; }
+  }
+
+  // ---------- 클라우드 동기화 ----------
+  async function refreshUsage() {
+    if (!Cloud.on) return;
+    state.used = await Cloud.usage();
+    gauges();
+  }
+  async function sync(loud) {
+    if (!Cloud.on) return;
+    try {
+      const [idx, prog] = await Promise.all([Cloud.readIndex(), Cloud.readProgress()]);
+      state.cloud = idx.items;
+      state.progress = newer(state.progress, prog.p);
+      await Store.set('cloudIndex', state.cloud);
+      await Store.set('progress', state.progress);
+      render();
+      await refreshUsage();
+      if (loud) toast('클라우드를 새로 읽었어요');
+    } catch (e) { if (loud) fail(e); }
+  }
+
+  // ---------- 설정 ----------
+  const corsJson = () => JSON.stringify([{ AllowedOrigins: [location.origin], AllowedMethods: ['GET', 'PUT', 'DELETE', 'HEAD'], AllowedHeaders: ['content-type', 'range'], ExposeHeaders: ['ETag', 'Content-Length', 'Content-Range'], MaxAgeSeconds: 3600 }], null, 2);
+
+  function openSettings() {
+    const c = Cloud.config;
+    $('s-endpoint').value = c?.endpoint || '';
+    $('s-bucket').value = c?.bucket || '';
+    $('s-access').value = c?.accessKey || '';
+    $('s-secret').value = c?.secretKey || '';
+    $('s-off').hidden = !c;
+    $('s-msg').textContent = c ? '연결돼 있어요' : '';
+    $('s-cors').textContent = corsJson();
+    $('settings').showModal();
+  }
+
+  async function connect(e) {
+    e.preventDefault();
+    const msg = $('s-msg');
+    msg.textContent = '확인 중…';
+    try {
+      state.used = await Cloud.connect({ endpoint: $('s-endpoint').value, bucket: $('s-bucket').value, accessKey: $('s-access').value, secretKey: $('s-secret').value });
+      msg.textContent = '연결됐어요';
+      $('s-off').hidden = false;
+      await sync(false);
+      render();
+    } catch (err) { msg.textContent = err.message; }
+  }
+
+  async function disconnect() {
+    if (!confirm('이 기기에 저장한 클라우드 키를 지울까요? 클라우드의 파일은 그대로예요.')) return;
+    Cloud.disconnect();
+    state.cloud = [];
+    state.used = null;
+    await Store.set('cloudIndex', []);
+    $('settings').close();
+    render();
+  }
+
+  // ---------- 사이트 탭 ----------
+  let tabs = read('kura:tabs', []).filter(t => t && /^https?:\/\//i.test(t.url)), current = 'lib', editing = null;
+  const frames = new Map();
+  const saveTabs = () => localStorage.setItem('kura:tabs', JSON.stringify(tabs));
+  const outside = t => t.external || !t.url.startsWith('https://');
+  const openOutside = t => window.open(t.url, '_blank', 'noopener');
+
+  function renderTabs() {
+    $('tabs').replaceChildren(
+      h('button', { class: current === 'lib' ? 'on' : '', onclick: () => show('lib') }, '서재'),
+      ...tabs.map(t => h('button', { class: current === t.id ? 'on' : '', onclick: () => { if (outside(t)) openOutside(t); show(t.id); } }, t.name + (outside(t) ? ' ↗' : ''))),
+      h('button', { class: 'add', 'aria-label': '사이트 탭 추가', onclick: () => editTab(null) }, '＋'));
+  }
+
+  function show(id) {
+    const t = tabs.find(x => x.id === id);
+    current = t ? id : 'lib';
+    $('library').hidden = !!t;
+    $('site').hidden = !t;
+    frames.forEach((f, k) => { f.hidden = k !== current; });
+    if (t) {
+      $('site-url').textContent = new URL(t.url).host;
+      $('site-note').hidden = !outside(t);
+      $('site-hint').hidden = outside(t);
+      $('site-reload').hidden = outside(t);
+      if (!outside(t) && !frames.has(id)) {
+        const f = h('iframe', { src: t.url, title: t.name, sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation', allow: 'fullscreen; autoplay; picture-in-picture; encrypted-media', allowfullscreen: true });
+        frames.set(id, f);
+        $('frames').append(f);
+      }
+    }
+    renderTabs();
+  }
+
+  function dropFrame(id) { frames.get(id)?.remove(); frames.delete(id); }
+
+  function editTab(t) {
+    editing = t;
+    $('tab-title').textContent = t ? '탭 고치기' : '사이트 탭 추가';
+    $('t-name').value = t?.name || '';
+    $('t-url').value = t?.url || '';
+    $('t-ext').checked = !!t?.external;
+    $('t-msg').textContent = '';
+    $('t-del').hidden = !t;
+    $('tabdlg').showModal();
+  }
+
+  function submitTab(e) {
+    e.preventDefault();
+    let url = $('t-url').value.trim();
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
+    let u;
+    try { u = new URL(url); } catch (_) {}
+    if (!u || !/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) { $('t-msg').textContent = '사이트 주소를 확인해 주세요'; return; }
+    const tab = { id: editing?.id || 't' + Date.now().toString(36), name: $('t-name').value.trim() || u.hostname.replace(/^www\./, ''), url: u.href, external: $('t-ext').checked };
+    tabs = editing ? tabs.map(x => x.id === tab.id ? tab : x) : [...tabs, tab];
+    saveTabs();
+    dropFrame(tab.id);
+    $('tabdlg').close();
+    show(tab.id);
+  }
+
+  // ---------- 시작 ----------
+  function wire() {
+    Viewer.init();
+    $('add').onclick = () => sheet('넣기', [
+      ['파일 고르기 (ZIP · 동영상 · 이미지)', () => $('pick-files').click()],
+      'webkitdirectory' in document.createElement('input') && ['폴더 고르기', () => $('pick-folder').click()]
+    ]);
+    $('empty-add').onclick = $('add').onclick;
+    for (const id of ['pick-files', 'pick-folder']) $(id).onchange = e => {
+      const list = fromInput(e.target);
+      e.target.value = '';
+      importFiles(list).catch(fail);
+    };
+    let depth = 0;
+    const hasFiles = e => e.dataTransfer?.types.includes('Files');
+    addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; $('drop').hidden = false; } });
+    addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) $('drop').hidden = true; });
+    addEventListener('dragover', e => e.preventDefault());
+    addEventListener('drop', e => {
+      e.preventDefault();
+      depth = 0;
+      $('drop').hidden = true;
+      if (hasFiles(e) && current === 'lib' && !Viewer.openId) fromDrop(e.dataTransfer).then(importFiles).catch(fail);
+    });
+    $('search').oninput = e => { state.q = e.target.value; render(); };
+    for (const b of $('filters').children) b.onclick = () => {
+      state.filter = b.dataset.f;
+      for (const x of $('filters').children) x.classList.toggle('on', x === b);
+      render();
+    };
+    $('refresh').onclick = () => Cloud.on ? sync(true) : openSettings();
+    $('gear').onclick = openSettings;
+    $('s-form').onsubmit = connect;
+    $('s-off').onclick = () => disconnect().catch(fail);
+    $('s-close').onclick = () => $('settings').close();
+    $('s-copy').onclick = () => navigator.clipboard.writeText(corsJson()).then(() => { $('s-copy').textContent = '복사했어요'; }, () => { $('s-copy').textContent = '길게 눌러 복사하세요'; });
+    $('t-form').onsubmit = submitTab;
+    $('t-cancel').onclick = () => $('tabdlg').close();
+    $('t-del').onclick = () => {
+      if (!confirm(`'${editing.name}' 탭을 지울까요?`)) return;
+      tabs = tabs.filter(x => x.id !== editing.id);
+      saveTabs(); dropFrame(editing.id); $('tabdlg').close(); show('lib');
+    };
+    const tab = () => tabs.find(x => x.id === current);
+    $('site-open').onclick = () => openOutside(tab());
+    $('site-open2').onclick = () => openOutside(tab());
+    $('site-edit').onclick = () => editTab(tab());
+    $('site-reload').onclick = () => { const f = frames.get(current); if (f) f.src = tab().url; };
+    $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close(); };
+    addEventListener('beforeunload', e => { if (active) e.preventDefault(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') pushProgress().catch(() => {});
+      else if (!Viewer.openId) sync(false);
+    });
+  }
+
+  async function start() {
+    wire();
+    renderTabs();
+    try {
+      for (const it of await Store.items()) state.local.set(it.id, it);
+      state.cloud = Cloud.on ? (await Store.get('cloudIndex')) || [] : [];
+      state.progress = (await Store.get('progress')) || {};
+    } catch (_) { toast('기기 저장소를 열 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요', 0); }
+    render();
+    sync(false);
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  start();
+})();
