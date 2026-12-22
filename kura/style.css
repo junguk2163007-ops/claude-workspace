@@ -42,7 +42,7 @@ h2{font-size:15px;margin:16px 2px 8px}
 .cover .ph{font-size:44px}
 .folder .cover{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .badge,.kind{position:absolute;top:6px;font-size:10.5px;line-height:1;padding:4px 6px;border-radius:5px;background:#000a;color:#fff}
-.badge{left:6px}.badge.cld{background:#2456a6e6}.badge.both{background:#1f7a4ae6}
+.badge{left:6px}.badge.lock{background:#b3261ee6}.primary.locked{background:var(--line);border-color:var(--line);color:var(--ink)}.badge.cld{background:#2456a6e6}.badge.both{background:#1f7a4ae6}
 .kind{right:6px;top:auto;bottom:10px}
 .bar{position:absolute;left:0;right:0;bottom:0;height:5px;background:#0008}
 .bar i{display:block;height:100%;background:var(--acc)}

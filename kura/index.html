@@ -154,7 +154,7 @@
       <li>R2 첫 화면에서 <b>API Tokens → Manage</b>를 눌러 토큰을 만들어요. 권한은 <b>Object Read &amp; Write</b>, 범위는 <b>kura 버킷 하나</b>로 해요</li>
       <li>나온 Access Key ID와 Secret Access Key, 계정 ID를 위 칸에 넣어요. Secret은 다시 볼 수 없어요</li>
     </ol>
-    <p class="hint">무료분은 보관 10GB까지예요(계정의 모든 버킷 합산). Kura는 이 버킷이 10GB를 넘는 업로드를 막아요</p>
+    <p class="hint">연결하면 넣는 파일이 자동으로 올라가요. 무료분은 보관 10GB까지예요(계정의 모든 버킷 합산). Kura는 이 버킷이 10GB를 넘지 않게 업로드를 잠가요</p>
   </details>
   <div class="buttons"><button type="button" id="s-close">닫기</button></div>
 </dialog>
@@ -163,6 +163,14 @@
   <h2 id="dup-title"></h2>
   <ul id="dup-list"></ul>
   <div class="buttons"><button type="button" id="dup-ok" class="primary">확인</button></div>
+</dialog>
+
+<dialog id="full">
+  <h2>🔒 올릴 수 없어요</h2>
+  <ul id="full-list"></ul>
+  <p id="full-used" class="hint"></p>
+  <p class="hint">클라우드 무료분 10GB를 넘지 않게 잠갔어요. 클라우드에서 지우면 다시 올릴 수 있어요</p>
+  <div class="buttons"><button type="button" id="full-ok" class="primary">확인</button></div>
 </dialog>
 
 <dialog id="scan">

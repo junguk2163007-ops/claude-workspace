@@ -100,9 +100,9 @@ const Cloud = (() => {
   async function upload(key, blob, type, onProgress) {
     const used = await usage();
     if (used + blob.size > LIMIT - MARGIN) {
-      throw new Error(`올리면 10GB를 넘어서 막았어요 (사용 ${(used / 1e9).toFixed(2)}GB + 파일 ${(blob.size / 1e9).toFixed(2)}GB)`);
+      throw Object.assign(new Error(`올리면 10GB를 넘어서 막았어요 (사용 ${(used / 1e9).toFixed(2)}GB + 파일 ${(blob.size / 1e9).toFixed(2)}GB)`), { full: 'full' });
     }
-    if (blob.size > 4.9e9) throw new Error('파일 하나는 4.9GB까지 올릴 수 있어요');
+    if (blob.size > 4.9e9) throw Object.assign(new Error('파일 하나는 4.9GB까지 올릴 수 있어요'), { full: 'big' });
     const url = await presign(cfg, 'PUT', key, {}, 6 * 3600);
     await new Promise((res, rej) => {
       const x = new XMLHttpRequest();

@@ -23,7 +23,7 @@
     return el;
   }
 
-  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set() };
+  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map() };
 
   let toastTimer;
   function toast(text, ms = 3500) {
@@ -61,7 +61,7 @@
   }
 
   function card(it) {
-    const where = it.local && it.cloud ? ['both', '기기+클라우드'] : it.local ? ['dev', '기기'] : ['cld', '클라우드'];
+    const where = it.local && it.cloud ? ['both', '기기+클라우드'] : state.locked.has(it.id) && Cloud.on ? ['lock', '🔒 못 올림'] : it.local ? ['dev', '기기'] : ['cld', '클라우드'];
     const pct = percent(it);
     return h('div', { class: 'card', 'data-id': it.id },
       h('button', { class: 'cover', 'aria-label': it.name + ' 열기', onclick: () => openItem(it.id) },
@@ -116,18 +116,87 @@
     gauges();
   }
 
+  // ---------- 자동 업로드와 10GB 잠금 ----------
+  const CAP = Cloud.LIMIT - 20e6;   // 목록·지문 파일 몫을 남긴다
+  const ONE = 4.9e9;                // 파일 하나로 올릴 수 있는 크기
+  const bucketId = () => { const c = Cloud.config; return c ? c.endpoint + '/' + c.bucket : ''; };
+
+  // 아직 클라우드에 없고 자동으로 올릴 것. 직접 지운 것, 중복이던 것, 이미 올렸던 것은 뺀다.
+  function waiting() {
+    const there = new Set(state.cloud.map(x => x.id)), here = bucketId();
+    return [...state.local.values()].filter(l => !there.has(l.id) && !l.noAuto && l.synced !== here).sort((a, b) => a.addedAt - b.addedAt);
+  }
+
+  // 먼저 넣은 것부터 10GB 안에 들어가는 만큼 올리고, 넘치는 것은 잠근다.
+  function plan() {
+    const queue = [], locked = new Map();
+    let total = state.used || 0;
+    for (const l of waiting()) {
+      if (l.size > ONE) locked.set(l.id, 'big');
+      else if (total + l.size > CAP) locked.set(l.id, 'full');
+      else { queue.push(l); total += l.size; }
+    }
+    return { queue, locked, total };
+  }
+  const full = () => Cloud.on && state.used != null && CAP - plan().total < 10e6;
+
+  async function patch(id, change) {
+    const l = state.local.get(id);
+    if (!l) return;
+    const next = { ...l, ...change };
+    state.local.set(id, next);
+    await Store.putItem(next);
+  }
+
+  const warned = new Set();
+  function warnFull(rows) {
+    const d = $('full');
+    if (!d.open) $('full-list').replaceChildren();
+    $('full-list').append(...rows.map(([name, size, why]) => h('li', {}, h('b', {}, name), ` (${fmt(size)}) · ${why === 'big' ? '파일 하나가 4.9GB를 넘어요' : '10GB를 넘어요'}`)));
+    $('full-used').textContent = `클라우드 사용량 ${fmt(state.used || 0)} / 10GB`;
+    if (!d.open) d.showModal();
+  }
+
+  let planning = Promise.resolve();
+  function autoUpload() {
+    return planning = planning.then(async () => {
+      if (!Cloud.on) { state.locked = new Map(); return render(); }
+      if (!navigator.onLine) return;
+      await refreshUsage();
+      const { queue, locked } = plan();
+      state.locked = locked;
+      const fresh = [...locked].filter(([id]) => !warned.has(id));
+      fresh.forEach(([id]) => warned.add(id));
+      if (fresh.length) warnFull(fresh.map(([id, why]) => { const l = state.local.get(id); return [l.name, l.size, why]; }));
+      queue.forEach(l => queueUpload(l.id));
+      render();
+    }).catch(() => {});
+  }
+
   async function gauges() {
     const dev = [...state.local.values()].reduce((s, x) => s + x.size, 0);
     let free = '';
     try { const e = await navigator.storage.estimate(); if (e.quota) free = ` · 남은 공간 약 ${fmt(e.quota - e.usage)}`; } catch (_) {}
     $('g-device').textContent = `기기 ${dev ? fmt(dev) : '0'}${free}`;
     const box = $('g-cloud');
-    if (!Cloud.on) { box.replaceChildren(h('button', { class: 'link', onclick: openSettings }, '클라우드 연결하기')); return; }
-    const used = state.used;
+    if (!Cloud.on) { box.replaceChildren(h('button', { class: 'link', onclick: openSettings }, '클라우드 연결하기')); lockButtons(); return; }
+    const used = state.used, stuck = state.locked.size;
     box.replaceChildren(
       h('span', {}, used == null ? '클라우드 사용량 확인 중' : `클라우드 ${used ? fmt(used) : '0'} / 10GB`),
-      h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (used || 0) / Cloud.LIMIT * 100)}%`, class: used > 8e9 ? 'hot' : '' })));
+      h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (used || 0) / Cloud.LIMIT * 100)}%`, class: used > 8e9 ? 'hot' : '' })),
+      stuck ? h('button', { class: 'link', onclick: () => warnFull([...state.locked].map(([id, why]) => { const l = state.local.get(id); return [l.name, l.size, why]; })) }, `🔒 ${stuck}개 못 올림`) : '');
+    lockButtons();
   }
+
+  // 남은 공간이 없으면 넣기를 잠근다.
+  function lockButtons() {
+    const shut = full();
+    for (const id of ['add', 'empty-add']) {
+      $(id).textContent = shut ? '🔒 10GB 가득 참' : '＋ 넣기';
+      $(id).classList.toggle('locked', shut);
+    }
+  }
+  const lockedWarning = () => toast('클라우드 10GB가 가득 차서 잠겼어요. 클라우드에서 지우면 다시 넣을 수 있어요', 6000);
 
   // ---------- 메뉴 ----------
   function sheet(title, actions) {
@@ -184,19 +253,23 @@
     if (!confirm(question)) return;
     await Store.remove(id);
     state.local.delete(id);
+    state.locked.delete(id);
     render();
+    autoUpload();
   }
 
   async function removeCloud(id, question) {
     const it = find(id);
     if (!Cloud.on) return toast('클라우드를 연결한 뒤에 지울 수 있어요');
     if (!confirm(question)) return;
+    if (it.local) await patch(id, { noAuto: 'removed' });
     await Cloud.remove(it.cloud.key);
     await Cloud.remove(`kura/fp/${id}.json`).catch(() => {});
     state.cloud = (await Cloud.updateIndex(list => list.filter(x => x.id !== id))).items;
     await Store.set('cloudIndex', state.cloud);
     render();
-    refreshUsage();
+    // 공간이 생겼으니 잠겼던 것을 다시 올려 본다.
+    autoUpload();
   }
 
   // ---------- 중복 확인 ----------
@@ -272,8 +345,9 @@
     if (busy.has(key)) return;
     busy.add(key);
     active++;
+    document.querySelectorAll(`.job.bad[data-key="${key}"]`).forEach(x => x.remove());
     const text = h('span', {}, label + ' · 대기'), fill = h('i');
-    const row = h('div', { class: 'job' }, text, h('span', { class: 'meter' }, fill));
+    const row = h('div', { class: 'job', 'data-key': key }, text, h('span', { class: 'meter' }, fill));
     $('jobs').append(row);
     queue = queue.then(async () => {
       try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
@@ -304,12 +378,15 @@
       // 다른 기기에서 올린 것까지 보려고 목록을 새로 읽는다.
       state.cloud = (await Cloud.readIndex()).items;
       await Store.set('cloudIndex', state.cloud);
-      if (state.cloud.some(x => x.id === id)) return;
+      if (state.cloud.some(x => x.id === id)) return patch(id, { synced: bucketId() });
       const say = t => progress(0, ' · ' + t);
       say('중복 확인 중');
       const print = await printOf(it, (n, total) => say(`중복 확인 중 ${n}/${total}`));
       const found = await findDuplicate(print, l.kind, l.pages, items().filter(x => x.cloud && x.id !== id), say);
-      if (found.other) return showDuplicate('중복이라 올리지 않았어요', l.name, l.thumb, found.other, found.hit);
+      if (found.other) {
+        await patch(id, { noAuto: 'dup' });
+        return showDuplicate('중복이라 올리지 않았어요', l.name, l.thumb, found.other, found.hit);
+      }
       if (found.missed) throw new Error(`클라우드의 ${found.missed}개와 비교하지 못해 올리지 않았어요. 잠시 뒤 다시 해 주세요`);
       let blob;
       if (l.format === 'files') {
@@ -319,11 +396,20 @@
       } else blob = await Store.blob(id, 0);
       const e = it.kind === 'book' ? 'zip' : l.ext;
       const key = `kura/items/${id}.${e}`;
-      await Cloud.upload(key, blob, MIME[e], progress);
+      try { await Cloud.upload(key, blob, MIME[e], progress); }
+      catch (x) {
+        if (!x.full) throw x;
+        await refreshUsage();
+        state.locked.set(id, x.full);
+        warned.add(id);
+        return warnFull([[l.name, blob.size, x.full]]);
+      }
       await Cloud.writePrint(id, print).catch(() => {});
       const entry = { id, name: l.name, kind: l.kind, path: l.path, size: blob.size, pages: l.pages, thumb: l.thumb, addedAt: l.addedAt, ext: e, key };
       state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), entry])).items;
       await Store.set('cloudIndex', state.cloud);
+      await patch(id, { synced: bucketId(), noAuto: undefined });
+      state.locked.delete(id);
       state.dirty.add(id);
       await pushProgress();
       await refreshUsage();
@@ -338,7 +424,7 @@
       const c = it.cloud;
       const data = await Cloud.download(c.key, c.size, progress);
       const blob = new Blob([data], { type: MIME[c.ext] });
-      const rec = { id, name: c.name, kind: c.kind, path: c.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video' };
+      const rec = { id, name: c.name, kind: c.kind, path: c.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video', synced: bucketId() };
       await save(rec, [blob]);
     });
   }
@@ -420,7 +506,9 @@
     // 클라우드 목록을 새로 읽어 다른 기기에서 올린 것과도 비교한다.
     if (Cloud.on && navigator.onLine) {
       try { state.cloud = (await Cloud.readIndex()).items; await Store.set('cloudIndex', state.cloud); } catch (_) {}
+      try { await refreshUsage(); } catch (_) {}
     }
+    const over = [];
     for (const [i, t] of tasks.entries()) {
       const name = t.name || t.file.name.replace(/\.[^.]+$/, '');
       const path = [...base, ...t.path];
@@ -430,6 +518,11 @@
         const kind = t.type === 'video' ? 'video' : 'book';
         const twin = items().find(x => x.kind === kind && x.name === name && x.size === size && x.path.join('/') === path.join('/'));
         if (twin) { skipped++; showDuplicate('중복이라 넣지 않았어요', name, twin.thumb, twin, {}); continue; }
+        // 클라우드 사용량 + 올라갈 차례를 기다리는 것 + 이것이 10GB를 넘으면 잠근다.
+        if (Cloud.on && state.used != null) {
+          const why = size > ONE ? 'big' : plan().total + size > CAP ? 'full' : '';
+          if (why) { over.push([name, size, why]); continue; }
+        }
         const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, kind, path, size, addedAt: Date.now(), format: t.type };
         let blobs, loaders;
         if (t.type === 'files') {
@@ -467,10 +560,13 @@
         await save(rec, blobs);
         await Store.set('fp:' + rec.id, print);
         added++;
+        if (Cloud.on) autoUpload();
         render();
       } catch (e) { errors.push(`${name}: ${e.message}`); }
     }
     render();
+    if (over.length) warnFull(over);
+    if (over.length && !added && !errors.length) return hideToast();
     if (errors.length) toast(`${added}개 넣었고 ${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
     else toast(`${added}개 넣었어요` + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked ? 8000 : 3500);
   }
@@ -582,8 +678,10 @@
       state.progress = newer(state.progress, prog.p);
       await Store.set('cloudIndex', state.cloud);
       await Store.set('progress', state.progress);
+      const there = new Set(state.cloud.map(x => x.id));
+      for (const l of [...state.local.values()]) if (there.has(l.id) && l.synced !== bucketId()) await patch(l.id, { synced: bucketId() });
       render();
-      await refreshUsage();
+      await autoUpload();
       if (loud) toast('클라우드를 새로 읽었어요');
     } catch (e) { if (loud) fail(e); }
   }
@@ -714,8 +812,10 @@
   function wire() {
     Viewer.init();
     Pair.init(paired);
+    $('full-ok').onclick = () => $('full').close();
+    addEventListener('online', () => sync(false));
     $('dup-ok').onclick = () => $('dup').close();
-    $('add').onclick = () => sheet('넣기', [
+    $('add').onclick = () => full() ? lockedWarning() : sheet('넣기', [
       ['파일 고르기 (ZIP · 동영상 · 이미지)', () => $('pick-files').click()],
       'webkitdirectory' in document.createElement('input') && ['폴더 고르기', () => $('pick-folder').click()]
     ]);
@@ -777,6 +877,7 @@
       state.progress = (await Store.get('progress')) || {};
     } catch (_) { toast('기기 저장소를 열 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요', 0); }
     render();
+    if (!navigator.onLine) state.locked = plan().locked;
     sync(false);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
