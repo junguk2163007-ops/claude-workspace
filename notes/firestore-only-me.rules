@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 계정을 만든 뒤 앱 설정의 UID를 아래 따옴표 안에 넣으면, 다른 사람이 계정을 만들어도 저장 공간을 못 써요.
+    match /users/{uid}/{rest=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid && uid == "여기에_내_UID";
+    }
+  }
+}
