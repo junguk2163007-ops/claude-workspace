@@ -53,18 +53,19 @@ const Cloud = (() => {
     if (status === 404) return '버킷이나 파일을 찾지 못했어요';
     return '클라우드 오류(' + status + ')';
   }
-  async function send(method, key, { query, headers, body, ok = [200, 204, 206] } = {}) {
+  async function send(method, key, { query, headers, body, ok = [200, 204, 206], wait } = {}) {
     if (!cfg) throw new Error('클라우드가 연결돼 있지 않아요');
     const url = await presign(cfg, method, key, query);
     let res;
-    try { res = await fetch(url, { method, headers, body, cache: 'no-store' }); }
+    // 목록을 읽는 요청이 멈춰 있으면 뒤의 자동 업로드가 다 밀리므로 시간 제한을 둔다.
+    try { res = await fetch(url, { method, headers, body, cache: 'no-store', signal: wait ? AbortSignal.timeout?.(wait) : undefined }); }
     catch (_) { throw new Error(navigator.onLine ? '클라우드에 닿지 않아요. 주소와 CORS 설정을 확인해 주세요' : '인터넷에 연결돼 있지 않아요'); }
     if (!ok.includes(res.status)) throw new Error(explain(res.status));
     return res;
   }
 
   async function getJSON(key, empty) {
-    const res = await send('GET', key, { ok: [200, 404] });
+    const res = await send('GET', key, { ok: [200, 404], wait: 60000 });
     if (res.status === 404) {
       const text = await res.text();
       if (/NoSuchBucket/.test(text)) throw new Error('버킷 이름을 확인해 주세요');
@@ -90,7 +91,7 @@ const Cloud = (() => {
     do {
       const query = { 'list-type': '2' };
       if (token) query['continuation-token'] = token;
-      const xml = new DOMParser().parseFromString(await (await send('GET', '', { query })).text(), 'application/xml');
+      const xml = new DOMParser().parseFromString(await (await send('GET', '', { query, wait: 60000 })).text(), 'application/xml');
       xml.querySelectorAll('Contents > Size').forEach(n => { total += Number(n.textContent); });
       token = xml.querySelector('IsTruncated')?.textContent === 'true' ? xml.querySelector('NextContinuationToken')?.textContent : null;
     } while (token);

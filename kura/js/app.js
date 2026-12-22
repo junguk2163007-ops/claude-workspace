@@ -1,5 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
+  const VERSION = 4;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -23,7 +24,7 @@
     return el;
   }
 
-  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map() };
+  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map(), autoError: '' };
 
   let toastTimer;
   function toast(text, ms = 3500) {
@@ -157,10 +158,12 @@
     if (!d.open) d.showModal();
   }
 
-  let planning = Promise.resolve();
+  // 실패하면 알리고 1분 뒤 다시 해 본다.
+  let planning = Promise.resolve(), retry;
   function autoUpload() {
     return planning = planning.then(async () => {
-      if (!Cloud.on) { state.locked = new Map(); return render(); }
+      clearTimeout(retry);
+      if (!Cloud.on) { state.locked = new Map(); state.autoError = ''; return render(); }
       if (!navigator.onLine) return;
       await refreshUsage();
       const { queue, locked } = plan();
@@ -169,8 +172,15 @@
       fresh.forEach(([id]) => warned.add(id));
       if (fresh.length) warnFull(fresh.map(([id, why]) => { const l = state.local.get(id); return [l.name, l.size, why]; }));
       queue.forEach(l => queueUpload(l.id));
+      state.autoError = '';
       render();
-    }).catch(() => {});
+    }).catch(e => {
+      if (!waiting().length) return;
+      if (state.autoError !== e.message) toast(`클라우드에 자동으로 올리지 못했어요. ${e.message}`, 8000);
+      state.autoError = e.message;
+      retry = setTimeout(autoUpload, 60000);
+      gauges();
+    });
   }
 
   async function gauges() {
@@ -184,7 +194,8 @@
     box.replaceChildren(
       h('span', {}, used == null ? '클라우드 사용량 확인 중' : `클라우드 ${used ? fmt(used) : '0'} / 10GB`),
       h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (used || 0) / Cloud.LIMIT * 100)}%`, class: used > 8e9 ? 'hot' : '' })),
-      stuck ? h('button', { class: 'link', onclick: () => warnFull([...state.locked].map(([id, why]) => { const l = state.local.get(id); return [l.name, l.size, why]; })) }, `🔒 ${stuck}개 못 올림`) : '');
+      stuck ? h('button', { class: 'link', onclick: () => warnFull([...state.locked].map(([id, why]) => { const l = state.local.get(id); return [l.name, l.size, why]; })) }, `🔒 ${stuck}개 못 올림`) : '',
+      state.autoError ? h('button', { class: 'link', title: state.autoError, onclick: () => { state.autoError = ''; autoUpload(); } }, '⚠ 자동 업로드 멈춤 · 다시 시도') : '');
     lockButtons();
   }
 
@@ -502,6 +513,7 @@
     // 지금 보고 있는 폴더 안에 넣는다.
     const base = [...state.path];
     let added = 0, skipped = 0, unchecked = 0;
+    const ids = [];
     const errors = [];
     // 클라우드 목록을 새로 읽어 다른 기기에서 올린 것과도 비교한다.
     if (Cloud.on && navigator.onLine) {
@@ -560,6 +572,7 @@
         await save(rec, blobs);
         await Store.set('fp:' + rec.id, print);
         added++;
+        ids.push(rec.id);
         if (Cloud.on) autoUpload();
         render();
       } catch (e) { errors.push(`${name}: ${e.message}`); }
@@ -567,8 +580,17 @@
     render();
     if (over.length) warnFull(over);
     if (over.length && !added && !errors.length) return hideToast();
-    if (errors.length) toast(`${added}개 넣었고 ${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
-    else toast(`${added}개 넣었어요` + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked ? 8000 : 3500);
+    if (errors.length) return toast(`${added}개 넣었고 ${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
+    let cloud = '';
+    if (Cloud.on && ids.length) {
+      if (!navigator.onLine) cloud = '. 인터넷이 연결되면 클라우드에 올라가요';
+      else {
+        await autoUpload();
+        if (state.autoError) cloud = `. 클라우드에는 아직 못 올렸어요. ${state.autoError}`;
+        else if (ids.some(id => busy.has('up' + id) || state.local.get(id)?.synced)) cloud = ' · 클라우드에 올리는 중';
+      }
+    }
+    toast(`${added}개 넣었어요` + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + cloud + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked || state.autoError ? 8000 : 3500);
   }
 
   const fromInput = input => [...input.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
@@ -683,7 +705,7 @@
       render();
       await autoUpload();
       if (loud) toast('클라우드를 새로 읽었어요');
-    } catch (e) { if (loud) fail(e); }
+    } catch (e) { if (loud) fail(e); else autoUpload(); }
   }
 
   // ---------- 설정 ----------
@@ -698,6 +720,7 @@
     $('s-off').hidden = !c;
     $('s-msg').textContent = c ? '연결돼 있어요' : '';
     $('s-cors').textContent = corsJson();
+    $('s-ver').textContent = `Kura 버전 ${VERSION}`;
     pairButtons();
     $('settings').showModal();
   }
@@ -813,6 +836,7 @@
     Viewer.init();
     Pair.init(paired);
     $('full-ok').onclick = () => $('full').close();
+    $('update-go').onclick = () => location.reload();
     addEventListener('online', () => sync(false));
     $('dup-ok').onclick = () => $('dup').close();
     $('add').onclick = () => full() ? lockedWarning() : sheet('넣기', [
@@ -868,6 +892,15 @@
     });
   }
 
+  // 열어 둔 화면은 옛 버전 그대로라서, 게시된 버전이 더 높으면 새로고침하라고 알린다.
+  async function checkUpdate() {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    try {
+      const found = /kura-v(\d+)/.exec(await (await fetch('sw.js', { cache: 'no-cache' })).text());
+      if (found && Number(found[1]) > VERSION) $('update').hidden = false;
+    } catch (_) {}
+  }
+
   async function start() {
     wire();
     renderTabs();
@@ -880,6 +913,8 @@
     if (!navigator.onLine) state.locked = plan().locked;
     sync(false);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    document.addEventListener('visibilitychange', checkUpdate);
+    setInterval(checkUpdate, 10 * 60 * 1000);
   }
   start();
 })();

@@ -89,7 +89,12 @@ h2{font-size:15px;margin:16px 2px 8px}
 #viewer.book #v-video{display:none}
 #viewer.video #v-stage:empty{display:none}
 #viewer.video #v-video{flex:1;min-height:0;width:100%;background:#000}
-#v-stage{flex:1;min-height:0;position:relative;overflow:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#v-stage{flex:1;min-height:0;position:relative;overflow:auto;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#v-stage *{pointer-events:none}
+.v-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:26px;height:71px;fill:#c4c4c4;filter:drop-shadow(0 0 4px #000b);pointer-events:none}
+#v-left{left:18px}
+#v-right{right:18px}
+#viewer{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #v-stage.paged{display:flex;touch-action:pan-y pinch-zoom}
 #v-stage.paged.ovx{touch-action:pan-x pan-y pinch-zoom}
 #v-stage.paged:not(.ovx):not(.ovy){touch-action:pinch-zoom}
@@ -131,6 +136,7 @@ h2{font-size:15px;margin:16px 2px 8px}
 .job .meter{display:block;width:100%;margin-top:4px}
 .job.bad{border-color:#d9342b}.job.bad .meter{display:none}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);z-index:40;background:#111218ee;color:#fff;border-radius:10px;padding:9px 16px;width:max-content;max-width:calc(100% - 24px);font-size:13.5px;pointer-events:none}
+#update{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translateX(-50%);z-index:15;display:flex;gap:12px;align-items:center;white-space:nowrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 14px;box-shadow:0 4px 16px #0004;font-size:13.5px}
 #drop{position:fixed;inset:0;z-index:50;background:#1d2233dd;color:#fff;display:flex;align-items:center;justify-content:center;border:3px dashed #ef8a6a;pointer-events:none;font-size:20px}
 
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;width:min(460px,calc(100% - 24px));max-height:88dvh;padding:16px;overflow:auto}

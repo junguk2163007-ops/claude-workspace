@@ -23,6 +23,7 @@ const Viewer = (() => {
   }
 
   function close(silent) {
+    stopHold();
     if (!S) return;
     const s = S;
     S = null;
@@ -47,7 +48,16 @@ const Viewer = (() => {
     if (!silent) s.onClose();
   }
 
+  // 마우스를 화면 양옆에 대면 넘기는 방향 화살표를 보여준다.
+  function hint(side) {
+    // SVG는 .hidden 속성이 없어서 속성을 직접 켜고 끈다.
+    $('v-left').toggleAttribute('hidden', side !== 'left');
+    $('v-right').toggleAttribute('hidden', side !== 'right');
+    stage().style.cursor = side ? 'pointer' : '';
+  }
+
   function hideOverlays() {
+    hint('');
     for (const id of ['v-end', 'v-thumbs', 'v-help', 'v-options', 'v-flash']) $(id).hidden = true;
   }
 
@@ -176,6 +186,7 @@ const Viewer = (() => {
     s.slots = null;
     $('v-end').hidden = true;
     stage().style.setProperty('--z', s.zoom);
+    if (opt.mode === 'scroll') hint('');
     return paged() ? renderPaged(dir) : renderStrip();
   }
 
@@ -205,7 +216,7 @@ const Viewer = (() => {
       // 읽기 시작하는 쪽 모서리부터 보여준다. 뒤로 갈 때는 끝에서 시작한다.
       el.scrollTop = dir < 0 ? el.scrollHeight : 0;
       el.scrollLeft = (opt.rtl !== dir < 0) ? el.scrollWidth : 0;
-      if (dir && opt.anim && box.animate) {
+      if (dir && opt.anim && box.animate && !hold) {
         const from = (dir > 0) === opt.rtl ? -18 : 18;
         box.animate([{ transform: `translateX(${from}%)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' });
       }
@@ -318,8 +329,8 @@ const Viewer = (() => {
     if (!S || S.kind !== 'book') return;
     S.i = Math.min(Math.max(i, 0), total() - 1);
     $('v-end').hidden = true;
-    if (paged()) render(dir);
-    else { align(S.i); label(); report(); }
+    if (paged()) return render(dir);
+    align(S.i); label(); report();
   }
 
   // 한 번 더 넘기면 다음(이전) 것으로 간다.
@@ -351,11 +362,60 @@ const Viewer = (() => {
         if (!a.wide && !b.wide) back = 2;
       } catch (_) {}
     }
-    go(S.i - back, -1);
+    return go(S.i - back, -1);
   }
 
   // 화면의 왼쪽·오른쪽이 '다음'인지 '이전'인지. 세로 스크롤은 항상 오른쪽이 다음.
   const forward = side => (opt.rtl && opt.mode !== 'scroll' ? side === 'left' : side === 'right') ? 1 : -1;
+
+  // ---------- 길게 누르기 ----------
+  // 터치로 화면 양옆을 누르고 있으면 손을 뗄 때까지 계속 넘긴다. 기본(오른쪽에서 왼쪽)은 왼쪽이 다음.
+  let hold = null, holdTimer;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const sideAt = x => x < innerWidth * 0.32 ? 'left' : x > innerWidth * 0.68 ? 'right' : '';
+
+  function stopHold() {
+    clearTimeout(holdTimer);
+    hold = null;
+  }
+
+  async function startHold(side) {
+    if (!S || S.kind !== 'book' || zoomed()) return;
+    const s = S, me = hold = {};
+    const dir = (opt.rtl ? side === 'left' : side === 'right') ? 1 : -1;
+    const on = () => S === s && hold === me;
+    $('v-end').hidden = true;
+    if (!paged()) return glide(dir, on);
+    // 갈수록 빨라진다. 끝에서는 다음 권으로 넘어가지 않고 멈춘다.
+    for (let wait = 170; on(); wait = Math.max(90, wait - 10)) {
+      if (dir > 0 && s.i + (s.shown || 1) >= total()) return showEdge('end');
+      if (dir < 0 && s.i <= 0) return showEdge('start');
+      await step(dir);
+      if (S !== s) return;
+      flash(`${s.i + 1} / ${total()}`);
+      await sleep(wait);
+    }
+  }
+
+  // 이어보기에서는 누르는 동안 부드럽게 흘러간다.
+  function glide(dir, on) {
+    const el = stage();
+    let last = performance.now(), from = last, carry = 0;
+    const tick = now => {
+      if (!on()) return;
+      const gap = Math.max(0, Math.min(now - last, 50)) / 1000;
+      last = now;
+      const size = sideways() ? el.clientWidth : el.clientHeight;
+      carry += size * Math.min(3.5, 1.4 + Math.max(0, now - from) / 1500) * gap;
+      const px = Math.floor(carry);
+      carry -= px;
+      if (sideways()) el.scrollLeft += px * dir * (opt.rtl ? -1 : 1);
+      else el.scrollTop += px * dir;
+      if (dir > 0 && atEnd() && S.slots[S.slots.length - 1].firstElementChild) return showEdge('end');
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 
   // 화면보다 큰 페이지는 먼저 그 안에서 움직이고, 끝에 닿으면 넘긴다.
   function pan(axis, sign) {
@@ -489,18 +549,34 @@ const Viewer = (() => {
 
   function init() {
     const el = stage();
-    let down = null;
+    let down = null, touched = false;
     el.addEventListener('pointerdown', e => {
+      stopHold();
+      touched = e.pointerType !== 'mouse';
+      if (touched) hint('');
       down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop, at: Date.now(), mouse: e.pointerType === 'mouse' } : null;
+      const side = down && !down.mouse && sideAt(e.clientX);
+      if (side) holdTimer = setTimeout(() => startHold(side), 400);
     });
     // 마우스로는 끌어서 큰 페이지를 움직인다.
     el.addEventListener('pointermove', e => {
-      if (!down || !down.mouse || !(e.buttons & 1) || Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) return;
+      if (down && !down.mouse && !hold && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 12) clearTimeout(holdTimer);
+      const dragging = down && down.mouse && (e.buttons & 1) && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 6;
+      if (e.pointerType === 'mouse') hint(S?.kind === 'book' && opt.mode !== 'scroll' && !dragging ? sideAt(e.clientX) : '');
+      if (!dragging) return;
       el.scrollLeft = down.l - (e.clientX - down.x);
       el.scrollTop = down.t - (e.clientY - down.y);
     });
-    el.addEventListener('pointercancel', () => { down = null; });
+    el.addEventListener('pointercancel', () => { down = null; stopHold(); });
+    el.addEventListener('pointerleave', () => hint(''));
+    // 길게 눌러도 이미지 메뉴가 뜨지 않게 한다.
+    el.addEventListener('contextmenu', e => { if (touched) e.preventDefault(); });
+    addEventListener('blur', stopHold);
+    document.addEventListener('visibilitychange', stopHold);
     el.addEventListener('pointerup', e => {
+      const held = !!hold;
+      stopHold();
+      if (held) down = null;
       if (!S || S.kind !== 'book' || !down || !e.isPrimary) return;
       const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = Date.now() - down.at, mouse = down.mouse;
       down = null;
@@ -510,9 +586,9 @@ const Viewer = (() => {
         // 손가락을 오른쪽으로 밀면 왼쪽 가장자리의 페이지를 넘기는 것과 같다.
         step(forward(dx > 0 ? 'left' : 'right'));
       } else if (moved < 12 && dt < 500) {
-        const r = e.clientX / innerWidth;
-        if (paged() && r < 0.32) step(forward('left'));
-        else if (paged() && r > 0.68) step(forward('right'));
+        // 가로 스크롤에서는 마우스 클릭만 넘긴다(터치 탭은 메뉴 숨기기).
+        const side = paged() || (sideways() && mouse) ? sideAt(e.clientX) : '';
+        if (side) step(forward(side));
         else $('viewer').classList.toggle('bare');
       }
     });

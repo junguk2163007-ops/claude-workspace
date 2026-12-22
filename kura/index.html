@@ -77,6 +77,8 @@
   </div>
   <div id="v-stage"></div>
   <video id="v-video" controls playsinline preload="metadata"></video>
+  <svg id="v-left" class="v-arrow" viewBox="0 0 22 60" aria-hidden="true" hidden><path d="M22 0 0 30l22 30V45L11 30l11-15z"/></svg>
+  <svg id="v-right" class="v-arrow" viewBox="0 0 22 60" aria-hidden="true" hidden><path d="M0 0l22 30L0 60V45l11-15L0 15z"/></svg>
   <div class="vbar bottom bookonly">
     <span id="v-count"></span>
     <input id="v-slider" type="range" min="1" max="1" value="1" aria-label="쪽 이동">
@@ -90,7 +92,9 @@
         <dt>← →</dt><dd>좌우 넘김·스크롤</dd>
         <dt>Shift + ← →</dt><dd>두 쪽 보기에서 한 쪽만</dd>
         <dt>↑ ↓, Space</dt><dd>아래·위로, 끝에서 넘김</dd>
+        <dt>양옆 클릭</dt><dd>넘기기 (마우스를 대면 화살표)</dd>
         <dt>휠, 끌기</dt><dd>넘기기, 큰 페이지 움직이기</dd>
+        <dt>양옆 길게 누르기</dt><dd>터치 화면에서 연속 넘김</dd>
         <dt>Home End, G</dt><dd>처음, 끝, 쪽 번호로</dd>
         <dt>T</dt><dd>쪽 목록</dd>
         <dt>D, R</dt><dd>두 쪽 보기, 읽는 방향</dd>
@@ -115,6 +119,7 @@
 </div>
 
 <div id="jobs"></div>
+<div id="update" role="status" hidden><span>Kura 새 버전이 나왔어요</span><button id="update-go" class="primary">새로고침</button></div>
 <div id="toast" role="status" hidden></div>
 <div id="drop" hidden><p>여기에 놓으면 서재에 넣어요</p></div>
 <input id="pick-files" type="file" multiple hidden>
@@ -156,6 +161,7 @@
     </ol>
     <p class="hint">연결하면 넣는 파일이 자동으로 올라가요. 무료분은 보관 10GB까지예요(계정의 모든 버킷 합산). Kura는 이 버킷이 10GB를 넘지 않게 업로드를 잠가요</p>
   </details>
+  <p id="s-ver" class="hint"></p>
   <div class="buttons"><button type="button" id="s-close">닫기</button></div>
 </dialog>
 
