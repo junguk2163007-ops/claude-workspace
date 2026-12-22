@@ -3017,7 +3017,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.$$('#plan-chart .plan-bar')).length === 7 && (await page.isVisible('#plan-chart .plan-goalline')), '통계: 7일 막대 그래프와 목표선');
     await page.click('#plan-range-30');
     check((await page.$$('#plan-chart .plan-bar')).length === 30, '통계: 30일로 바꾸면 막대 30개');
-    check((await page.$$('#plan-heat .plan-heatmap .hm-cell')).length === 105 && (await page.$$('#plan-heat .hm-cell.l4, #plan-heat .hm-cell.l3, #plan-heat .hm-cell.l2, #plan-heat .hm-cell.l1')).length >= 1, '통계: 달력 15주 × 7칸, 공부한 날은 색이 진해짐');
+    check((await page.$$('#plan-heat .plan-heatmap .hm-cell')).length === 105 && (await page.$$('#plan-heat .plan-heatmap .hm-cell.hm4, #plan-heat .plan-heatmap .hm-cell.hm3, #plan-heat .plan-heatmap .hm-cell.hm2, #plan-heat .plan-heatmap .hm-cell.hm1')).length >= 1, '통계: 달력 15주 × 7칸, 공부한 날은 색이 진해짐');
     check((await page.textContent('#plan-subjdist')).includes('전력공학') && (await page.$$('#plan-subjdist .plan-stack i')).length >= 2, '통계: 과목별 공부 비율(타이머로 고른 과목 포함)');
     const yd2 = await addDays(-1);
     await page.fill('#plan-day-' + yd2, '120');

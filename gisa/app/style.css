@@ -4949,19 +4949,19 @@ details.point-card:not([open]) {
   border-radius: 3px;
   background: var(--surface-2);
 }
-.hm-cell.lf {
+.hm-cell.hmf {
   background: transparent;
 }
-.hm-cell.l1 {
+.hm-cell.hm1 {
   background: color-mix(in srgb, var(--gold) 25%, var(--surface-2));
 }
-.hm-cell.l2 {
+.hm-cell.hm2 {
   background: color-mix(in srgb, var(--gold) 50%, var(--surface-2));
 }
-.hm-cell.l3 {
+.hm-cell.hm3 {
   background: color-mix(in srgb, var(--gold) 78%, var(--surface-2));
 }
-.hm-cell.l4 {
+.hm-cell.hm4 {
   background: var(--ok);
 }
 .hm-legend .hm-cell {

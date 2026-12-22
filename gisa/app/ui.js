@@ -3777,8 +3777,8 @@
         'section',
         { class: 'panel', id: 'plan-heat' },
         h('h3', { class: 'eyebrow' }, '공부 달력 (최근 15주)'),
-        h('div', { class: 'plan-heatmap', 'aria-label': '공부 달력' }, cal.map((col) => h('div', { class: 'hm-col' }, col.map((c) => h('i', { class: 'hm-cell l' + lvl(c.min), title: c.day + (c.min == null ? '' : ' ' + ST.fmt(c.min)) }))))),
-        h('div', { class: 'plan-legend hm-legend' }, h('span', null, '적게'), ['0', '1', '2', '3', '4'].map((l) => h('i', { class: 'hm-cell l' + l })), h('span', null, '많이 (목표 ' + ST.fmt(pl.goal) + ' 기준)'))
+        h('div', { class: 'plan-heatmap', 'aria-label': '공부 달력' }, cal.map((col) => h('div', { class: 'hm-col' }, col.map((c) => h('i', { class: 'hm-cell hm' + lvl(c.min), title: c.day + (c.min == null ? '' : ' ' + ST.fmt(c.min)) }))))),
+        h('div', { class: 'plan-legend hm-legend' }, h('span', null, '적게'), ['0', '1', '2', '3', '4'].map((l) => h('i', { class: 'hm-cell hm' + l })), h('span', null, '많이 (목표 ' + ST.fmt(pl.goal) + ' 기준)'))
       )
     );
 
