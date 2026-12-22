@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 4;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 5;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -61,19 +61,26 @@
     return p.page ? Math.min(1, (p.page + 1) / (p.total || it.pages || 1)) : 0;
   }
 
-  function card(it) {
+  // 서재는 카드 또는 목록으로 본다. 고른 쪽은 이 기기에 기억한다.
+  let asList = false;
+  try { asList = localStorage.getItem('kura:list') === '1'; } catch (_) {}
+
+  function card(it, line) {
     const where = it.local && it.cloud ? ['both', '기기+클라우드'] : state.locked.has(it.id) && Cloud.on ? ['lock', '🔒 못 올림'] : it.local ? ['dev', '기기'] : ['cld', '클라우드'];
     const pct = percent(it);
-    return h('div', { class: 'card', 'data-id': it.id },
+    const badge = h('span', { class: 'badge ' + where[0] }, where[1]);
+    const video = it.kind === 'video';
+    const facts = [line && video && '▶ 영상', it.pages ? it.pages + '쪽' : null, fmt(it.size), line && pct > 0 && (pct >= 1 ? '다 봄' : Math.max(1, Math.round(pct * 100)) + '%')];
+    return h('div', { class: 'card' + (line ? ' line' : ''), 'data-id': it.id },
       h('button', { class: 'cover', 'aria-label': it.name + ' 열기', onclick: () => openItem(it.id) },
-        it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, it.kind === 'video' ? '▶' : '📖'),
-        h('span', { class: 'badge ' + where[0] }, where[1]),
-        it.kind === 'video' && h('span', { class: 'kind' }, '▶ 영상'),
+        it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, video ? '▶' : '📖'),
+        !line && badge,
+        !line && video && h('span', { class: 'kind' }, '▶ 영상'),
         pct > 0 && h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(pct * 100)}%` }))),
       h('div', { class: 'info' },
-        h('div', { class: 'txt' },
+        h('div', { class: 'txt', onclick: () => openItem(it.id) },
           h('div', { class: 'name', title: it.name }, it.name),
-          h('div', { class: 'meta' }, [it.pages ? it.pages + '쪽' : null, fmt(it.size)].filter(Boolean).join(' · '))),
+          h('div', { class: 'meta' }, line && badge, facts.filter(Boolean).join(' · '))),
         h('button', { class: 'more', 'aria-label': it.name + ' 메뉴', onclick: () => itemMenu(it.id) }, '⋯')));
   }
 
@@ -102,15 +109,19 @@
     const recent = !state.path.length && !q ? all.filter(it => passes(it) && percent(it) > 0 && percent(it) < 1)
       .sort((a, b) => state.progress[b.id].at - state.progress[a.id].at).slice(0, 6) : [];
     $('recent').hidden = !recent.length;
-    $('recent-list').replaceChildren(...recent.map(card));
+    $('recent-list').replaceChildren(...recent.map(it => card(it)));
 
+    const enter = name => { state.path = [...state.path, name]; render(); $('library').scrollTop = 0; };
+    $('grid').classList.toggle('list', asList);
+    $('view').textContent = asList ? '카드' : '목록';
+    $('view').setAttribute('aria-label', asList ? '카드로 보기' : '목록으로 보기');
     $('grid').replaceChildren(
-      ...folders.map(f => h('div', { class: 'card folder' },
-        h('button', { class: 'cover', 'aria-label': f.name + ' 폴더 열기', onclick: () => { state.path = [...state.path, f.name]; render(); scrollTo(0, 0); $('library').scrollTop = 0; } }, h('span', { class: 'ph' }, '📁')),
+      ...folders.map(f => h('div', { class: 'card folder' + (asList ? ' line' : '') },
+        h('button', { class: 'cover', 'aria-label': f.name + ' 폴더 열기', onclick: () => enter(f.name) }, h('span', { class: 'ph' }, '📁')),
         h('div', { class: 'info' },
-          h('div', { class: 'txt' }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, f.count + '개')),
+          h('div', { class: 'txt', onclick: () => enter(f.name) }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, f.count + '개')),
           h('button', { class: 'more', 'aria-label': f.name + ' 폴더 메뉴', onclick: () => folderMenu([...state.path, f.name]) }, '⋯')))),
-      ...list.map(card));
+      ...list.map(it => card(it, asList)));
 
     $('empty').hidden = !!(folders.length || list.length);
     $('empty-text').textContent = all.length ? '여기에는 해당하는 것이 없어요' : 'ZIP, 폴더, 동영상을 넣어 보세요';
@@ -868,6 +879,11 @@
     };
     $('refresh').onclick = () => Cloud.on ? sync(true) : openSettings();
     $('gear').onclick = openSettings;
+    $('view').onclick = () => {
+      asList = !asList;
+      try { localStorage.setItem('kura:list', asList ? '1' : '0'); } catch (_) {}
+      render();
+    };
     $('s-form').onsubmit = connect;
     $('s-off').onclick = () => disconnect().catch(fail);
     $('s-close').onclick = () => $('settings').close();
