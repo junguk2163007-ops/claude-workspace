@@ -22,7 +22,7 @@
       history: [],
       lessons: {},
       points: {},
-      study: {}, // 날짜별 공부 시간 { 'YYYY-MM-DD': { a: {기기id: 앱에서 조작한 초}, m: {v: 직접 적은 분, t} } } (app/study.js)
+      study: {}, // 날짜별 공부 시간 { 'YYYY-MM-DD': { a: {기기id: 초}, as: {기기id: {과목: 초}}, t: {기기id: {과목: 초}}, m: {v: 직접 적은 분, t} } } (app/study.js)
       reviewDone: {}, // 졸업한 복습 {문제 번호: 시각} — 다른 기기에서 되살아나지 않게
       updatedAt: 0, // 기록이 마지막으로 바뀐 시각(ms)
       resetAt: 0, // 기록을 초기화한 시각(ms)
@@ -270,6 +270,15 @@
         const dst = out.study[day] || (out.study[day] = { a: {}, m: null });
         Object.keys(src.a || {}).forEach((dev) => {
           dst.a[dev] = Math.max(Number(dst.a[dev]) || 0, Number(src.a[dev]) || 0);
+        });
+        ['as', 't'].forEach((f) => {
+          Object.keys(src[f] || {}).forEach((dev) => {
+            if (!dst[f]) dst[f] = {};
+            if (!dst[f][dev]) dst[f][dev] = {};
+            Object.keys(src[f][dev] || {}).forEach((sub) => {
+              dst[f][dev][sub] = Math.max(Number(dst[f][dev][sub]) || 0, Number(src[f][dev][sub]) || 0);
+            });
+          });
         });
         if (src.m && (!dst.m || (src.m.t || 0) > (dst.m.t || 0))) dst.m = src.m;
       });

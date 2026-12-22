@@ -4766,3 +4766,205 @@ details.point-card:not([open]) {
   flex: 0 1 100px;
   min-width: 70px;
 }
+
+/* 공부 시간 탭(타이머·통계·계획) */
+.plan-quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--gold);
+  background: var(--gold-soft);
+  border-radius: 6px;
+  font-size: calc(14px * var(--fs, 1));
+  color: var(--ink);
+}
+.plan-goalcard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.plan-ring {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+.plan-ring svg {
+  width: 100%;
+  height: 100%;
+}
+.plan-goaltxt {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: calc(12px * var(--fs, 1));
+  font-weight: 600;
+}
+.plan-chip.on {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.plan-clock {
+  font-family: var(--font-mono);
+  font-size: calc(48px * var(--fs, 1));
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  padding: 6px 0;
+}
+.plan-clock.rest {
+  color: var(--ok);
+}
+.plan-timer .chip[disabled] {
+  opacity: 0.6;
+}
+.plan-timer .btn[aria-pressed='true'],
+#plan-chart .btn[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.plan-stack {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.plan-stack i {
+  display: block;
+  height: 100%;
+}
+.plan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: calc(13px * var(--fs, 1));
+  color: var(--muted);
+}
+.plan-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.plan-legend b {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.plan-lv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: calc(18px * var(--fs, 1));
+}
+.plan-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 8px;
+}
+.plan-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: calc(12px * var(--fs, 1));
+  text-align: center;
+}
+.plan-badge b {
+  font-size: calc(20px * var(--fs, 1));
+}
+.plan-badge.got {
+  border-style: solid;
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold);
+  font-weight: 700;
+}
+.ok-text {
+  color: var(--ok);
+}
+.plan-bars {
+  position: relative;
+}
+.plan-goalline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed var(--bad);
+  pointer-events: none;
+  z-index: 1;
+}
+.plan-goalline em {
+  position: absolute;
+  right: 0;
+  top: -16px;
+  font-style: normal;
+  font-size: calc(10px * var(--fs, 1));
+  color: var(--bad);
+}
+.plan-bar.hit i {
+  background: var(--ok);
+}
+.plan-bars.n30 {
+  gap: 2px;
+}
+.plan-bars.n30 .plan-bar span {
+  font-size: calc(9px * var(--fs, 1));
+  overflow: visible;
+}
+.plan-heatmap {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.hm-col {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+  flex: 1 0 14px;
+}
+.hm-cell {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 11px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.hm-cell.lf {
+  background: transparent;
+}
+.hm-cell.l1 {
+  background: color-mix(in srgb, var(--gold) 25%, var(--surface-2));
+}
+.hm-cell.l2 {
+  background: color-mix(in srgb, var(--gold) 50%, var(--surface-2));
+}
+.hm-cell.l3 {
+  background: color-mix(in srgb, var(--gold) 78%, var(--surface-2));
+}
+.hm-cell.l4 {
+  background: var(--ok);
+}
+.hm-legend .hm-cell {
+  width: 12px;
+  min-width: 12px;
+}

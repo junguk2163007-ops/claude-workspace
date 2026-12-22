@@ -4771,13 +4771,215 @@ details.point-card:not([open]) {
   min-width: 70px;
 }
 
+/* 공부 시간 탭(타이머·통계·계획) */
+.plan-quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--gold);
+  background: var(--gold-soft);
+  border-radius: 6px;
+  font-size: calc(14px * var(--fs, 1));
+  color: var(--ink);
+}
+.plan-goalcard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.plan-ring {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+.plan-ring svg {
+  width: 100%;
+  height: 100%;
+}
+.plan-goaltxt {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.plan-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: calc(12px * var(--fs, 1));
+  font-weight: 600;
+}
+.plan-chip.on {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.plan-clock {
+  font-family: var(--font-mono);
+  font-size: calc(48px * var(--fs, 1));
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  padding: 6px 0;
+}
+.plan-clock.rest {
+  color: var(--ok);
+}
+.plan-timer .chip[disabled] {
+  opacity: 0.6;
+}
+.plan-timer .btn[aria-pressed='true'],
+#plan-chart .btn[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+.plan-stack {
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.plan-stack i {
+  display: block;
+  height: 100%;
+}
+.plan-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: calc(13px * var(--fs, 1));
+  color: var(--muted);
+}
+.plan-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.plan-legend b {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+.plan-lv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: calc(18px * var(--fs, 1));
+}
+.plan-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 8px;
+}
+.plan-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: calc(12px * var(--fs, 1));
+  text-align: center;
+}
+.plan-badge b {
+  font-size: calc(20px * var(--fs, 1));
+}
+.plan-badge.got {
+  border-style: solid;
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold);
+  font-weight: 700;
+}
+.ok-text {
+  color: var(--ok);
+}
+.plan-bars {
+  position: relative;
+}
+.plan-goalline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed var(--bad);
+  pointer-events: none;
+  z-index: 1;
+}
+.plan-goalline em {
+  position: absolute;
+  right: 0;
+  top: -16px;
+  font-style: normal;
+  font-size: calc(10px * var(--fs, 1));
+  color: var(--bad);
+}
+.plan-bar.hit i {
+  background: var(--ok);
+}
+.plan-bars.n30 {
+  gap: 2px;
+}
+.plan-bars.n30 .plan-bar span {
+  font-size: calc(9px * var(--fs, 1));
+  overflow: visible;
+}
+.plan-heatmap {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.hm-col {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 3px;
+  flex: 1 0 14px;
+}
+.hm-cell {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 11px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+.hm-cell.lf {
+  background: transparent;
+}
+.hm-cell.l1 {
+  background: color-mix(in srgb, var(--gold) 25%, var(--surface-2));
+}
+.hm-cell.l2 {
+  background: color-mix(in srgb, var(--gold) 50%, var(--surface-2));
+}
+.hm-cell.l3 {
+  background: color-mix(in srgb, var(--gold) 78%, var(--surface-2));
+}
+.hm-cell.l4 {
+  background: var(--ok);
+}
+.hm-legend .hm-cell {
+  width: 12px;
+  min-width: 12px;
+}
+
 </style>
 <header class="appbar" id="bar"></header>
 <main><div class="wrap" id="view"></div></main>
 <aside id="calc" aria-label="계산기"></aside>
 <aside id="side" aria-label="AI에게 묻기"></aside>
 <noscript><p style="padding:16px">자바스크립트를 켜야 문제가 나와.</p></noscript>
-<script>window.GISA_BUILD={"t":1797955100994,"label":"12/23 00:58"};</script>
+<script>window.GISA_BUILD={"t":1797956592261,"label":"12/23 01:23"};</script>
 <script>window.GISA_TODAY={"date":"2026-11-28","summary":"단락사고 때 흐르는 전류의 크기는 %임피던스가 정한다. Is = (100 / %Z) × 정격전류.","news":[],"subject":"수변전설비 실무(보호계전기·차단기·변압기·접지)","mainProblem":{"principle":"수변전실의 차단기는 '사고 전류를 끊는 스위치'야. 그런데 사고(단락)가 났을 때 전류가 얼마나 흐를지 모르면 어떤 차단기를 달아야 할지 정할 수 없어.\n\n단락은 두 도선이 저항 없이 붙어 버리는 사고야. 이때 전류를 막는 건 전원에서 사고 지점까지 길 전체가 가진 임피던스(전류를 방해하는 정도)뿐이야. 임피던스가 작을수록 전류가 폭증해.\n\n그래서 임피던스를 '정격 전압에 대한 퍼센트'로 적어 둔 값이 %임피던스(%Z)야. 정격 전류를 흘렸을 때 임피던스에서 정격 전압의 몇 %가 떨어지는지를 뜻해. 예를 들어 %Z가 5%라면, 사고 때는 정격 전류의 100/5 = 20배가 흘러.\n\n정리하면 단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량이고, 3상에서는 Ps = √3 × V × Is 라서 Is = Ps ÷ (√3 × V)야. 차단기는 이 단락전류(단락용량)보다 큰 정격차단전류(정격차단용량)를 가져야 사고를 끊을 수 있어.","question":"기준용량 10[MVA]에서 전원측 %임피던스가 2.5[%]인 22.9[kV] 수전점이 있다. 이 점에서 3상 단락이 났을 때 단락전류는 약 몇 [kA]인가?","choices":["5.8","10.1","17.5","25.2"],"answerIndex":1,"explanation":"① 단락용량 Ps = (100 / %Z) × 기준용량 = (100 / 2.5) × 10 = 400[MVA]\n② 3상이므로 Ps = √3 × V × Is 에서 Is = Ps ÷ (√3 × V) = 400×10⁶ ÷ (√3 × 22,900) ≈ 10,085[A] ≈ 10.1[kA]\n\n오답 이유: 17.5는 √3을 빠뜨린 값(400 ÷ 22.9), 5.8은 √3로 한 번 더 나눈 값, 25.2는 %Z(2.5)를 곱해 버린 값이야.","keyPoints":["단락전류 Is = (100 / %Z) × 정격전류, 단락용량 Ps = (100 / %Z) × 기준용량","3상 단락용량 Ps = √3 × V × Is → 차단기 정격차단용량은 이 값 이상으로 선정"]},"extraProblems":[{"question":"정격전류 40[A]인 전동기 회로에 변류기(CT) 비 50/5, 과전류계전기(OCR) 탭을 전동기 정격전류의 125[%]에 맞추려 한다. OCR의 탭 전류[A]는?","choices":["4","5","6","7"],"answerIndex":1,"explanation":"계전기에 들어오는 전류 = 40 × (5/50) = 4[A], 여기에 1.25배 → 4 × 1.25 = 5[A]. (탭 전류 = 부하전류 × 1/CT비 × 설정배수)"},{"question":"접지저항이 각각 20[Ω]인 접지극 2개를 충분히 떨어뜨려 병렬로 연결했다(상호 간섭은 무시). 합성 접지저항은 몇 [Ω]인가?","choices":["40","20","10","5"],"answerIndex":2,"explanation":"같은 저항 2개를 병렬로 하면 R/2 = 20/2 = 10[Ω]. 접지극을 병렬로 늘리면 합성 접지저항이 줄어."},{"question":"변압기 2대를 병렬운전할 때 반드시 같아야 하는 조건이 아닌 것은?","choices":["극성","권수비와 1·2차 정격전압","%임피던스 강하","정격용량"],"answerIndex":3,"explanation":"정격용량은 달라도 돼. %임피던스가 같으면 각 변압기가 용량에 비례해서 부하를 나눠 맡아. 극성·권수비(정격전압)·%임피던스(3상은 상회전 방향과 위상변위도)가 같아야 순환전류 없이 안전하게 운전돼."}]};</script>
 <script>window.GISA_NEWS={"c-pw-loss":[{"title":"LS전선, '동해-신가평' 국내 최대 HVDC 송전망 구축","date":"2025-11-25","source":"한경BUSINESS","url":"https://magazine.hankyung.com/business/article/202511253881b","summary":"한전의 동해안~신가평 송전망 사업에 LS전선이 500kV 90℃ 고온형 HVDC 케이블을 적용해 공사를 시작했다는 기사야. 기존 70℃ 제품보다 도체가 견디는 온도를 높여 송전 용량을 최대 50%까지 늘릴 수 있는 제품이라고 해. HVDC는 교류(HVAC)보다 송전 손실이 적고 장거리·대용량 송전에 유리하다고 기사가 설명해.","point":"전선이 허용하는 온도가 올라가면 더 큰 전류(전력)를 흘릴 수 있어. 장거리 송전에서 손실을 줄이려고 직류 송전을 쓰고, 양끝에는 교류와 직류를 바꾸는 변환 설비(정류·인버터)가 꼭 필요하다는 점도 같이 기억해 둬."},{"title":"법적 결정에도…동해안~수도권 전력 송전선로, 하남시 님비에 ‘진통’","date":"2025-04-25","source":"쿠키뉴스(다음)","url":"https://v.daum.net/v/20250425173603039","summary":"동해안~수도권 HVDC(초고압 직류송전) 송전망의 종착점인 동서울변전소 증설이 하남시의 반대로 막혀 있다는 기사야. 한전은 약 7,000억 원을 들여 기존 변전시설을 옥내화하고 남는 땅에 HVDC 변환소를 지으려는데 인허가가 늦어지고 있어. 기사에 따르면 동해안 발전 용량은 17.8GW인데 송전용량은 14.5GW라서, 일부 발전소는 전기를 보낼 방법이 없어 가동을 멈추기도 했대.","point":"발전소가 있어도 보낼 선로가 모자라면 전기를 못 써. 송전용량(허용 전류·계통 안정도)이 곧 보낼 수 있는 전력의 한계라는 걸 보여 주는 사례야."}],"c-pw-stability":[{"title":"법적 결정에도…동해안~수도권 전력 송전선로, 하남시 님비에 ‘진통’","date":"2025-04-25","source":"쿠키뉴스(다음)","url":"https://v.daum.net/v/20250425173603039","summary":"동해안~수도권 HVDC(초고압 직류송전) 송전망의 종착점인 동서울변전소 증설이 하남시의 반대로 막혀 있다는 기사야. 한전은 약 7,000억 원을 들여 기존 변전시설을 옥내화하고 남는 땅에 HVDC 변환소를 지으려는데 인허가가 늦어지고 있어. 기사에 따르면 동해안 발전 용량은 17.8GW인데 송전용량은 14.5GW라서, 일부 발전소는 전기를 보낼 방법이 없어 가동을 멈추기도 했대.","point":"발전소가 있어도 보낼 선로가 모자라면 전기를 못 써. 송전용량(허용 전류·계통 안정도)이 곧 보낼 수 있는 전력의 한계라는 걸 보여 주는 사례야."},{"title":"LS전선, '동해-신가평' 국내 최대 HVDC 송전망 구축","date":"2025-11-25","source":"한경BUSINESS","url":"https://magazine.hankyung.com/business/article/202511253881b","summary":"한전의 동해안~신가평 송전망 사업에 LS전선이 500kV 90℃ 고온형 HVDC 케이블을 적용해 공사를 시작했다는 기사야. 기존 70℃ 제품보다 도체가 견디는 온도를 높여 송전 용량을 최대 50%까지 늘릴 수 있는 제품이라고 해. HVDC는 교류(HVAC)보다 송전 손실이 적고 장거리·대용량 송전에 유리하다고 기사가 설명해.","point":"전선이 허용하는 온도가 올라가면 더 큰 전류(전력)를 흘릴 수 있어. 장거리 송전에서 손실을 줄이려고 직류 송전을 쓰고, 양끝에는 교류와 직류를 바꾸는 변환 설비(정류·인버터)가 꼭 필요하다는 점도 같이 기억해 둬."}],"c-mc-rectifier":[{"title":"국정자원 화재 근본 원인…\"전산실에 서버·UPS 같이 있었다\"","date":"2025-09-27","source":"ZDNet Korea","url":"https://zdnet.co.kr/view/?no=20250927105149","summary":"대전 국가정보자원관리원 5층 전산실에서 UPS의 리튬이온 배터리를 지하로 옮기는 작업을 하던 중 불꽃이 튀며 화재가 났다는 정부 브리핑을 전한 기사야. 전원을 내리고 배터리와 케이블을 분리하는 작업을 40여 분 하던 중이었고, 배터리 192개가 있던 구역에서 옆 랙으로 번져 총 384개가 피해를 입었다고 해. KISTI 관계자는 UPS·발전기·배터리는 화재에 대비해 건물 지하에 따로 두는 게 기본이라고 말했어.","point":"UPS는 정류기·배터리·인버터로 정전 때 전기를 바로 이어 주는 설비야. 배터리 같은 직류 저장 설비는 전원을 내려도 에너지가 남아 있어서, 배치와 작업·소화 방식을 따로 설계해야 해. 기사 시점에는 최종 원인이 확정되기 전이었어."},{"title":"[기획]안전강화 대용량 UPS, 2027년 개발 완료…국산화 시동 건다","date":"2025-11-10","source":"전자신문","url":"https://www.etnews.com/20251110000134","summary":"국정자원 화재와 2022년 판교 데이터센터 화재가 모두 리튬이온 배터리 UPS에서 시작돼, 배터리가 연쇄적으로 과열되는 '열폭주'로 빠르게 번졌다고 정리한 기사야. 산업통상부·한국에너지기술평가원·한국전기안전공사가 1MVA급 안전강화형 UPS와 안전성 평가 시스템을 2027년까지 개발하는 사업을 진행 중이고, 4대 이상 UPS 병렬운전 기술도 포함돼 있어.","point":"UPS는 교류를 직류로 바꿔 배터리에 채웠다가 정전 때 다시 교류로 돌려주는 설비라 정류회로가 기본 부품이야. 대용량화되면서 안전성 평가 기준이 새로 만들어지고 있다는 게 이 기사의 요지야."},{"title":"LS전선, '동해-신가평' 국내 최대 HVDC 송전망 구축","date":"2025-11-25","source":"한경BUSINESS","url":"https://magazine.hankyung.com/business/article/202511253881b","summary":"한전의 동해안~신가평 송전망 사업에 LS전선이 500kV 90℃ 고온형 HVDC 케이블을 적용해 공사를 시작했다는 기사야. 기존 70℃ 제품보다 도체가 견디는 온도를 높여 송전 용량을 최대 50%까지 늘릴 수 있는 제품이라고 해. HVDC는 교류(HVAC)보다 송전 손실이 적고 장거리·대용량 송전에 유리하다고 기사가 설명해.","point":"전선이 허용하는 온도가 올라가면 더 큰 전류(전력)를 흘릴 수 있어. 장거리 송전에서 손실을 줄이려고 직류 송전을 쓰고, 양끝에는 교류와 직류를 바꾸는 변환 설비(정류·인버터)가 꼭 필요하다는 점도 같이 기억해 둬."}],"c-pw-demand":[{"title":"“韓데이터센터 전력 수요 폭증…3년뒤 1.5GW 돌파”","date":"2026-06-01","source":"전자신문","url":"https://www.etnews.com/20260601000377","summary":"한국데이터센터연합회 보고서에 따르면 국내 상업용 데이터센터의 IT 전력 공급 가능량이 2029년 1,569MW(약 1.5GW)에 이를 전망이야(냉각 등을 뺀 서버·스토리지용 전력). 2020년 398MW에서 지난해 1,000MW를 넘었어. 데이터센터의 73.4%가 수도권에 몰려 있고 수도권 상업용 데이터센터 가동률이 평균 92.43%라서 변전소·계통 포화가 문제로 꼽혔고, 초고압 송전망과 변전소를 새로 짓는 데는 보통 10년 이상 걸린다는 분석도 있어.","point":"24시간 꾸준히 쓰는(부하율이 높은) 시설이 늘면 같은 설비용량이라도 계통이 받는 부담이 커져. 수용률·부등률·부하율로 최대수요를 잡는 이유를 보여 주는 사례야."}],"c-cd-wind":[{"title":"태풍 '마이삭' 울산 곳곳 정전·강풍 피해","date":"2020-09-03","source":"경향신문","url":"https://www.khan.co.kr/article/202009030814001","summary":"태풍 마이삭이 지나간 울산에서 약 2시간 동안 초속 21~46m의 강풍이 불었고, 고압선이 끊어지는 등으로 2,900여 가구가 정전됐어. 날아간 공장 패널 지붕이 전신주 6개와 부딪혀 전신주가 쓰러지면서 주택 9채와 차량 3대가 파손됐고, 정전으로 엘리베이터에 20명이 갇혔다가 구조되고 신호기 작동이 멈춘 곳도 55건이었어.","point":"가공전선과 지지물은 풍압하중을 견디도록 설계하지만, 날아온 물체 같은 설계 밖의 충격이 오면 연쇄 피해가 날 수 있어. 풍압하중·지지물 기준이 왜 있는지, 정전이 엘리베이터·신호기까지 번진다는 점도 같이 봐 둬."}],"c-cd-support":[{"title":"태풍 '마이삭' 울산 곳곳 정전·강풍 피해","date":"2020-09-03","source":"경향신문","url":"https://www.khan.co.kr/article/202009030814001","summary":"태풍 마이삭이 지나간 울산에서 약 2시간 동안 초속 21~46m의 강풍이 불었고, 고압선이 끊어지는 등으로 2,900여 가구가 정전됐어. 날아간 공장 패널 지붕이 전신주 6개와 부딪혀 전신주가 쓰러지면서 주택 9채와 차량 3대가 파손됐고, 정전으로 엘리베이터에 20명이 갇혔다가 구조되고 신호기 작동이 멈춘 곳도 55건이었어.","point":"가공전선과 지지물은 풍압하중을 견디도록 설계하지만, 날아온 물체 같은 설계 밖의 충격이 오면 연쇄 피해가 날 수 있어. 풍압하중·지지물 기준이 왜 있는지, 정전이 엘리베이터·신호기까지 번진다는 점도 같이 봐 둬."}]};</script>
 <script>
@@ -27701,7 +27903,7 @@ details.point-card:not([open]) {
       history: [],
       lessons: {},
       points: {},
-      study: {}, // 날짜별 공부 시간 { 'YYYY-MM-DD': { a: {기기id: 앱에서 조작한 초}, m: {v: 직접 적은 분, t} } } (app/study.js)
+      study: {}, // 날짜별 공부 시간 { 'YYYY-MM-DD': { a: {기기id: 초}, as: {기기id: {과목: 초}}, t: {기기id: {과목: 초}}, m: {v: 직접 적은 분, t} } } (app/study.js)
       reviewDone: {}, // 졸업한 복습 {문제 번호: 시각} — 다른 기기에서 되살아나지 않게
       updatedAt: 0, // 기록이 마지막으로 바뀐 시각(ms)
       resetAt: 0, // 기록을 초기화한 시각(ms)
@@ -27949,6 +28151,15 @@ details.point-card:not([open]) {
         const dst = out.study[day] || (out.study[day] = { a: {}, m: null });
         Object.keys(src.a || {}).forEach((dev) => {
           dst.a[dev] = Math.max(Number(dst.a[dev]) || 0, Number(src.a[dev]) || 0);
+        });
+        ['as', 't'].forEach((f) => {
+          Object.keys(src[f] || {}).forEach((dev) => {
+            if (!dst[f]) dst[f] = {};
+            if (!dst[f][dev]) dst[f][dev] = {};
+            Object.keys(src[f][dev] || {}).forEach((sub) => {
+              dst[f][dev][sub] = Math.max(Number(dst[f][dev][sub]) || 0, Number(src[f][dev][sub]) || 0);
+            });
+          });
         });
         if (src.m && (!dst.m || (src.m.t || 0) > (dst.m.t || 0))) dst.m = src.m;
       });
@@ -36395,13 +36606,19 @@ details.point-card:not([open]) {
 })(globalThis.GISA);
 
 /* ── app/study.js ── */
-// 공부 시간 기록 · 계획 · 평가(탭 "공부 계획"의 계산 부분, 화면은 ui.js).
-//  - 기록: S.study['YYYY-MM-DD'] = { a: { 기기id: 앱에서 조작한 초 }, m: { v: 직접 적은 분, t: 시각 } }
-//    · 앱 안에서는 화면을 만지는 시간을 자동으로 센다(조작 사이가 2분 안이면 계속 공부 중). 다른 곳(책·강의)에서 한 공부는 직접 적는다.
-//    · 기기마다 따로 세서 합치기 때문에(progress.merge) 두 기기를 번갈아 써도 안 섞이고, 같은 시간이 두 번 세어지지 않는다.
+// 공부 시간 기록 · 통계 · 동기부여 · 계획(탭 "공부"의 계산 부분, 화면은 ui.js).
+// 인기 공부 기록 앱(열품타·StudyFlow·공부가계부·Forest·Focus To-Do 등)의 핵심만 추려서 담았다:
+//   과목별 타이머(스톱워치·포모도로) / 오늘 목표 링 / 일·주·월 막대 그래프 / 색이 진해지는 달력(히트맵) / 과목별 비율 /
+//   연속 공부일·최고 기록·지난주와 비교 / 레벨·배지 / 하루 한마디 / 시험일 기준 계획과 평가.
+//   (순위·그룹처럼 서버가 따로 있어야 하는 기능은 넣지 않았다.)
+//  - 기록: S.study['YYYY-MM-DD'] = {
+//        a: { 기기id: 앱에서 조작한 초 },            // 화면을 만진 시간(자동)
+//        as: { 기기id: { 과목id: 초 } },              // 그중 어느 과목 화면에서였는지(알 수 있을 때)
+//        t: { 기기id: { 과목id: 초 } },               // 타이머로 잰 시간
+//        m: { v: 직접 적은 분, t: 시각 } }            // 책·강의 등 직접 적은 시간
+//    기기마다 따로 세서 합치기 때문에(progress.merge) 두 기기를 번갈아 써도 같은 시간이 두 번 세어지지 않는다.
+//    타이머가 돌아가는 동안에는 자동 측정을 멈춰서 타이머 시간과 겹쳐 세지 않는다.
 //  - 계획: 남은 "포인트"(아직 익숙해지지 않은 문제 유형) 수 × 포인트당 분(기본 8분) × 여유 1.3 = 앞으로 필요한 시간(추정).
-//    시험일이 있으면 남은 날짜로 나눠 하루 권장 시간을, 과목별로는 남은 양과 정답률이 낮을수록 더 많이 배분한다.
-//  - 평가: 최근 7일 평균 공부 시간을 하루 권장(또는 내 목표) 시간과 비교하고, 이 속도로 끝낼 수 있는지 계산한다.
 // 숫자는 전부 "추정"이다. 가정(포인트당 분, 여유 배수)은 화면에 보이고 바꿀 수 있다.
 (function (G) {
   'use strict';
@@ -36411,9 +36628,12 @@ details.point-card:not([open]) {
   const BUFFER = 1.3; // 복습·모의고사 여유
   const DEFAULT_MIN_PER_POINT = 8;
   const MIN_STUDY_DAY = 10; // 이 분 이상이면 "공부한 날"
+  const OTHER = 'other'; // 과목을 모르거나 책·강의 등
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const sumObj = (o) => Object.keys(o || {}).reduce((s, k) => s + num(o[k], 0), 0);
+  const sumNested = (o) => Object.keys(o || {}).reduce((s, d) => s + sumObj(o[d]), 0);
 
   function entry(S, day, create) {
     if (!S.study || typeof S.study !== 'object') {
@@ -36425,13 +36645,14 @@ details.point-card:not([open]) {
     return e || null;
   }
 
-  // 그날 공부한 분: auto(앱에서 자동), manual(직접 적음), total
+  // 그날 공부한 분: auto(앱에서 자동), timer(타이머), manual(직접 적음), total
   function minutesOn(S, day) {
     const e = entry(S, day, false);
-    if (!e) return { auto: 0, manual: 0, total: 0 };
-    const auto = Object.keys(e.a || {}).reduce((s, k) => s + num(e.a[k], 0), 0) / 60;
+    if (!e) return { auto: 0, timer: 0, manual: 0, total: 0 };
+    const auto = sumObj(e.a) / 60;
+    const timer = sumNested(e.t) / 60;
     const manual = e.m ? num(e.m.v, 0) : 0;
-    return { auto, manual, total: auto + manual };
+    return { auto, timer, manual, total: auto + timer + manual };
   }
 
   function touch(S) {
@@ -36448,10 +36669,25 @@ details.point-card:not([open]) {
     const e = entry(S, day, false);
     return setManual(S, day, (e && e.m ? num(e.m.v, 0) : 0) + num(delta, 0));
   }
-  function addAuto(S, day, dev, seconds) {
+  function addAuto(S, day, dev, seconds, subj) {
     const e = entry(S, day, true);
+    const sec = Math.max(0, num(seconds, 0));
     if (!e.a) e.a = {};
-    e.a[dev] = num(e.a[dev], 0) + Math.max(0, seconds);
+    e.a[dev] = num(e.a[dev], 0) + sec;
+    if (subj) {
+      if (!e.as) e.as = {};
+      if (!e.as[dev]) e.as[dev] = {};
+      e.as[dev][subj] = num(e.as[dev][subj], 0) + sec;
+    }
+    touch(S);
+  }
+  function addTimer(S, day, dev, subj, seconds) {
+    const e = entry(S, day, true);
+    const sec = Math.max(0, num(seconds, 0));
+    if (!e.t) e.t = {};
+    if (!e.t[dev]) e.t[dev] = {};
+    const k = subj || OTHER;
+    e.t[dev][k] = num(e.t[dev][k], 0) + sec;
     touch(S);
   }
   function trim(S) {
@@ -36460,6 +36696,7 @@ details.point-card:not([open]) {
   }
 
   // 자동 측정: 화면을 만질 때마다 직전 조작과의 간격(2분 안)을 그날·이 기기의 공부 시간에 더한다. 20초마다 한 번만 저장을 알린다.
+  // 타이머가 돌아가는 동안(o.suspended())은 타이머 시간과 겹치지 않게 세지 않는다.
   function track(o) {
     let last = 0;
     let dirty = false;
@@ -36468,8 +36705,9 @@ details.point-card:not([open]) {
       const now = Date.now();
       const gap = last ? (now - last) / 1000 : 0;
       last = now;
+      if (o.suspended && o.suspended()) return;
       if (gap > 0 && gap <= GAP_S) {
-        addAuto(o.getState(), P.today(new Date(now)), o.dev(), gap);
+        addAuto(o.getState(), P.today(new Date(now)), o.dev(), gap, o.subject ? o.subject() : null);
         dirty = true;
         if (!timer) timer = setTimeout(flush, 20000);
       }
@@ -36485,6 +36723,125 @@ details.point-card:not([open]) {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden && flush());
     return { flush };
   }
+
+  // ───────── 타이머(스톱워치 · 포모도로 25+5) ─────────
+  // 상태는 이 기기의 localStorage 에 두어서 화면을 닫았다 열어도 이어진다. 멈출 때(또는 포모도로 집중 25분이 끝날 때) 그날 기록에 더한다.
+  const TK = 'gisa-timer';
+  const FOCUS_MS = 25 * 60 * 1000;
+  const BREAK_MS = 5 * 60 * 1000;
+  const MAX_RUN_MS = 12 * 3600 * 1000; // 깜빡 켜 두고 잊은 경우를 위해 한 번에 12시간까지만
+  const tread = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(TK));
+      return v && typeof v === 'object' ? v : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  const twrite = (v) => {
+    try {
+      if (v) localStorage.setItem(TK, JSON.stringify(v));
+      else localStorage.removeItem(TK);
+    } catch (e) {
+      /* 저장소를 못 쓰면 이번 화면에서만 */
+    }
+  };
+  // 시각 구간을 날짜별 초로 쪼개서 기록(자정을 넘겨도 맞게)
+  function commit(S, dev, subj, fromMs, toMs) {
+    let a = fromMs;
+    let total = 0;
+    while (a < toMs) {
+      const d = new Date(a);
+      const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      const b = Math.min(toMs, next);
+      addTimer(S, P.today(d), dev, subj, (b - a) / 1000);
+      total += (b - a) / 1000;
+      a = b;
+    }
+    return total;
+  }
+  const timer = {
+    FOCUS_MS,
+    BREAK_MS,
+    get: tread,
+    running() {
+      const t = tread();
+      return !!(t && t.running && t.phase !== 'break');
+    },
+    active() {
+      const t = tread();
+      return !!(t && (t.running || t.paused));
+    },
+    // 지금 상태: elapsed(ms, 현재 단계에서 지난 시간), left(ms, 포모도로에서 남은 시간)
+    state(now) {
+      const t = tread();
+      if (!t) return null;
+      const n = now || Date.now();
+      const el = (t.acc || 0) + (t.running ? n - t.t0 : 0);
+      const len = t.mode === 'pomodoro' ? (t.phase === 'break' ? BREAK_MS : FOCUS_MS) : 0;
+      return { mode: t.mode, subj: t.subj, phase: t.phase || 'focus', running: !!t.running, paused: !!t.paused, elapsed: Math.min(el, MAX_RUN_MS), left: len ? Math.max(0, len - el) : null, len };
+    },
+    start(subj, mode, now) {
+      const n = now || Date.now();
+      twrite({ mode: mode === 'pomodoro' ? 'pomodoro' : 'stopwatch', subj: subj || OTHER, running: true, paused: false, phase: 'focus', t0: n, acc: 0 });
+    },
+    pause(now) {
+      const t = tread();
+      if (!t || !t.running) return;
+      const n = now || Date.now();
+      t.acc = (t.acc || 0) + (n - t.t0);
+      t.running = false;
+      t.paused = true;
+      twrite(t);
+    },
+    resume(now) {
+      const t = tread();
+      if (!t || t.running) return;
+      t.running = true;
+      t.paused = false;
+      t.t0 = now || Date.now();
+      twrite(t);
+    },
+    // 멈춤: 집중 시간을 그날 기록에 더하고 초(집중한 시간)를 돌려준다
+    stop(S, dev, now) {
+      const t = tread();
+      if (!t) return 0;
+      const n = now || Date.now();
+      let sec = 0;
+      if (t.phase !== 'break') {
+        const el = Math.min((t.acc || 0) + (t.running ? n - t.t0 : 0), MAX_RUN_MS);
+        // 구간 끝은 지금, 길이는 el — 날짜를 쪼갤 때 끝에서 거꾸로 센다
+        sec = commit(S, dev, t.subj, n - el, n);
+      }
+      twrite(null);
+      return sec;
+    },
+    // 포모도로 단계가 끝났으면 기록·전환하고 사건을 돌려준다('focus_done' | 'break_done' | null)
+    tick(S, dev, now) {
+      const t = tread();
+      if (!t || t.mode !== 'pomodoro' || !t.running) return null;
+      const n = now || Date.now();
+      const len = t.phase === 'break' ? BREAK_MS : FOCUS_MS;
+      const el = (t.acc || 0) + (n - t.t0);
+      if (el < len) return null;
+      let ev;
+      if (t.phase === 'break') {
+        t.phase = 'focus';
+        ev = 'break_done';
+      } else {
+        commit(S, dev, t.subj, n - len, n);
+        t.phase = 'break';
+        ev = 'focus_done';
+      }
+      t.acc = 0;
+      t.t0 = n;
+      twrite(t);
+      return ev;
+    },
+    clear() {
+      twrite(null);
+    },
+  };
 
   // 최근 n일(오늘 포함) 공부한 분, 오래된 날부터
   function series(S, n, endDay) {
@@ -36517,6 +36874,168 @@ details.point-card:not([open]) {
       return Date.UTC(y, m - 1, d);
     };
     return Math.round((t(b) - t(a)) / 86400000);
+  }
+
+  // 과목별 공부한 분(기간): 타이머 + 자동(과목을 알 수 있는 만큼) + 나머지(직접 적은 것·과목 모르는 자동)는 "기타"
+  function subjectMinutes(S, fromDay, toDay) {
+    const out = {};
+    const add = (k, v) => {
+      if (v > 0) out[k] = (out[k] || 0) + v;
+    };
+    Object.keys(S.study || {})
+      .filter((d) => d >= fromDay && d <= toDay)
+      .forEach((d) => {
+        const e = S.study[d];
+        let attributed = 0;
+        Object.keys(e.as || {}).forEach((dev) =>
+          Object.keys(e.as[dev]).forEach((s) => {
+            add(s, num(e.as[dev][s], 0) / 60);
+            attributed += num(e.as[dev][s], 0);
+          })
+        );
+        add(OTHER, Math.max(0, sumObj(e.a) - attributed) / 60);
+        Object.keys(e.t || {}).forEach((dev) => Object.keys(e.t[dev]).forEach((s) => add(s, num(e.t[dev][s], 0) / 60)));
+        add(OTHER, e.m ? num(e.m.v, 0) : 0);
+      });
+    return out;
+  }
+
+  // 달력(히트맵): 월요일부터 시작하는 주 weeks개, 각 주는 월~일 7칸. 미래 날짜는 min:null
+  function calendar(S, weeks, endDay) {
+    const end = endDay || P.today();
+    const [y, m, d] = end.split('-').map(Number);
+    const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; // 월0 … 일6
+    const lastMonday = P.addDays(end, -dow);
+    const out = [];
+    for (let w = weeks - 1; w >= 0; w--) {
+      const monday = P.addDays(lastMonday, -7 * w);
+      const col = [];
+      for (let i = 0; i < 7; i++) {
+        const day = P.addDays(monday, i);
+        col.push({ day, min: day > end ? null : minutesOn(S, day).total });
+      }
+      out.push(col);
+    }
+    return out;
+  }
+
+  // 기록들: 하루 최고, 최장 연속, 공부한 날 수, 누적
+  function records(S) {
+    const days = Object.keys(S.study || {}).sort();
+    let best = { day: '', min: 0 };
+    let bestStreak = 0;
+    let run = 0;
+    let prev = '';
+    let studied = 0;
+    days.forEach((d) => {
+      const min = minutesOn(S, d).total;
+      if (min > best.min) best = { day: d, min };
+      if (min >= MIN_STUDY_DAY) {
+        studied += 1;
+        run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1;
+        prev = d;
+        bestStreak = Math.max(bestStreak, run);
+      }
+    });
+    return { bestDay: best, bestStreak, studied, total: totalMinutes(S) };
+  }
+
+  // 이번 7일과 지난 7일 비교
+  function weekCompare(S, endDay) {
+    const end = endDay || P.today();
+    const cur = series(S, 7, end).reduce((s, x) => s + x.min, 0);
+    const prev = series(S, 7, P.addDays(end, -7)).reduce((s, x) => s + x.min, 0);
+    return { cur, prev, diff: cur - prev };
+  }
+
+  // 레벨: 누적 시간으로 단계가 올라간다
+  const LEVELS = [
+    { h: 0, name: '씨앗' },
+    { h: 5, name: '새싹' },
+    { h: 15, name: '풀잎' },
+    { h: 30, name: '줄기' },
+    { h: 60, name: '가지' },
+    { h: 100, name: '묘목' },
+    { h: 150, name: '나무' },
+    { h: 250, name: '큰 나무' },
+    { h: 400, name: '숲' },
+    { h: 600, name: '거목' },
+  ];
+  function level(S) {
+    const h = totalMinutes(S) / 60;
+    let i = 0;
+    while (i + 1 < LEVELS.length && h >= LEVELS[i + 1].h) i++;
+    const cur = LEVELS[i];
+    const next = LEVELS[i + 1] || null;
+    return { lv: i + 1, name: cur.name, hours: h, next: next ? { name: next.name, h: next.h } : null, pct: next ? (h - cur.h) / (next.h - cur.h) : 1 };
+  }
+
+  // 배지: 조건을 채우면 켜진다
+  function badges(S, endDay) {
+    const r = records(S);
+    const st = streakDays(S, endDay);
+    const best = Math.max(r.bestStreak, st);
+    const h = r.total / 60;
+    const w = (() => {
+      let m = 0;
+      const days = Object.keys(S.study || {}).sort();
+      days.forEach((d) => {
+        m = Math.max(m, series(S, 7, d).reduce((s, x) => s + x.min, 0));
+      });
+      return m;
+    })();
+    return [
+      { id: 'first', name: '첫 기록', desc: '공부 시간을 처음 기록했어', got: r.total > 0 },
+      { id: 'streak3', name: '3일 연속', desc: '3일 연속으로 10분 이상 공부', got: best >= 3 },
+      { id: 'streak7', name: '일주일 연속', desc: '7일 연속으로 10분 이상 공부', got: best >= 7 },
+      { id: 'streak30', name: '한 달 연속', desc: '30일 연속으로 10분 이상 공부', got: best >= 30 },
+      { id: 'h10', name: '10시간', desc: '누적 10시간 공부', got: h >= 10 },
+      { id: 'h50', name: '50시간', desc: '누적 50시간 공부', got: h >= 50 },
+      { id: 'h100', name: '100시간', desc: '누적 100시간 공부', got: h >= 100 },
+      { id: 'day3', name: '하루 3시간', desc: '하루에 3시간 이상 공부', got: r.bestDay.min >= 180 },
+      { id: 'day5', name: '하루 5시간', desc: '하루에 5시간 이상 공부', got: r.bestDay.min >= 300 },
+      { id: 'week20', name: '주 20시간', desc: '7일 동안 20시간 이상 공부', got: w >= 1200 },
+    ];
+  }
+
+  // 하루 한마디(날짜마다 바뀜). 직접 쓴 짧은 격려 문구.
+  const QUOTES = [
+    '오늘 푼 한 문제가 시험장에서 한 문제가 돼.',
+    '전기는 눈에 안 보여도 흘러. 공부도 쌓이고 있어.',
+    '어제보다 10분만 더. 그게 쌓이면 합격이야.',
+    '틀린 문제는 점수를 깎는 게 아니라 알려 주는 거야.',
+    '시작이 제일 어려워. 일단 한 문제만 풀어 보자.',
+    '꾸준함은 재능을 이겨. 오늘도 한 칸 채우자.',
+    '모르는 걸 알게 되는 순간이 공부의 맛이야.',
+    '오늘 쉬었어도 괜찮아. 내일 다시 켜면 돼.',
+    '합격하는 사람은 매일 조금씩 한 사람이야.',
+    '긴 시험도 한 문제씩 푸는 거야.',
+    '지금 이해 안 되는 건 곧 이해돼. 반복이 답이야.',
+    '실수를 기록하면 실수가 점점 줄어.',
+    '작은 목표를 채우면 큰 목표도 가까워져.',
+    '오늘의 집중이 시험 날의 여유가 돼.',
+    '완벽하지 않아도 돼. 계속하는 게 중요해.',
+    '막힐 땐 Why?를 눌러 보자. 원리를 알면 오래 가.',
+    '그래프가 올라가는 걸 보면 힘이 나. 오늘 한 칸 더.',
+    '공부는 배신하지 않아. 시간이 쌓이면 실력이 돼.',
+    '머리가 무거운 날엔 25분만 집중해 보자.',
+    '어려운 단원을 넘으면 다음은 쉬워져.',
+    '합격 후의 나를 떠올려 봐. 지금이 그 길이야.',
+    '계산기 키를 외울 만큼 눌러 보면 시험장에서 손이 기억해.',
+    '오늘도 연속 기록을 이어 가 볼까?',
+    '한 번에 많이보다 매일 조금씩이 더 오래 남아.',
+    '목표 시간을 채우면 스스로를 칭찬해 줘.',
+    '쉬는 시간도 공부의 일부야. 잘 쉬고 다시 하자.',
+    '모의고사는 실전 연습이야. 점수보다 틀린 이유를 보자.',
+    '지금까지 한 것만 해도 대단해. 이어서 가자.',
+    '시험은 결국 익숙함의 싸움이야. 반복하자.',
+    '오늘 공부를 마치면 내일의 나가 고마워할 거야.',
+  ];
+  function quote(day) {
+    const s = String(day || P.today());
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 100003;
+    return QUOTES[h % QUOTES.length];
   }
 
   // 과목별 남은 양: 아직 익숙해지지 않은 포인트 수, 정답률
@@ -36588,8 +37107,13 @@ details.point-card:not([open]) {
     const h = Math.floor(m / 60);
     return h ? h + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분';
   };
+  const clock = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const p = (n) => String(n).padStart(2, '0');
+    return (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + p(Math.floor((s % 3600) / 60)) + ':' + p(s % 60);
+  };
 
-  G.study = { entry, minutesOn, setManual, addManual, addAuto, track, series, avg, streakDays, totalMinutes, daysBetween, remaining, plan, evaluate, fmt, MAX_DAYS, GAP_S, BUFFER, DEFAULT_MIN_PER_POINT, MIN_STUDY_DAY };
+  G.study = { entry, minutesOn, setManual, addManual, addAuto, addTimer, track, timer, series, avg, streakDays, totalMinutes, daysBetween, subjectMinutes, calendar, records, weekCompare, level, LEVELS, badges, quote, QUOTES, remaining, plan, evaluate, fmt, clock, OTHER, MAX_DAYS, GAP_S, BUFFER, DEFAULT_MIN_PER_POINT, MIN_STUDY_DAY };
 })(globalThis.GISA);
 
 /* ── app/ui.js ── */
@@ -37023,7 +37547,7 @@ details.point-card:not([open]) {
     }
     return d;
   }
-  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 계획', settings: '설정' };
+  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 시간', settings: '설정' };
   function pageLabel() {
     const t = TAB_NAME[view.tab] || '';
     if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) return t + ' · ' + G.lessonMap[view.lessonId].title;
@@ -37799,7 +38323,7 @@ details.point-card:not([open]) {
       ['exam', '모의고사'],
       ['review', '복습'],
       ['stats', '기록'],
-      ['plan', '공부 계획'],
+      ['plan', '공부 시간'],
       ['settings', '설정'],
     ];
     const bar = document.getElementById('bar');
@@ -40105,61 +40629,323 @@ details.point-card:not([open]) {
     );
   }
 
-  // ───────── 공부 계획 탭: 하루 공부 시간 기록 · 시험일 기준 계획 · 잘하고 있는지 평가 (계산은 app/study.js) ─────────
-  const planUi = { day: null };
+  // ───────── 공부 시간 탭: 타이머 · 오늘 목표 · 통계(그래프·달력) · 동기부여(연속·레벨·배지) · 시험 계획과 평가 (계산은 app/study.js) ─────────
+  // 인기 공부 기록 앱(열품타·StudyFlow·공부가계부·Forest 등)의 핵심만 탭 하나에: [타이머] [통계] [계획] 세 칸으로 나눠서 보여 준다.
+  const planUi = { day: null, sec: 'timer', range: 7, timerKey: '' };
   const planSet = (k, v) => {
     S.settings[k] = v;
     save();
     render();
   };
+  const SUBJ_COLORS = ['#b3862c', '#4a7fb5', '#c0526b', '#5b9a6f', '#8a6bb5', '#d08a3c', '#6a7b8c'];
+  const studySubjName = (id) => (id === 'other' ? '기타(책·강의)' : subjectName(id));
   const planBar = (ratio, bad) => h('div', { class: 'bar' + (bad ? ' low' : '') }, h('i', { style: 'width:' + Math.round(Math.max(0, Math.min(1, ratio)) * 100) + '%' }));
-  function renderPlan(root) {
+
+  // 지금 화면이 어느 과목인지(자동 측정을 과목별로 나눠 담으려고). 모르면 null → "기타"
+  function studySubject() {
+    try {
+      let cid = null;
+      if (view.tab === 'practice' && view.q && view.q.conceptId) cid = view.q.conceptId;
+      else if (view.tab === 'units' && view.unitCid) cid = view.unitCid;
+      else if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) cid = G.lessonMap[view.lessonId].concept;
+      const c = cid && G.conceptMap[cid];
+      return c && c.subject && c.subject !== 'base' ? c.subject : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  const studyPlan = () => G.study.plan(S, { today: P.today(), examDate: S.settings.examDate, goalMin: S.settings.dailyGoalMin, minPerPoint: S.settings.minPerPoint });
+
+  // 오늘 목표를 처음 채운 순간 한 번만 축하
+  function checkGoalCelebrate() {
+    const today = P.today();
+    if (lsGet('gisa-goal-day') === today) return;
+    const pl = studyPlan();
+    const m = G.study.minutesOn(S, today).total;
+    if (pl.goal > 0 && m >= pl.goal) {
+      lsSet('gisa-goal-day', today);
+      const ring = document.getElementById('plan-ring');
+      if (!(ring && G.celebrate && G.celebrate.play('오늘 목표 달성!', G.study.fmt(m), ring))) toast('오늘 목표 달성! ' + G.study.fmt(m) + ' 공부했어');
+    }
+  }
+  function studyBeep() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+      o.start();
+      o.stop(ctx.currentTime + 0.55);
+    } catch (e) {
+      /* 소리를 못 내도 알림 글은 나감 */
+    }
+  }
+  // 타이머 갱신: 1초마다 시계 글자를 바꾸고, 포모도로 단계가 끝나면 기록·알림. 돌고 있는 동안만 켜 둔다.
+  const timerLoop = { id: 0 };
+  const baseTitle = document.title;
+  function paintTimer() {
+    const ST = G.study;
+    const st = ST.timer.state();
+    document.title = st && st.running ? ST.clock(st.mode === 'pomodoro' ? st.left : st.elapsed) + ' · ' + baseTitle : baseTitle;
+    const key = st ? [st.mode, st.phase, st.running, st.paused, st.subj].join('|') : '';
+    if (view.tab === 'plan' && planUi.sec === 'timer') {
+      if (key !== planUi.timerKey) return render();
+      const el = document.getElementById('timer-clock');
+      if (el && st) el.textContent = ST.clock(st.mode === 'pomodoro' ? st.left : st.elapsed);
+      const tt = document.getElementById('plan-today-total');
+      if (tt) tt.textContent = ST.fmt(ST.minutesOn(S, P.today()).total + (st && st.phase !== 'break' ? st.elapsed / 60000 : 0));
+    }
+  }
+  function timerTick() {
+    const ST = G.study;
+    const ev = ST.timer.tick(S, devInfo().id);
+    if (ev) {
+      save();
+      studyBeep();
+      toast(ev === 'focus_done' ? '25분 집중 끝! 5분 쉬어 가자.' : '쉬는 시간 끝! 다시 집중하자.');
+      if (ev === 'focus_done') checkGoalCelebrate();
+    }
+    paintTimer();
+    if (!ST.timer.active()) {
+      clearInterval(timerLoop.id);
+      timerLoop.id = 0;
+    }
+  }
+  function timerEnsureLoop() {
+    if (G.study.timer.active() && !timerLoop.id) timerLoop.id = setInterval(timerTick, 1000);
+  }
+
+  function planTimerSection(root, pl) {
     const ST = G.study;
     const today = P.today();
-    if (!planUi.day || planUi.day > today) planUi.day = today;
-    const pl = ST.plan(S, { today, examDate: S.settings.examDate, goalMin: S.settings.dailyGoalMin, minPerPoint: S.settings.minPerPoint });
-    const ev = ST.evaluate(S, pl);
     const tm = ST.minutesOn(S, today);
+    const st = ST.timer.state();
+    const live = st && st.phase !== 'break' ? st.elapsed / 60000 : 0; // 타이머가 돌고 있으면 아직 저장 안 된 시간도 보여 줌
+    const total = tm.total + live;
+    const ratio = pl.goal ? Math.min(1, total / pl.goal) : 0;
+    planUi.timerKey = st ? [st.mode, st.phase, st.running, st.paused, st.subj].join('|') : '';
+    if (!planUi.subj) planUi.subj = lsGet('gisa-timer-subj') || studySubject() || 'other';
+    const subs = G.subjects.filter((x) => x.id !== 'base').map((x) => x.id).concat(['other']);
+    const R = 52;
+    const C = 2 * Math.PI * R;
+    const ring = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="' + R + '" fill="none" stroke="var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="' + R + '" fill="none" stroke="' + (ratio >= 1 ? 'var(--ok)' : 'var(--gold)') + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - ratio)).toFixed(1) + '" transform="rotate(-90 60 60)"/></svg>';
+    const streak = ST.streakDays(S, today);
+
+    root.appendChild(h('p', { class: 'plan-quote', id: 'plan-quote' }, '“' + ST.quote(today) + '”'));
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel plan-goalcard', id: 'plan-today' },
+        h('div', { class: 'plan-ring', id: 'plan-ring', html: ring }, null),
+        h(
+          'div',
+          { class: 'plan-goaltxt' },
+          h('div', { class: 'eyebrow' }, '오늘 공부한 시간'),
+          h('div', { class: 'plan-big' }, h('strong', { id: 'plan-today-total' }, ST.fmt(total))),
+          h('div', { class: 'muted small' }, '목표 ' + ST.fmt(pl.goal) + (total >= pl.goal ? ' · 달성!' : ' · 남은 ' + ST.fmt(pl.goal - total))),
+          h('div', { class: 'plan-chips' }, h('span', { class: 'plan-chip' + (streak ? ' on' : ''), id: 'plan-streak' }, '연속 ' + streak + '일'), h('span', { class: 'plan-chip' }, '자동 ' + ST.fmt(tm.auto) + ' · 타이머 ' + ST.fmt(tm.timer) + ' · 직접 ' + ST.fmt(tm.manual)))
+        )
+      )
+    );
+
+    // 타이머
+    const running = !!(st && st.running);
+    const paused = !!(st && st.paused);
+    const pomo = (st ? st.mode : planUi.mode || 'stopwatch') === 'pomodoro';
+    const chips = subs.map((id) => h('button', { class: 'chip', type: 'button', 'data-subj': id, 'aria-pressed': String((st ? st.subj : planUi.subj) === id), disabled: !!st, onclick: () => { planUi.subj = id; lsSet('gisa-timer-subj', id); render(); } }, studySubjName(id)));
+    const clockMs = st ? (st.mode === 'pomodoro' ? st.left : st.elapsed) : pomo ? ST.timer.FOCUS_MS : 0;
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel plan-timer', id: 'plan-timer' },
+        h('h3', { class: 'eyebrow' }, '타이머'),
+        h('div', { class: 'chips chips-wrap', role: 'group', 'aria-label': '공부할 과목' }, chips),
+        h(
+          'div',
+          { class: 'inline' },
+          h('button', { class: 'btn small', type: 'button', id: 'timer-mode-sw', 'aria-pressed': String(!pomo), disabled: !!st, onclick: () => { planUi.mode = 'stopwatch'; render(); } }, '스톱워치'),
+          h('button', { class: 'btn small', type: 'button', id: 'timer-mode-pomo', 'aria-pressed': String(pomo), disabled: !!st, onclick: () => { planUi.mode = 'pomodoro'; render(); } }, '포모도로 25+5')
+        ),
+        h('div', { class: 'plan-clock' + (st && st.phase === 'break' ? ' rest' : ''), id: 'timer-clock', role: 'timer' }, ST.clock(clockMs)),
+        h('p', { class: 'muted small', id: 'timer-sub' }, st ? (st.phase === 'break' ? '쉬는 중 — 쉬는 시간은 공부 시간에 안 들어가' : studySubjName(st.subj) + (st.mode === 'pomodoro' ? ' · 집중 25분' : ' · 공부 중') + (paused ? ' (잠깐 멈춤)' : '')) : '과목을 고르고 시작을 눌러. 타이머가 도는 동안에는 자동 측정이 쉬어서 겹쳐 세지 않아.'),
+        h(
+          'div',
+          { class: 'inline' },
+          !st ? h('button', { class: 'btn primary', type: 'button', id: 'timer-start', onclick: () => { ST.timer.start(planUi.subj, planUi.mode); timerEnsureLoop(); render(); } }, '공부 시작') : null,
+          st && running ? h('button', { class: 'btn', type: 'button', id: 'timer-pause', onclick: () => { ST.timer.pause(); paintTimer(); render(); } }, '잠깐 멈춤') : null,
+          st && paused ? h('button', { class: 'btn primary', type: 'button', id: 'timer-resume', onclick: () => { ST.timer.resume(); timerEnsureLoop(); render(); } }, '이어서') : null,
+          st ? h('button', { class: 'btn soft', type: 'button', id: 'timer-stop', onclick: () => { const sec = ST.timer.stop(S, devInfo().id); save(); toast(sec >= 30 ? ST.fmt(sec / 60) + ' 기록했어' : '30초 안 돼서 기록은 안 했어'); checkGoalCelebrate(); paintTimer(); render(); } }, '끝내고 기록') : null
+        )
+      )
+    );
+
+    // 오늘 과목별
+    const todaySub = ST.subjectMinutes(S, today, today);
+    const subKeys = Object.keys(todaySub).sort((a, b) => todaySub[b] - todaySub[a]);
+    if (subKeys.length) {
+      const sum = subKeys.reduce((s, k) => s + todaySub[k], 0);
+      root.appendChild(
+        h(
+          'section',
+          { class: 'panel', id: 'plan-today-subj' },
+          h('h3', { class: 'eyebrow' }, '오늘 과목별'),
+          h('div', { class: 'plan-stack' }, subKeys.map((k, i) => h('i', { style: 'width:' + (todaySub[k] / sum) * 100 + '%;background:' + SUBJ_COLORS[i % SUBJ_COLORS.length], title: studySubjName(k) + ' ' + ST.fmt(todaySub[k]) }))),
+          h('div', { class: 'plan-legend' }, subKeys.map((k, i) => h('span', null, h('b', { style: 'background:' + SUBJ_COLORS[i % SUBJ_COLORS.length] }), studySubjName(k) + ' ' + ST.fmt(todaySub[k]))))
+        )
+      );
+    }
+
+    // 직접 채우기
     const dm = ST.minutesOn(S, planUi.day);
     const addMin = (m) => {
       ST.addManual(S, planUi.day, m);
       save();
       render();
+      checkGoalCelebrate();
     };
-    const numInput = (id, val, ph, onchange) => h('input', { type: 'number', id, inputmode: 'numeric', min: 0, step: 5, placeholder: ph, value: val === '' || val == null ? '' : String(val), onchange });
-
-    root.appendChild(h('h2', null, '공부 계획'));
-    root.appendChild(h('p', { class: 'muted small' }, '공부한 시간을 쌓고, 시험일에 맞춰 계획을 짜고, 잘하고 있는지 봐. 앱 안에서 화면을 만지며 공부한 시간은 자동으로 세고, 책·강의 같은 다른 곳에서 한 공부는 직접 적으면 돼.'));
-
-    // 1) 오늘 공부 시간 + 직접 채우기
     const quick = [30, 60, 120].map((m) => h('button', { class: 'btn small', type: 'button', id: 'plan-add-' + m, onclick: () => addMin(m) }, '+' + ST.fmt(m)));
-    const minBox = numInput('plan-min', '', '분');
+    const minBox = h('input', { type: 'number', id: 'plan-min', inputmode: 'numeric', min: 0, step: 5, placeholder: '분' });
     root.appendChild(
       h(
         'section',
-        { class: 'panel', id: 'plan-today' },
-        h('h3', { class: 'eyebrow' }, '오늘 공부한 시간'),
-        h('div', { class: 'plan-big' }, h('strong', { id: 'plan-today-total' }, ST.fmt(tm.total)), h('span', { class: 'muted' }, ' / 목표 ' + ST.fmt(pl.goal))),
-        planBar(pl.goal ? tm.total / pl.goal : 0),
-        h('p', { class: 'muted small' }, '앱에서 자동으로 센 시간 ' + ST.fmt(tm.auto) + ' · 직접 적은 시간 ' + ST.fmt(tm.manual)),
+        { class: 'panel', id: 'plan-fill' },
+        h('h3', { class: 'eyebrow' }, '다른 곳에서 공부한 시간 채우기 (책·강의 등)'),
+        h('div', { class: 'inline' }, h('input', { type: 'date', id: 'plan-date', value: planUi.day, max: today, onchange: (e) => { planUi.day = e.target.value && e.target.value <= today ? e.target.value : today; render(); } }), h('span', { class: 'muted small' }, ST.fmt(dm.total) + ' (자동 ' + ST.fmt(dm.auto) + ' + 타이머 ' + ST.fmt(dm.timer) + ' + 직접 ' + ST.fmt(dm.manual) + ')')),
+        h('div', { class: 'inline' }, quick),
         h(
           'div',
-          { class: 'field plan-fill' },
-          h('strong', null, '다른 곳에서 공부한 시간 채우기'),
-          h('div', { class: 'inline' }, h('input', { type: 'date', id: 'plan-date', value: planUi.day, max: today, onchange: (e) => { planUi.day = e.target.value && e.target.value <= today ? e.target.value : today; render(); } }), h('span', { class: 'muted small' }, ST.fmt(dm.total) + ' (자동 ' + ST.fmt(dm.auto) + ' + 직접 ' + ST.fmt(dm.manual) + ')')),
-          h('div', { class: 'inline' }, quick),
-          h(
-            'div',
-            { class: 'inline' },
-            minBox,
-            h('button', { class: 'btn', type: 'button', id: 'plan-add', onclick: () => { const v = Number(minBox.value); if (v > 0) addMin(v); else toast('더할 분을 적어 줘'); } }, '더하기'),
-            h('button', { class: 'btn soft', type: 'button', id: 'plan-set', onclick: () => { const v = Number(minBox.value); if (minBox.value !== '' && v >= 0) { ST.setManual(S, planUi.day, v); save(); render(); } else toast('이 날 직접 공부한 분을 적어 줘'); } }, '이 날 직접 적은 시간으로 정하기')
-          )
+          { class: 'inline' },
+          minBox,
+          h('button', { class: 'btn', type: 'button', id: 'plan-add', onclick: () => { const v = Number(minBox.value); if (v > 0) addMin(v); else toast('더할 분을 적어 줘'); } }, '더하기'),
+          h('button', { class: 'btn soft', type: 'button', id: 'plan-set', onclick: () => { const v = Number(minBox.value); if (minBox.value !== '' && v >= 0) { ST.setManual(S, planUi.day, v); save(); render(); } else toast('이 날 직접 공부한 분을 적어 줘'); } }, '이 날 직접 적은 시간으로 정하기')
         )
       )
     );
+  }
 
-    // 2) 시험 계획
+  function planStatsSection(root, pl) {
+    const ST = G.study;
+    const today = P.today();
+    const lv = ST.level(S);
+    const rec = ST.records(S);
+    const wk = ST.weekCompare(S, today);
+    const streak = ST.streakDays(S, today);
+    const badges = ST.badges(S, today);
+
+    // 레벨 · 배지
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-level' },
+        h('h3', { class: 'eyebrow' }, '내 단계'),
+        h('div', { class: 'plan-lv' }, h('strong', null, 'Lv.' + lv.lv + ' ' + lv.name), h('span', { class: 'muted small' }, '누적 ' + ST.fmt(lv.hours * 60))),
+        planBar(lv.pct),
+        h('p', { class: 'muted small' }, lv.next ? '다음 단계 "' + lv.next.name + '"까지 ' + ST.fmt(Math.max(0, lv.next.h * 60 - lv.hours * 60)) + ' 남았어' : '가장 높은 단계야!'),
+        h('div', { class: 'plan-badges', id: 'plan-badges' }, badges.map((b) => h('div', { class: 'plan-badge' + (b.got ? ' got' : ''), title: b.desc }, h('b', null, b.got ? '★' : '☆'), h('span', null, b.name)))),
+        h('p', { class: 'muted small' }, badges.filter((b) => b.got).length + ' / ' + badges.length + '개 모았어. 칸에 마우스를 올리면(폰에서는 길게 누르면) 모으는 조건이 보여.')
+      )
+    );
+
+    // 핵심 숫자
+    const dlt = wk.diff;
+    root.appendChild(
+      h(
+        'div',
+        { class: 'tiles', id: 'plan-tiles' },
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, streak + '일'), h('div', { class: 'k' }, '연속 공부일(10분↑)')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, rec.bestStreak + '일'), h('div', { class: 'k' }, '최장 연속')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(rec.bestDay.min)), h('div', { class: 'k' }, '하루 최고 기록')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, rec.studied + '일'), h('div', { class: 'k' }, '공부한 날 수')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(wk.cur)), h('div', { class: 'k' }, '최근 7일 합계')),
+        h('div', { class: 'tile' }, h('div', { class: 'v ' + (dlt >= 0 ? 'ok-text' : 'bad-text') }, (dlt >= 0 ? '+' : '−') + ST.fmt(Math.abs(dlt))), h('div', { class: 'k' }, '그 전 7일보다'))
+      )
+    );
+
+    // 막대 그래프 (7일 / 30일)
+    const n = planUi.range === 30 ? 30 : 7;
+    const series = ST.series(S, n, today);
+    const top = Math.max(pl.goal * 1.15, ...series.map((x) => x.min), 60);
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-chart' },
+        h('div', { class: 'row-head' }, h('h3', { class: 'eyebrow' }, '하루 공부 시간'), h('div', { class: 'right inline' }, h('button', { class: 'btn small', type: 'button', id: 'plan-range-7', 'aria-pressed': String(n === 7), onclick: () => { planUi.range = 7; render(); } }, '7일'), h('button', { class: 'btn small', type: 'button', id: 'plan-range-30', 'aria-pressed': String(n === 30), onclick: () => { planUi.range = 30; render(); } }, '30일'))),
+        h(
+          'div',
+          { class: 'plan-bars n' + n, 'aria-label': '최근 ' + n + '일 공부 시간' },
+          h('div', { class: 'plan-goalline', style: 'bottom:' + Math.round((pl.goal / top) * 100) + '%', title: '하루 목표 ' + ST.fmt(pl.goal) }, h('em', null, '목표')),
+          series.map((x, i) => h('div', { class: 'plan-bar' + (x.day === today ? ' now' : '') + (x.min >= pl.goal ? ' hit' : ''), title: x.day + ' ' + ST.fmt(x.min) }, h('i', { style: 'height:' + Math.round((x.min / top) * 100) + '%' }), h('span', null, n === 7 || i % 5 === 4 || x.day === today ? x.day.slice(8) : '')))
+        ),
+        h('p', { class: 'muted small' }, '점선은 하루 목표(' + ST.fmt(pl.goal) + ')야. 목표를 채운 날은 막대가 진해져.')
+      )
+    );
+
+    // 달력(히트맵)
+    const cal = ST.calendar(S, 15, today);
+    const lvl = (min) => (min == null ? 'f' : min <= 0 ? '0' : min < pl.goal * 0.25 ? '1' : min < pl.goal * 0.5 ? '2' : min < pl.goal ? '3' : '4');
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-heat' },
+        h('h3', { class: 'eyebrow' }, '공부 달력 (최근 15주)'),
+        h('div', { class: 'plan-heatmap', 'aria-label': '공부 달력' }, cal.map((col) => h('div', { class: 'hm-col' }, col.map((c) => h('i', { class: 'hm-cell l' + lvl(c.min), title: c.day + (c.min == null ? '' : ' ' + ST.fmt(c.min)) }))))),
+        h('div', { class: 'plan-legend hm-legend' }, h('span', null, '적게'), ['0', '1', '2', '3', '4'].map((l) => h('i', { class: 'hm-cell l' + l })), h('span', null, '많이 (목표 ' + ST.fmt(pl.goal) + ' 기준)'))
+      )
+    );
+
+    // 과목별 비율(최근 30일)
+    const sm = ST.subjectMinutes(S, P.addDays(today, -29), today);
+    const keys = Object.keys(sm).sort((a, b) => sm[b] - sm[a]);
+    const sum = keys.reduce((s, k) => s + sm[k], 0);
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-subjdist' },
+        h('h3', { class: 'eyebrow' }, '과목별 공부 비율 (최근 30일)'),
+        keys.length
+          ? [h('div', { class: 'plan-stack' }, keys.map((k, i) => h('i', { style: 'width:' + (sm[k] / sum) * 100 + '%;background:' + SUBJ_COLORS[i % SUBJ_COLORS.length], title: studySubjName(k) + ' ' + ST.fmt(sm[k]) }))), h('div', { class: 'plan-legend' }, keys.map((k, i) => h('span', null, h('b', { style: 'background:' + SUBJ_COLORS[i % SUBJ_COLORS.length] }), studySubjName(k) + ' ' + ST.fmt(sm[k]) + ' (' + Math.round((sm[k] / sum) * 100) + '%)')))]
+          : h('p', { class: 'muted small' }, '아직 기록이 없어. 타이머로 과목을 골라 공부하면 여기에 비율이 나와. (화면을 만진 시간은 보고 있던 과목에 자동으로 들어가.)')
+      )
+    );
+
+    // 지난 14일 기록 고치기
+    const series14 = ST.series(S, 14, today);
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '지난 14일 기록 (직접 적은 시간을 고칠 수 있어)'));
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows', id: 'plan-days' },
+        series14
+          .slice()
+          .reverse()
+          .map((x) => {
+            const m = ST.minutesOn(S, x.day);
+            return h(
+              'div',
+              { class: 'row plan-day', 'data-day': x.day },
+              h('div', { class: 'row-head' }, h('span', { class: 'name' }, x.day.slice(5).replace('-', '/') + (x.day === today ? ' (오늘)' : '')), h('span', { class: 'right' }, ST.fmt(m.total))),
+              h('div', { class: 'inline' }, h('span', { class: 'muted small' }, '자동 ' + ST.fmt(m.auto) + ' · 타이머 ' + ST.fmt(m.timer) + ' · 직접'), h('input', { type: 'number', id: 'plan-day-' + x.day, inputmode: 'numeric', min: 0, step: 5, placeholder: '분', value: m.manual ? String(m.manual) : '', onchange: (e) => { ST.setManual(S, x.day, Number(e.target.value) || 0); save(); render(); } }))
+            );
+          })
+      )
+    );
+  }
+
+  function planPlanSection(root, pl) {
+    const ST = G.study;
+    const today = P.today();
+    const ev = ST.evaluate(S, pl);
+    const numInput = (id, val, ph, onchange) => h('input', { type: 'number', id, inputmode: 'numeric', min: 0, step: 5, placeholder: ph, value: val === '' || val == null ? '' : String(val), onchange });
+
+    // 시험 계획
     const exam = S.settings.examDate || '';
     const needTxt = ST.fmt(pl.needMin);
     root.appendChild(
@@ -40191,7 +40977,7 @@ details.point-card:not([open]) {
       )
     );
 
-    // 3) 오늘 할 일
+    // 오늘 할 일
     const tasks = [];
     const due = P.dueReviews(S).length;
     if (due) tasks.push({ id: 'review', title: '복습 ' + due + '개', min: Math.min(20, Math.max(5, due)), sub: '틀렸던 문제를 다시 풀어 기억을 굳혀', go: () => goTab('review'), label: '복습하러 가기' });
@@ -40238,10 +41024,8 @@ details.point-card:not([open]) {
       )
     );
 
-    // 4) 잘하고 있나?
+    // 잘하고 있나?
     const LV = { good: ['잘하고 있어', '계획한 만큼 하고 있어. 이대로 이어 가자.'], ok: ['조금만 더', '계획에 거의 가까워. 하루에 조금씩만 더 늘려 보자.'], low: ['계획보다 부족해', '지금 속도면 계획을 못 채워. 하루 시간을 늘리거나 시험 날짜·목표를 다시 봐 줘.'], none: ['기록을 쌓아 봐', '공부한 시간이 아직 없어. 오늘 공부하면 여기서 평가해 줄게.'] };
-    const series = ST.series(S, 14, today);
-    const top = Math.max(pl.goal * 1.2, ...series.map((x) => x.min), 60);
     const overall = pl.subjects.reduce((a, x) => ({ t: a.t + x.total, m: a.m + x.mastered }), { t: 0, m: 0 });
     const paceTxt = ev.pace ? (ev.pace.diff >= 0 ? '지금 속도(최근 7일 평균)면 시험일보다 약 ' + ev.pace.diff + '일 일찍 끝낼 수 있어.' : '지금 속도로는 시험일까지 약 ' + -ev.pace.diff + '일이 모자라. 하루 ' + ST.fmt(pl.requiredDaily) + ' 이상이 필요해.') : '';
     const examAvg = hs.length ? Math.round(hs.slice(-3).reduce((s, x) => s + (x.avg || 0), 0) / Math.min(3, hs.length)) : null;
@@ -40255,19 +41039,18 @@ details.point-card:not([open]) {
           'div',
           { class: 'tiles' },
           h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(ev.a7)), h('div', { class: 'k' }, '최근 7일 하루 평균')),
-          h('div', { class: 'tile' }, h('div', { class: 'v' }, ev.streak + '일'), h('div', { class: 'k' }, '연속 공부일(10분 이상)')),
           h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(ev.total)), h('div', { class: 'k' }, '지금까지 누적')),
-          h('div', { class: 'tile' }, h('div', { class: 'v' }, pct(S.total.c, S.total.n)), h('div', { class: 'k' }, '전체 정답률'))
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, pct(S.total.c, S.total.n)), h('div', { class: 'k' }, '전체 정답률')),
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, overall.m + '/' + overall.t), h('div', { class: 'k' }, '익숙해진 포인트'))
         ),
         ev.ratio != null ? h('p', { class: 'small' }, '기준 하루 ' + ST.fmt(ev.ref) + ' 대비 ' + Math.round(ev.ratio * 100) + '%') : null,
         paceTxt ? h('p', null, paceTxt) : null,
-        h('p', { class: 'small muted' }, '익숙해진 포인트 ' + overall.m + ' / ' + overall.t + '개' + (examAvg != null ? ' · 최근 모의고사 평균 ' + examAvg + '점(합격선 60점, 과목당 40점)' : '')),
-        h('div', { class: 'plan-bars', 'aria-label': '최근 14일 공부 시간' }, series.map((x) => h('div', { class: 'plan-bar' + (x.day === today ? ' now' : ''), title: x.day + ' ' + ST.fmt(x.min) }, h('i', { style: 'height:' + Math.round((x.min / top) * 100) + '%' }), h('span', null, x.day.slice(8))))),
-        h('p', { class: 'muted small' }, '막대는 최근 14일 하루 공부 시간이야. 기준은 "시험일에 맞춘 하루 권장 시간"(시험일이 없으면 내 목표)이고, 70% 이상이면 조금만 더, 100% 이상이면 잘하고 있다고 봐. 전부 추정이라 참고만 해.')
+        examAvg != null ? h('p', { class: 'small muted' }, '최근 모의고사 평균 ' + examAvg + '점(합격선 평균 60점, 과목당 40점)') : null,
+        h('p', { class: 'muted small' }, '기준은 "시험일에 맞춘 하루 권장 시간"(시험일이 없으면 내 목표)이고, 70% 이상이면 조금만 더, 100% 이상이면 잘하고 있다고 봐. 전부 추정이라 참고만 해.')
       )
     );
 
-    // 5) 과목별 진도와 오늘 배분
+    // 과목별 진도와 오늘 배분
     const am = {};
     pl.alloc.forEach((a) => (am[a.id] = a.min));
     root.appendChild(h('h3', { class: 'group-title eyebrow' }, '과목별 진도 · 오늘 권장 시간'));
@@ -40286,27 +41069,29 @@ details.point-card:not([open]) {
         )
       )
     );
+  }
 
-    // 6) 지난 날 채우기·고치기
-    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '지난 14일 기록 (직접 적은 시간을 고칠 수 있어)'));
+  function renderPlan(root) {
+    const today = P.today();
+    if (!planUi.day || planUi.day > today) planUi.day = today;
+    const pl = studyPlan();
+    const secs = [
+      ['timer', '타이머'],
+      ['stats', '통계'],
+      ['plan', '계획'],
+    ];
+    root.appendChild(h('h2', null, '공부 시간'));
     root.appendChild(
       h(
         'div',
-        { class: 'rows', id: 'plan-days' },
-        series
-          .slice()
-          .reverse()
-          .map((x) => {
-            const m = ST.minutesOn(S, x.day);
-            return h(
-              'div',
-              { class: 'row plan-day', 'data-day': x.day },
-              h('div', { class: 'row-head' }, h('span', { class: 'name' }, x.day.slice(5).replace('-', '/') + (x.day === today ? ' (오늘)' : '')), h('span', { class: 'right' }, ST.fmt(m.total))),
-              h('div', { class: 'inline' }, h('span', { class: 'muted small' }, '자동 ' + ST.fmt(m.auto) + ' · 직접'), numInput('plan-day-' + x.day, m.manual || '', '분', (e) => { ST.setManual(S, x.day, Number(e.target.value) || 0); save(); render(); }))
-            );
-          })
+        { class: 'chips', role: 'tablist', 'aria-label': '공부 시간 화면' },
+        secs.map(([id, label]) => h('button', { class: 'chip', type: 'button', role: 'tab', id: 'plan-sec-' + id, 'aria-pressed': String(planUi.sec === id), onclick: () => { planUi.sec = id; render(); } }, label))
       )
     );
+    if (planUi.sec === 'stats') planStatsSection(root, pl);
+    else if (planUi.sec === 'plan') planPlanSection(root, pl);
+    else planTimerSection(root, pl);
+    timerEnsureLoop();
   }
 
   // ───────── 기록 동기화(설정 화면) ─────────
@@ -40657,7 +41442,7 @@ details.point-card:not([open]) {
       const c = concept(view.unitCid);
       return { kind: 'unit', concept: c, points: G.pointsFor(c.id), label: '단락 · ' + c.name };
     }
-    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 계획', settings: '설정' };
+    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 시간', settings: '설정' };
     return { kind: 'general', label: names[view.tab] || '', stats: statsSummary() };
   }
 
@@ -40830,12 +41615,16 @@ details.point-card:not([open]) {
       G.study.track({
         getState: () => S,
         dev: () => devInfo().id,
+        subject: studySubject, // 보고 있는 화면의 과목(자동 측정을 과목별로 나눠 담음)
+        suspended: () => G.study.timer.running(), // 타이머가 돌고 있으면 자동 측정은 쉼(겹쳐 세지 않음)
         onChange: () => {
           save();
+          checkGoalCelebrate();
           if (view.tab === 'plan' && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) render();
         },
       });
     }
+    if (G.study && G.study.timer && G.study.timer.active()) timerEnsureLoop(); // 화면을 닫았다 열어도 돌고 있던 타이머는 이어서
     if (live.on) paintLive();
     liveStart(); // 따라가기를 켜 두었거나 자동 따라가기가 켜져 있으면 구독을 시작
     paintShare();

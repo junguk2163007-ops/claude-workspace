@@ -149,7 +149,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.evaluate(() => GISA.ui._view.q.conceptId)) === 'y-delta', '레슨에서 그 개념 문제 풀기');
 
     // 과목별 탭: 과목 → 단락 → 포인트 → 그 포인트 문제만 반복
-    check(await page.evaluate(() => { const bar = document.querySelector('.tabs').getBoundingClientRect(); return document.querySelectorAll('.tab').length === 9 && [...document.querySelectorAll('.tab')].every((t) => t.scrollWidth <= t.clientWidth + 1) && bar.left >= 0 && bar.right <= 390; }), '탭 9개(모의고사·공부 계획 탭 포함): 글씨가 잘리지 않고, 폭이 모자라면 탭 줄 안에서 옆으로 밀어서 봄');
+    check(await page.evaluate(() => { const bar = document.querySelector('.tabs').getBoundingClientRect(); return document.querySelectorAll('.tab').length === 9 && [...document.querySelectorAll('.tab')].every((t) => t.scrollWidth <= t.clientWidth + 1) && bar.left >= 0 && bar.right <= 390; }), '탭 9개(모의고사·공부 시간 탭 포함): 글씨가 잘리지 않고, 폭이 모자라면 탭 줄 안에서 옆으로 밀어서 봄');
     await page.click('#tab-units');
     check((await page.$$('.chip[data-subject]')).length === 6, '과목 칩 6개(기초 수학·회로·전기자기학·전력·전기기기·기술기준)');
     check((await page.$$('.lesson-row[data-unit]')).length === (await page.evaluate(() => GISA.concepts.filter((c) => c.subject === 'circuit').length)), '회로 과목의 세부 단락 목록');
@@ -2933,88 +2933,150 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await B.ctx.close();
   }
 
-  // ── 2-18. 공부 계획 탭: 공부 시간 기록 · 시험일 계획 · 평가 ──
+  // ── 2-18. 공부 시간 탭: 타이머 · 오늘 목표 · 통계(그래프·달력·레벨·배지) · 시험 계획과 평가 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 390, height: 844 }, colorScheme: 'light' });
-    const today = await page.evaluate(() => GISA.progress.today());
     const addDays = (n) => page.evaluate((k) => GISA.progress.addDays(GISA.progress.today(), k), n);
-    check((await page.$$('#tab-plan')).length === 1 && (await page.textContent('#tab-plan')).includes('공부 계획'), '"공부 계획" 탭이 있음');
+    check((await page.$$('#tab-plan')).length === 1 && (await page.textContent('#tab-plan')).includes('공부 시간'), '"공부 시간" 탭이 있음');
     await page.click('#tab-plan');
-    check((await page.isVisible('#plan-today')) && (await page.isVisible('#plan-exam-panel')) && (await page.isVisible('#plan-tasks')) && (await page.isVisible('#plan-eval')), '탭에 오늘 공부·시험 계획·오늘 할 일·평가 영역');
-    check((await page.textContent('#plan-verdict')).includes('기록을 쌓아 봐'), '기록이 없으면 "기록을 쌓아 봐"');
-    check((await page.$$('.plan-task')).length >= 1, '시험일이 없어도 오늘 할 일이 나옴(기본 목표 기준)');
+    check((await page.isVisible('#plan-quote')) && (await page.isVisible('#plan-today')) && (await page.isVisible('#plan-ring')) && (await page.isVisible('#plan-timer')) && (await page.isVisible('#plan-fill')), '타이머 칸: 하루 한마디·오늘 목표 링·타이머·직접 채우기');
+    check((await page.$$('#plan-sec-timer, #plan-sec-stats, #plan-sec-plan')).length === 3, '타이머·통계·계획 세 칸');
 
-    // 직접 시간 채우기
+    // 직접 시간 채우기 + 목표 링
     await page.click('#plan-add-60');
     check((await page.textContent('#plan-today-total')).includes('1시간'), '+1시간을 누르면 오늘 공부 시간에 1시간이 더해짐');
     await page.fill('#plan-min', '30');
     await page.click('#plan-add');
     check((await page.textContent('#plan-today-total')).includes('1시간 30분'), '분을 적어 더하면 합쳐짐(1시간 30분)');
     check(await page.evaluate(() => { const e = GISA.ui._state().study[GISA.progress.today()]; return e && e.m && e.m.v === 90; }), '직접 적은 시간이 기록(study)에 저장됨');
-    // 지난 날짜에 채우기
+    check((await page.textContent('#plan-streak')).includes('연속 1일'), '오늘 공부하면 연속 공부일이 1일');
     const yday = await addDays(-1);
     await page.fill('#plan-date', yday);
     await page.fill('#plan-min', '45');
     await page.click('#plan-add');
     check(await page.evaluate((d) => GISA.ui._state().study[d].m.v === 45, yday), '날짜를 골라 지난 날에도 시간을 채울 수 있음');
-    await page.fill('#plan-day-' + yday, '120');
-    await page.keyboard.press('Tab');
-    check(await page.evaluate((d) => GISA.ui._state().study[d].m.v === 120, yday), '지난 14일 목록에서 직접 적은 시간을 고칠 수 있음');
 
-    // 시험일 → 남은 날짜·필요 시간·하루 권장
+    // 오늘 목표를 채우면 한 번 축하
+    await page.evaluate(() => { GISA.ui._state().settings.dailyGoalMin = 100; localStorage.removeItem('gisa-goal-day'); });
+    await page.click('#plan-sec-stats');
+    await page.click('#plan-sec-timer');
+    await page.fill('#plan-date', await addDays(0));
+    await page.click('#plan-add-30');
+    check((await page.evaluate(() => localStorage.getItem('gisa-goal-day'))) === (await addDays(0)), '목표(100분)를 채운 순간 그날 한 번 축하 표시를 남김');
+
+    // 타이머(스톱워치)
+    await page.click('#plan-timer .chip[data-subj="power"]');
+    check((await page.getAttribute('#plan-timer .chip[data-subj="power"]', 'aria-pressed')) === 'true', '타이머에서 과목을 고름');
+    await page.click('#timer-start');
+    check((await page.isVisible('#timer-pause')) && (await page.isVisible('#timer-stop')) && !(await page.isVisible('#timer-start')), '시작하면 멈춤·끝내기 버튼으로 바뀜');
+    await page.waitForTimeout(2300);
+    const clock1 = await page.textContent('#timer-clock');
+    check(/^00:0[2-4]$/.test(clock1), '스톱워치가 1초마다 올라감: ' + clock1);
+    await page.click('#timer-pause');
+    const c2 = await page.textContent('#timer-clock');
+    await page.waitForTimeout(1300);
+    check((await page.textContent('#timer-clock')) === c2 && (await page.isVisible('#timer-resume')), '잠깐 멈추면 시계가 서고 "이어서" 버튼이 나옴');
+    await page.click('#timer-resume');
+    await page.waitForTimeout(1100);
+    await page.click('#timer-stop');
+    check((await page.isVisible('#timer-start')) && (await page.textContent('#timer-clock')) === '00:00', '끝내면 시계가 0으로 돌아옴');
+    check(await page.evaluate(() => { const e = GISA.ui._state().study[GISA.progress.today()]; const d = Object.values(e.t)[0]; return d && d.power >= 3 && d.power < 20; }), '끝내면 고른 과목(전력공학)으로 몇 초가 기록됨');
+    // 타이머가 도는 동안엔 자동 측정이 겹쳐 세지 않음
+    await page.click('#timer-start');
+    const autoA = await page.evaluate(() => Object.values(GISA.ui._state().study[GISA.progress.today()].a || {}).reduce((s, v) => s + v, 0));
+    await page.mouse.click(10, 300);
+    await page.waitForTimeout(1200);
+    await page.mouse.click(10, 300);
+    const autoB = await page.evaluate(() => Object.values(GISA.ui._state().study[GISA.progress.today()].a || {}).reduce((s, v) => s + v, 0));
+    check(Math.abs(autoB - autoA) < 0.01, '타이머가 도는 동안은 화면을 만져도 자동 측정이 안 올라감(겹쳐 세지 않음)');
+    await page.click('#timer-stop');
+
+    // 포모도로: 25분 집중이 끝나면 기록하고 쉬는 시간
+    await page.click('#timer-mode-pomo');
+    check((await page.textContent('#timer-clock')) === '25:00', '포모도로는 25:00 부터');
+    await page.click('#timer-start');
+    await page.evaluate(() => { const t = JSON.parse(localStorage.getItem('gisa-timer')); t.t0 -= 26 * 60 * 1000; localStorage.setItem('gisa-timer', JSON.stringify(t)); }); // 26분 지난 것처럼
+    await page.waitForFunction(() => document.getElementById('timer-sub') && document.getElementById('timer-sub').textContent.includes('쉬는 중'), null, { timeout: 5000 });
+    check((await page.textContent('#timer-clock')).startsWith('0') && /^0[0-5]:\d\d$/.test(await page.textContent('#timer-clock')), '집중이 끝나면 쉬는 시간(5분 안쪽)으로 바뀜');
+    check(await page.evaluate(() => { const e = GISA.ui._state().study[GISA.progress.today()]; const d = Object.values(e.t)[0]; return d.power >= 25 * 60 - 5; }), '집중 25분이 기록에 더해짐(쉬는 시간은 안 셈)');
+    await page.click('#timer-stop');
+    // 타이머는 새로고침해도 이어짐
+    await page.click('#timer-mode-sw');
+    await page.click('#timer-start');
+    await page.reload();
+    await page.waitForSelector('#tab-plan');
+    await page.click('#tab-plan');
+    check((await page.isVisible('#timer-stop')) && !(await page.isVisible('#timer-start')), '타이머는 새로고침해도 돌고 있음');
+    await page.click('#timer-stop');
+
+    // 통계
+    await page.click('#plan-sec-stats');
+    check((await page.isVisible('#plan-level')) && (await page.textContent('#plan-level')).includes('Lv.1'), '통계: 단계(Lv.)와 진행률');
+    check((await page.$$('#plan-badges .plan-badge')).length === 10 && (await page.$$('#plan-badges .plan-badge.got')).length >= 1, '통계: 배지 10개 중 모은 것이 켜짐');
+    check((await page.$$('#plan-tiles .tile')).length === 6, '통계: 연속·최장·하루 최고·공부한 날·7일 합계·지난 7일 비교');
+    check((await page.$$('#plan-chart .plan-bar')).length === 7 && (await page.isVisible('#plan-chart .plan-goalline')), '통계: 7일 막대 그래프와 목표선');
+    await page.click('#plan-range-30');
+    check((await page.$$('#plan-chart .plan-bar')).length === 30, '통계: 30일로 바꾸면 막대 30개');
+    check((await page.$$('#plan-heat .plan-heatmap .hm-cell')).length === 105 && (await page.$$('#plan-heat .hm-cell.l4, #plan-heat .hm-cell.l3, #plan-heat .hm-cell.l2, #plan-heat .hm-cell.l1')).length >= 1, '통계: 달력 15주 × 7칸, 공부한 날은 색이 진해짐');
+    check((await page.textContent('#plan-subjdist')).includes('전력공학') && (await page.$$('#plan-subjdist .plan-stack i')).length >= 2, '통계: 과목별 공부 비율(타이머로 고른 과목 포함)');
+    const yd2 = await addDays(-1);
+    await page.fill('#plan-day-' + yd2, '120');
+    await page.keyboard.press('Tab');
+    check(await page.evaluate((d) => GISA.ui._state().study[d].m.v === 120, yd2), '통계: 지난 14일 목록에서 직접 적은 시간을 고칠 수 있음');
+
+    // 계획: 시험일 → 남은 날짜·필요 시간·하루 권장, 평가
+    await page.click('#plan-sec-plan');
+    check((await page.$$('.plan-task')).length >= 1, '계획: 시험일이 없어도 오늘 할 일이 나옴(기본 목표 기준)');
     const examDay = await addDays(60);
     await page.fill('#plan-exam', examDay);
     await page.keyboard.press('Tab');
     const txt = await page.textContent('#plan-exam-panel');
-    check(txt.includes('시험까지') && txt.includes('60일') && txt.includes('하루') && txt.includes('권장'), '시험일을 넣으면 남은 날짜와 하루 권장 시간이 나옴');
-    check(await page.evaluate((d) => GISA.ui._state().settings.examDate === d, examDay), '시험일이 설정(계정 동기화 대상)에 저장됨');
-    const goalBefore = await page.evaluate(() => GISA.study.plan(GISA.ui._state(), { examDate: GISA.ui._state().settings.examDate }).goal);
-    check(goalBefore > 0 && (await page.textContent('#plan-tasks')).includes(goalBefore >= 60 ? '시간' : '분'), '오늘 목표가 정해짐: ' + goalBefore + '분');
-    // 하루 목표를 직접 정하면 그 값으로
+    check(txt.includes('시험까지') && txt.includes('60일') && txt.includes('하루') && txt.includes('권장'), '계획: 시험일을 넣으면 남은 날짜와 하루 권장 시간이 나옴');
+    check(await page.evaluate((d) => GISA.ui._state().settings.examDate === d, examDay), '계획: 시험일이 설정(계정 동기화 대상)에 저장됨');
     await page.fill('#plan-goal', '240');
     await page.keyboard.press('Tab');
-    check((await page.textContent('#plan-today')).includes('목표 4시간'), '하루 목표를 직접 정하면 그 값이 목표로 보임');
-    // 포인트당 분을 바꾸면 필요 시간이 바뀜
+    check((await page.textContent('#plan-tasks')).includes('목표 4시간'), '계획: 하루 목표를 직접 정하면 그 값으로');
     await page.evaluate(() => (document.querySelector('.plan-assume').open = true));
     const need8 = await page.evaluate(() => GISA.study.plan(GISA.ui._state(), { examDate: GISA.ui._state().settings.examDate, minPerPoint: GISA.ui._state().settings.minPerPoint }).needMin);
     await page.fill('#plan-mpp', '16');
     await page.keyboard.press('Tab');
     const need16 = await page.evaluate(() => GISA.study.plan(GISA.ui._state(), { examDate: GISA.ui._state().settings.examDate, minPerPoint: GISA.ui._state().settings.minPerPoint }).needMin);
-    check(Math.abs(need16 / need8 - 2) < 0.01, '포인트당 분을 바꾸면 필요 시간이 따라 바뀜: ' + Math.round(need8) + ' → ' + Math.round(need16));
-
-    // 평가: 하루 목표보다 훨씬 많이 한 7일 → 잘하고 있어 / 거의 안 한 7일 → 부족
+    check(Math.abs(need16 / need8 - 2) < 0.01, '계획: 포인트당 분을 바꾸면 필요 시간이 따라 바뀜: ' + Math.round(need8) + ' → ' + Math.round(need16));
     await page.evaluate(() => { const S = GISA.ui._state(); S.settings.dailyGoalMin = 60; S.settings.examDate = ''; S.study = {}; for (let i = 0; i < 7; i++) GISA.study.setManual(S, GISA.progress.addDays(GISA.progress.today(), -i), 90); });
-    await page.click('#tab-stats');
-    await page.click('#tab-plan');
-    check((await page.textContent('#plan-verdict')).includes('잘하고 있어'), '하루 목표 60분인데 7일 동안 90분씩 했으면 "잘하고 있어"');
+    await page.click('#plan-sec-timer');
+    await page.click('#plan-sec-plan');
+    check((await page.textContent('#plan-verdict')).includes('잘하고 있어'), '평가: 하루 목표 60분인데 7일 동안 90분씩 했으면 "잘하고 있어"');
     await page.evaluate(() => { const S = GISA.ui._state(); S.study = {}; for (let i = 0; i < 7; i++) GISA.study.setManual(S, GISA.progress.addDays(GISA.progress.today(), -i), 15); });
-    await page.click('#tab-stats');
-    await page.click('#tab-plan');
-    check((await page.textContent('#plan-verdict')).includes('계획보다 부족해'), '7일 동안 15분씩이면 "계획보다 부족해"');
-    check((await page.$$('.plan-bar')).length === 14, '최근 14일 막대 그래프');
-    check((await page.$$('#plan-subjects .row')).length >= 4, '과목별 진도 목록');
-
-    // 오늘 할 일에서 바로 공부하러 가기
+    await page.click('#plan-sec-timer');
+    await page.click('#plan-sec-plan');
+    check((await page.textContent('#plan-verdict')).includes('계획보다 부족해'), '평가: 7일 동안 15분씩이면 "계획보다 부족해"');
+    check((await page.$$('#plan-subjects .row')).length >= 4, '계획: 과목별 진도 목록');
     await page.click('.plan-task .btn.soft');
-    check((await page.evaluate(() => GISA.ui._view.tab)) === 'practice' && (await page.evaluate(() => GISA.ui._view.mode)) === 'drill', '"문제 반복"을 누르면 그 개념 문제 풀이로 바로 감');
+    check((await page.evaluate(() => GISA.ui._view.tab)) === 'practice' && (await page.evaluate(() => GISA.ui._view.mode)) === 'drill', '계획: 오늘 할 일의 "문제 반복"을 누르면 그 개념 문제 풀이로 바로 감');
 
-    // 화면을 만진 시간이 자동으로 세어짐(조작 사이가 2분 안)
+    // 화면을 만진 시간이 자동으로 세어지고, 보던 과목에 담김
+    await page.evaluate(() => { GISA.ui._state().study = {}; });
     await page.click('#tab-plan');
-    const before = await page.evaluate(() => { const e = (GISA.ui._state().study || {})[GISA.progress.today()]; return e && e.a ? Object.values(e.a).reduce((s, v) => s + v, 0) : 0; });
+    await page.click('#plan-sec-stats');
     await page.mouse.click(10, 300);
     await page.waitForTimeout(1300);
     await page.mouse.click(10, 300);
-    const after = await page.evaluate(() => Object.values(GISA.ui._state().study[GISA.progress.today()].a).reduce((s, v) => s + v, 0));
-    check(after - before >= 1, '화면을 만진 시간이 자동으로 공부 시간에 더해짐: +' + (after - before).toFixed(1) + '초');
+    const auto = await page.evaluate(() => Object.values(GISA.ui._state().study[GISA.progress.today()].a).reduce((s, v) => s + v, 0));
+    check(auto >= 1, '화면을 만진 시간이 자동으로 공부 시간에 더해짐: +' + auto.toFixed(1) + '초');
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    await page.mouse.click(10, 300);
+    await page.waitForTimeout(1200);
+    await page.mouse.click(10, 300);
+    check(await page.evaluate(() => { const as = GISA.ui._state().study[GISA.progress.today()].as; const d = as && Object.values(as)[0]; return !!d && d.circuit >= 1; }), '문제 푸는 화면(회로이론)에서 만진 시간은 회로 과목으로 자동 분류됨');
 
-    // 새로고침해도 남음, 가로 넘침 없음
-    await page.reload();
-    await page.waitForSelector('#tab-plan');
+    check(await noOverflow(page), '공부 시간 탭 가로 넘침');
     await page.click('#tab-plan');
-    check(await page.evaluate(() => Object.keys(GISA.ui._state().study).length >= 7), '새로고침해도 공부 기록이 남음');
-    check(await noOverflow(page), '공부 계획 탭 가로 넘침');
-    await page.screenshot({ path: path.join(SHOTS, '30-plan.png'), fullPage: true });
-    check(errors.length === 0, '공부 계획 콘솔 오류: ' + errors.join(' | '));
+    await page.click('#plan-sec-stats');
+    await page.screenshot({ path: path.join(SHOTS, '30-plan-stats.png'), fullPage: true });
+    await page.click('#plan-sec-timer');
+    check(await noOverflow(page), '타이머 칸 가로 넘침');
+    await page.screenshot({ path: path.join(SHOTS, '30-plan-timer.png'), fullPage: true });
+    check(errors.length === 0, '공부 시간 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }
 

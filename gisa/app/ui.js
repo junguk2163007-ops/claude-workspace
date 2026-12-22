@@ -428,7 +428,7 @@
     }
     return d;
   }
-  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 계획', settings: '설정' };
+  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 시간', settings: '설정' };
   function pageLabel() {
     const t = TAB_NAME[view.tab] || '';
     if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) return t + ' · ' + G.lessonMap[view.lessonId].title;
@@ -1204,7 +1204,7 @@
       ['exam', '모의고사'],
       ['review', '복습'],
       ['stats', '기록'],
-      ['plan', '공부 계획'],
+      ['plan', '공부 시간'],
       ['settings', '설정'],
     ];
     const bar = document.getElementById('bar');
@@ -3510,61 +3510,323 @@
     );
   }
 
-  // ───────── 공부 계획 탭: 하루 공부 시간 기록 · 시험일 기준 계획 · 잘하고 있는지 평가 (계산은 app/study.js) ─────────
-  const planUi = { day: null };
+  // ───────── 공부 시간 탭: 타이머 · 오늘 목표 · 통계(그래프·달력) · 동기부여(연속·레벨·배지) · 시험 계획과 평가 (계산은 app/study.js) ─────────
+  // 인기 공부 기록 앱(열품타·StudyFlow·공부가계부·Forest 등)의 핵심만 탭 하나에: [타이머] [통계] [계획] 세 칸으로 나눠서 보여 준다.
+  const planUi = { day: null, sec: 'timer', range: 7, timerKey: '' };
   const planSet = (k, v) => {
     S.settings[k] = v;
     save();
     render();
   };
+  const SUBJ_COLORS = ['#b3862c', '#4a7fb5', '#c0526b', '#5b9a6f', '#8a6bb5', '#d08a3c', '#6a7b8c'];
+  const studySubjName = (id) => (id === 'other' ? '기타(책·강의)' : subjectName(id));
   const planBar = (ratio, bad) => h('div', { class: 'bar' + (bad ? ' low' : '') }, h('i', { style: 'width:' + Math.round(Math.max(0, Math.min(1, ratio)) * 100) + '%' }));
-  function renderPlan(root) {
+
+  // 지금 화면이 어느 과목인지(자동 측정을 과목별로 나눠 담으려고). 모르면 null → "기타"
+  function studySubject() {
+    try {
+      let cid = null;
+      if (view.tab === 'practice' && view.q && view.q.conceptId) cid = view.q.conceptId;
+      else if (view.tab === 'units' && view.unitCid) cid = view.unitCid;
+      else if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) cid = G.lessonMap[view.lessonId].concept;
+      const c = cid && G.conceptMap[cid];
+      return c && c.subject && c.subject !== 'base' ? c.subject : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  const studyPlan = () => G.study.plan(S, { today: P.today(), examDate: S.settings.examDate, goalMin: S.settings.dailyGoalMin, minPerPoint: S.settings.minPerPoint });
+
+  // 오늘 목표를 처음 채운 순간 한 번만 축하
+  function checkGoalCelebrate() {
+    const today = P.today();
+    if (lsGet('gisa-goal-day') === today) return;
+    const pl = studyPlan();
+    const m = G.study.minutesOn(S, today).total;
+    if (pl.goal > 0 && m >= pl.goal) {
+      lsSet('gisa-goal-day', today);
+      const ring = document.getElementById('plan-ring');
+      if (!(ring && G.celebrate && G.celebrate.play('오늘 목표 달성!', G.study.fmt(m), ring))) toast('오늘 목표 달성! ' + G.study.fmt(m) + ' 공부했어');
+    }
+  }
+  function studyBeep() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5);
+      o.start();
+      o.stop(ctx.currentTime + 0.55);
+    } catch (e) {
+      /* 소리를 못 내도 알림 글은 나감 */
+    }
+  }
+  // 타이머 갱신: 1초마다 시계 글자를 바꾸고, 포모도로 단계가 끝나면 기록·알림. 돌고 있는 동안만 켜 둔다.
+  const timerLoop = { id: 0 };
+  const baseTitle = document.title;
+  function paintTimer() {
+    const ST = G.study;
+    const st = ST.timer.state();
+    document.title = st && st.running ? ST.clock(st.mode === 'pomodoro' ? st.left : st.elapsed) + ' · ' + baseTitle : baseTitle;
+    const key = st ? [st.mode, st.phase, st.running, st.paused, st.subj].join('|') : '';
+    if (view.tab === 'plan' && planUi.sec === 'timer') {
+      if (key !== planUi.timerKey) return render();
+      const el = document.getElementById('timer-clock');
+      if (el && st) el.textContent = ST.clock(st.mode === 'pomodoro' ? st.left : st.elapsed);
+      const tt = document.getElementById('plan-today-total');
+      if (tt) tt.textContent = ST.fmt(ST.minutesOn(S, P.today()).total + (st && st.phase !== 'break' ? st.elapsed / 60000 : 0));
+    }
+  }
+  function timerTick() {
+    const ST = G.study;
+    const ev = ST.timer.tick(S, devInfo().id);
+    if (ev) {
+      save();
+      studyBeep();
+      toast(ev === 'focus_done' ? '25분 집중 끝! 5분 쉬어 가자.' : '쉬는 시간 끝! 다시 집중하자.');
+      if (ev === 'focus_done') checkGoalCelebrate();
+    }
+    paintTimer();
+    if (!ST.timer.active()) {
+      clearInterval(timerLoop.id);
+      timerLoop.id = 0;
+    }
+  }
+  function timerEnsureLoop() {
+    if (G.study.timer.active() && !timerLoop.id) timerLoop.id = setInterval(timerTick, 1000);
+  }
+
+  function planTimerSection(root, pl) {
     const ST = G.study;
     const today = P.today();
-    if (!planUi.day || planUi.day > today) planUi.day = today;
-    const pl = ST.plan(S, { today, examDate: S.settings.examDate, goalMin: S.settings.dailyGoalMin, minPerPoint: S.settings.minPerPoint });
-    const ev = ST.evaluate(S, pl);
     const tm = ST.minutesOn(S, today);
+    const st = ST.timer.state();
+    const live = st && st.phase !== 'break' ? st.elapsed / 60000 : 0; // 타이머가 돌고 있으면 아직 저장 안 된 시간도 보여 줌
+    const total = tm.total + live;
+    const ratio = pl.goal ? Math.min(1, total / pl.goal) : 0;
+    planUi.timerKey = st ? [st.mode, st.phase, st.running, st.paused, st.subj].join('|') : '';
+    if (!planUi.subj) planUi.subj = lsGet('gisa-timer-subj') || studySubject() || 'other';
+    const subs = G.subjects.filter((x) => x.id !== 'base').map((x) => x.id).concat(['other']);
+    const R = 52;
+    const C = 2 * Math.PI * R;
+    const ring = '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="' + R + '" fill="none" stroke="var(--surface-2)" stroke-width="11"/><circle cx="60" cy="60" r="' + R + '" fill="none" stroke="' + (ratio >= 1 ? 'var(--ok)' : 'var(--gold)') + '" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - ratio)).toFixed(1) + '" transform="rotate(-90 60 60)"/></svg>';
+    const streak = ST.streakDays(S, today);
+
+    root.appendChild(h('p', { class: 'plan-quote', id: 'plan-quote' }, '“' + ST.quote(today) + '”'));
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel plan-goalcard', id: 'plan-today' },
+        h('div', { class: 'plan-ring', id: 'plan-ring', html: ring }, null),
+        h(
+          'div',
+          { class: 'plan-goaltxt' },
+          h('div', { class: 'eyebrow' }, '오늘 공부한 시간'),
+          h('div', { class: 'plan-big' }, h('strong', { id: 'plan-today-total' }, ST.fmt(total))),
+          h('div', { class: 'muted small' }, '목표 ' + ST.fmt(pl.goal) + (total >= pl.goal ? ' · 달성!' : ' · 남은 ' + ST.fmt(pl.goal - total))),
+          h('div', { class: 'plan-chips' }, h('span', { class: 'plan-chip' + (streak ? ' on' : ''), id: 'plan-streak' }, '연속 ' + streak + '일'), h('span', { class: 'plan-chip' }, '자동 ' + ST.fmt(tm.auto) + ' · 타이머 ' + ST.fmt(tm.timer) + ' · 직접 ' + ST.fmt(tm.manual)))
+        )
+      )
+    );
+
+    // 타이머
+    const running = !!(st && st.running);
+    const paused = !!(st && st.paused);
+    const pomo = (st ? st.mode : planUi.mode || 'stopwatch') === 'pomodoro';
+    const chips = subs.map((id) => h('button', { class: 'chip', type: 'button', 'data-subj': id, 'aria-pressed': String((st ? st.subj : planUi.subj) === id), disabled: !!st, onclick: () => { planUi.subj = id; lsSet('gisa-timer-subj', id); render(); } }, studySubjName(id)));
+    const clockMs = st ? (st.mode === 'pomodoro' ? st.left : st.elapsed) : pomo ? ST.timer.FOCUS_MS : 0;
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel plan-timer', id: 'plan-timer' },
+        h('h3', { class: 'eyebrow' }, '타이머'),
+        h('div', { class: 'chips chips-wrap', role: 'group', 'aria-label': '공부할 과목' }, chips),
+        h(
+          'div',
+          { class: 'inline' },
+          h('button', { class: 'btn small', type: 'button', id: 'timer-mode-sw', 'aria-pressed': String(!pomo), disabled: !!st, onclick: () => { planUi.mode = 'stopwatch'; render(); } }, '스톱워치'),
+          h('button', { class: 'btn small', type: 'button', id: 'timer-mode-pomo', 'aria-pressed': String(pomo), disabled: !!st, onclick: () => { planUi.mode = 'pomodoro'; render(); } }, '포모도로 25+5')
+        ),
+        h('div', { class: 'plan-clock' + (st && st.phase === 'break' ? ' rest' : ''), id: 'timer-clock', role: 'timer' }, ST.clock(clockMs)),
+        h('p', { class: 'muted small', id: 'timer-sub' }, st ? (st.phase === 'break' ? '쉬는 중 — 쉬는 시간은 공부 시간에 안 들어가' : studySubjName(st.subj) + (st.mode === 'pomodoro' ? ' · 집중 25분' : ' · 공부 중') + (paused ? ' (잠깐 멈춤)' : '')) : '과목을 고르고 시작을 눌러. 타이머가 도는 동안에는 자동 측정이 쉬어서 겹쳐 세지 않아.'),
+        h(
+          'div',
+          { class: 'inline' },
+          !st ? h('button', { class: 'btn primary', type: 'button', id: 'timer-start', onclick: () => { ST.timer.start(planUi.subj, planUi.mode); timerEnsureLoop(); render(); } }, '공부 시작') : null,
+          st && running ? h('button', { class: 'btn', type: 'button', id: 'timer-pause', onclick: () => { ST.timer.pause(); paintTimer(); render(); } }, '잠깐 멈춤') : null,
+          st && paused ? h('button', { class: 'btn primary', type: 'button', id: 'timer-resume', onclick: () => { ST.timer.resume(); timerEnsureLoop(); render(); } }, '이어서') : null,
+          st ? h('button', { class: 'btn soft', type: 'button', id: 'timer-stop', onclick: () => { const sec = ST.timer.stop(S, devInfo().id); save(); toast(sec >= 30 ? ST.fmt(sec / 60) + ' 기록했어' : '30초 안 돼서 기록은 안 했어'); checkGoalCelebrate(); paintTimer(); render(); } }, '끝내고 기록') : null
+        )
+      )
+    );
+
+    // 오늘 과목별
+    const todaySub = ST.subjectMinutes(S, today, today);
+    const subKeys = Object.keys(todaySub).sort((a, b) => todaySub[b] - todaySub[a]);
+    if (subKeys.length) {
+      const sum = subKeys.reduce((s, k) => s + todaySub[k], 0);
+      root.appendChild(
+        h(
+          'section',
+          { class: 'panel', id: 'plan-today-subj' },
+          h('h3', { class: 'eyebrow' }, '오늘 과목별'),
+          h('div', { class: 'plan-stack' }, subKeys.map((k, i) => h('i', { style: 'width:' + (todaySub[k] / sum) * 100 + '%;background:' + SUBJ_COLORS[i % SUBJ_COLORS.length], title: studySubjName(k) + ' ' + ST.fmt(todaySub[k]) }))),
+          h('div', { class: 'plan-legend' }, subKeys.map((k, i) => h('span', null, h('b', { style: 'background:' + SUBJ_COLORS[i % SUBJ_COLORS.length] }), studySubjName(k) + ' ' + ST.fmt(todaySub[k]))))
+        )
+      );
+    }
+
+    // 직접 채우기
     const dm = ST.minutesOn(S, planUi.day);
     const addMin = (m) => {
       ST.addManual(S, planUi.day, m);
       save();
       render();
+      checkGoalCelebrate();
     };
-    const numInput = (id, val, ph, onchange) => h('input', { type: 'number', id, inputmode: 'numeric', min: 0, step: 5, placeholder: ph, value: val === '' || val == null ? '' : String(val), onchange });
-
-    root.appendChild(h('h2', null, '공부 계획'));
-    root.appendChild(h('p', { class: 'muted small' }, '공부한 시간을 쌓고, 시험일에 맞춰 계획을 짜고, 잘하고 있는지 봐. 앱 안에서 화면을 만지며 공부한 시간은 자동으로 세고, 책·강의 같은 다른 곳에서 한 공부는 직접 적으면 돼.'));
-
-    // 1) 오늘 공부 시간 + 직접 채우기
     const quick = [30, 60, 120].map((m) => h('button', { class: 'btn small', type: 'button', id: 'plan-add-' + m, onclick: () => addMin(m) }, '+' + ST.fmt(m)));
-    const minBox = numInput('plan-min', '', '분');
+    const minBox = h('input', { type: 'number', id: 'plan-min', inputmode: 'numeric', min: 0, step: 5, placeholder: '분' });
     root.appendChild(
       h(
         'section',
-        { class: 'panel', id: 'plan-today' },
-        h('h3', { class: 'eyebrow' }, '오늘 공부한 시간'),
-        h('div', { class: 'plan-big' }, h('strong', { id: 'plan-today-total' }, ST.fmt(tm.total)), h('span', { class: 'muted' }, ' / 목표 ' + ST.fmt(pl.goal))),
-        planBar(pl.goal ? tm.total / pl.goal : 0),
-        h('p', { class: 'muted small' }, '앱에서 자동으로 센 시간 ' + ST.fmt(tm.auto) + ' · 직접 적은 시간 ' + ST.fmt(tm.manual)),
+        { class: 'panel', id: 'plan-fill' },
+        h('h3', { class: 'eyebrow' }, '다른 곳에서 공부한 시간 채우기 (책·강의 등)'),
+        h('div', { class: 'inline' }, h('input', { type: 'date', id: 'plan-date', value: planUi.day, max: today, onchange: (e) => { planUi.day = e.target.value && e.target.value <= today ? e.target.value : today; render(); } }), h('span', { class: 'muted small' }, ST.fmt(dm.total) + ' (자동 ' + ST.fmt(dm.auto) + ' + 타이머 ' + ST.fmt(dm.timer) + ' + 직접 ' + ST.fmt(dm.manual) + ')')),
+        h('div', { class: 'inline' }, quick),
         h(
           'div',
-          { class: 'field plan-fill' },
-          h('strong', null, '다른 곳에서 공부한 시간 채우기'),
-          h('div', { class: 'inline' }, h('input', { type: 'date', id: 'plan-date', value: planUi.day, max: today, onchange: (e) => { planUi.day = e.target.value && e.target.value <= today ? e.target.value : today; render(); } }), h('span', { class: 'muted small' }, ST.fmt(dm.total) + ' (자동 ' + ST.fmt(dm.auto) + ' + 직접 ' + ST.fmt(dm.manual) + ')')),
-          h('div', { class: 'inline' }, quick),
-          h(
-            'div',
-            { class: 'inline' },
-            minBox,
-            h('button', { class: 'btn', type: 'button', id: 'plan-add', onclick: () => { const v = Number(minBox.value); if (v > 0) addMin(v); else toast('더할 분을 적어 줘'); } }, '더하기'),
-            h('button', { class: 'btn soft', type: 'button', id: 'plan-set', onclick: () => { const v = Number(minBox.value); if (minBox.value !== '' && v >= 0) { ST.setManual(S, planUi.day, v); save(); render(); } else toast('이 날 직접 공부한 분을 적어 줘'); } }, '이 날 직접 적은 시간으로 정하기')
-          )
+          { class: 'inline' },
+          minBox,
+          h('button', { class: 'btn', type: 'button', id: 'plan-add', onclick: () => { const v = Number(minBox.value); if (v > 0) addMin(v); else toast('더할 분을 적어 줘'); } }, '더하기'),
+          h('button', { class: 'btn soft', type: 'button', id: 'plan-set', onclick: () => { const v = Number(minBox.value); if (minBox.value !== '' && v >= 0) { ST.setManual(S, planUi.day, v); save(); render(); } else toast('이 날 직접 공부한 분을 적어 줘'); } }, '이 날 직접 적은 시간으로 정하기')
         )
       )
     );
+  }
 
-    // 2) 시험 계획
+  function planStatsSection(root, pl) {
+    const ST = G.study;
+    const today = P.today();
+    const lv = ST.level(S);
+    const rec = ST.records(S);
+    const wk = ST.weekCompare(S, today);
+    const streak = ST.streakDays(S, today);
+    const badges = ST.badges(S, today);
+
+    // 레벨 · 배지
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-level' },
+        h('h3', { class: 'eyebrow' }, '내 단계'),
+        h('div', { class: 'plan-lv' }, h('strong', null, 'Lv.' + lv.lv + ' ' + lv.name), h('span', { class: 'muted small' }, '누적 ' + ST.fmt(lv.hours * 60))),
+        planBar(lv.pct),
+        h('p', { class: 'muted small' }, lv.next ? '다음 단계 "' + lv.next.name + '"까지 ' + ST.fmt(Math.max(0, lv.next.h * 60 - lv.hours * 60)) + ' 남았어' : '가장 높은 단계야!'),
+        h('div', { class: 'plan-badges', id: 'plan-badges' }, badges.map((b) => h('div', { class: 'plan-badge' + (b.got ? ' got' : ''), title: b.desc }, h('b', null, b.got ? '★' : '☆'), h('span', null, b.name)))),
+        h('p', { class: 'muted small' }, badges.filter((b) => b.got).length + ' / ' + badges.length + '개 모았어. 칸에 마우스를 올리면(폰에서는 길게 누르면) 모으는 조건이 보여.')
+      )
+    );
+
+    // 핵심 숫자
+    const dlt = wk.diff;
+    root.appendChild(
+      h(
+        'div',
+        { class: 'tiles', id: 'plan-tiles' },
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, streak + '일'), h('div', { class: 'k' }, '연속 공부일(10분↑)')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, rec.bestStreak + '일'), h('div', { class: 'k' }, '최장 연속')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(rec.bestDay.min)), h('div', { class: 'k' }, '하루 최고 기록')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, rec.studied + '일'), h('div', { class: 'k' }, '공부한 날 수')),
+        h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(wk.cur)), h('div', { class: 'k' }, '최근 7일 합계')),
+        h('div', { class: 'tile' }, h('div', { class: 'v ' + (dlt >= 0 ? 'ok-text' : 'bad-text') }, (dlt >= 0 ? '+' : '−') + ST.fmt(Math.abs(dlt))), h('div', { class: 'k' }, '그 전 7일보다'))
+      )
+    );
+
+    // 막대 그래프 (7일 / 30일)
+    const n = planUi.range === 30 ? 30 : 7;
+    const series = ST.series(S, n, today);
+    const top = Math.max(pl.goal * 1.15, ...series.map((x) => x.min), 60);
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-chart' },
+        h('div', { class: 'row-head' }, h('h3', { class: 'eyebrow' }, '하루 공부 시간'), h('div', { class: 'right inline' }, h('button', { class: 'btn small', type: 'button', id: 'plan-range-7', 'aria-pressed': String(n === 7), onclick: () => { planUi.range = 7; render(); } }, '7일'), h('button', { class: 'btn small', type: 'button', id: 'plan-range-30', 'aria-pressed': String(n === 30), onclick: () => { planUi.range = 30; render(); } }, '30일'))),
+        h(
+          'div',
+          { class: 'plan-bars n' + n, 'aria-label': '최근 ' + n + '일 공부 시간' },
+          h('div', { class: 'plan-goalline', style: 'bottom:' + Math.round((pl.goal / top) * 100) + '%', title: '하루 목표 ' + ST.fmt(pl.goal) }, h('em', null, '목표')),
+          series.map((x, i) => h('div', { class: 'plan-bar' + (x.day === today ? ' now' : '') + (x.min >= pl.goal ? ' hit' : ''), title: x.day + ' ' + ST.fmt(x.min) }, h('i', { style: 'height:' + Math.round((x.min / top) * 100) + '%' }), h('span', null, n === 7 || i % 5 === 4 || x.day === today ? x.day.slice(8) : '')))
+        ),
+        h('p', { class: 'muted small' }, '점선은 하루 목표(' + ST.fmt(pl.goal) + ')야. 목표를 채운 날은 막대가 진해져.')
+      )
+    );
+
+    // 달력(히트맵)
+    const cal = ST.calendar(S, 15, today);
+    const lvl = (min) => (min == null ? 'f' : min <= 0 ? '0' : min < pl.goal * 0.25 ? '1' : min < pl.goal * 0.5 ? '2' : min < pl.goal ? '3' : '4');
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-heat' },
+        h('h3', { class: 'eyebrow' }, '공부 달력 (최근 15주)'),
+        h('div', { class: 'plan-heatmap', 'aria-label': '공부 달력' }, cal.map((col) => h('div', { class: 'hm-col' }, col.map((c) => h('i', { class: 'hm-cell l' + lvl(c.min), title: c.day + (c.min == null ? '' : ' ' + ST.fmt(c.min)) }))))),
+        h('div', { class: 'plan-legend hm-legend' }, h('span', null, '적게'), ['0', '1', '2', '3', '4'].map((l) => h('i', { class: 'hm-cell l' + l })), h('span', null, '많이 (목표 ' + ST.fmt(pl.goal) + ' 기준)'))
+      )
+    );
+
+    // 과목별 비율(최근 30일)
+    const sm = ST.subjectMinutes(S, P.addDays(today, -29), today);
+    const keys = Object.keys(sm).sort((a, b) => sm[b] - sm[a]);
+    const sum = keys.reduce((s, k) => s + sm[k], 0);
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-subjdist' },
+        h('h3', { class: 'eyebrow' }, '과목별 공부 비율 (최근 30일)'),
+        keys.length
+          ? [h('div', { class: 'plan-stack' }, keys.map((k, i) => h('i', { style: 'width:' + (sm[k] / sum) * 100 + '%;background:' + SUBJ_COLORS[i % SUBJ_COLORS.length], title: studySubjName(k) + ' ' + ST.fmt(sm[k]) }))), h('div', { class: 'plan-legend' }, keys.map((k, i) => h('span', null, h('b', { style: 'background:' + SUBJ_COLORS[i % SUBJ_COLORS.length] }), studySubjName(k) + ' ' + ST.fmt(sm[k]) + ' (' + Math.round((sm[k] / sum) * 100) + '%)')))]
+          : h('p', { class: 'muted small' }, '아직 기록이 없어. 타이머로 과목을 골라 공부하면 여기에 비율이 나와. (화면을 만진 시간은 보고 있던 과목에 자동으로 들어가.)')
+      )
+    );
+
+    // 지난 14일 기록 고치기
+    const series14 = ST.series(S, 14, today);
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '지난 14일 기록 (직접 적은 시간을 고칠 수 있어)'));
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows', id: 'plan-days' },
+        series14
+          .slice()
+          .reverse()
+          .map((x) => {
+            const m = ST.minutesOn(S, x.day);
+            return h(
+              'div',
+              { class: 'row plan-day', 'data-day': x.day },
+              h('div', { class: 'row-head' }, h('span', { class: 'name' }, x.day.slice(5).replace('-', '/') + (x.day === today ? ' (오늘)' : '')), h('span', { class: 'right' }, ST.fmt(m.total))),
+              h('div', { class: 'inline' }, h('span', { class: 'muted small' }, '자동 ' + ST.fmt(m.auto) + ' · 타이머 ' + ST.fmt(m.timer) + ' · 직접'), h('input', { type: 'number', id: 'plan-day-' + x.day, inputmode: 'numeric', min: 0, step: 5, placeholder: '분', value: m.manual ? String(m.manual) : '', onchange: (e) => { ST.setManual(S, x.day, Number(e.target.value) || 0); save(); render(); } }))
+            );
+          })
+      )
+    );
+  }
+
+  function planPlanSection(root, pl) {
+    const ST = G.study;
+    const today = P.today();
+    const ev = ST.evaluate(S, pl);
+    const numInput = (id, val, ph, onchange) => h('input', { type: 'number', id, inputmode: 'numeric', min: 0, step: 5, placeholder: ph, value: val === '' || val == null ? '' : String(val), onchange });
+
+    // 시험 계획
     const exam = S.settings.examDate || '';
     const needTxt = ST.fmt(pl.needMin);
     root.appendChild(
@@ -3596,7 +3858,7 @@
       )
     );
 
-    // 3) 오늘 할 일
+    // 오늘 할 일
     const tasks = [];
     const due = P.dueReviews(S).length;
     if (due) tasks.push({ id: 'review', title: '복습 ' + due + '개', min: Math.min(20, Math.max(5, due)), sub: '틀렸던 문제를 다시 풀어 기억을 굳혀', go: () => goTab('review'), label: '복습하러 가기' });
@@ -3643,10 +3905,8 @@
       )
     );
 
-    // 4) 잘하고 있나?
+    // 잘하고 있나?
     const LV = { good: ['잘하고 있어', '계획한 만큼 하고 있어. 이대로 이어 가자.'], ok: ['조금만 더', '계획에 거의 가까워. 하루에 조금씩만 더 늘려 보자.'], low: ['계획보다 부족해', '지금 속도면 계획을 못 채워. 하루 시간을 늘리거나 시험 날짜·목표를 다시 봐 줘.'], none: ['기록을 쌓아 봐', '공부한 시간이 아직 없어. 오늘 공부하면 여기서 평가해 줄게.'] };
-    const series = ST.series(S, 14, today);
-    const top = Math.max(pl.goal * 1.2, ...series.map((x) => x.min), 60);
     const overall = pl.subjects.reduce((a, x) => ({ t: a.t + x.total, m: a.m + x.mastered }), { t: 0, m: 0 });
     const paceTxt = ev.pace ? (ev.pace.diff >= 0 ? '지금 속도(최근 7일 평균)면 시험일보다 약 ' + ev.pace.diff + '일 일찍 끝낼 수 있어.' : '지금 속도로는 시험일까지 약 ' + -ev.pace.diff + '일이 모자라. 하루 ' + ST.fmt(pl.requiredDaily) + ' 이상이 필요해.') : '';
     const examAvg = hs.length ? Math.round(hs.slice(-3).reduce((s, x) => s + (x.avg || 0), 0) / Math.min(3, hs.length)) : null;
@@ -3660,19 +3920,18 @@
           'div',
           { class: 'tiles' },
           h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(ev.a7)), h('div', { class: 'k' }, '최근 7일 하루 평균')),
-          h('div', { class: 'tile' }, h('div', { class: 'v' }, ev.streak + '일'), h('div', { class: 'k' }, '연속 공부일(10분 이상)')),
           h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(ev.total)), h('div', { class: 'k' }, '지금까지 누적')),
-          h('div', { class: 'tile' }, h('div', { class: 'v' }, pct(S.total.c, S.total.n)), h('div', { class: 'k' }, '전체 정답률'))
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, pct(S.total.c, S.total.n)), h('div', { class: 'k' }, '전체 정답률')),
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, overall.m + '/' + overall.t), h('div', { class: 'k' }, '익숙해진 포인트'))
         ),
         ev.ratio != null ? h('p', { class: 'small' }, '기준 하루 ' + ST.fmt(ev.ref) + ' 대비 ' + Math.round(ev.ratio * 100) + '%') : null,
         paceTxt ? h('p', null, paceTxt) : null,
-        h('p', { class: 'small muted' }, '익숙해진 포인트 ' + overall.m + ' / ' + overall.t + '개' + (examAvg != null ? ' · 최근 모의고사 평균 ' + examAvg + '점(합격선 60점, 과목당 40점)' : '')),
-        h('div', { class: 'plan-bars', 'aria-label': '최근 14일 공부 시간' }, series.map((x) => h('div', { class: 'plan-bar' + (x.day === today ? ' now' : ''), title: x.day + ' ' + ST.fmt(x.min) }, h('i', { style: 'height:' + Math.round((x.min / top) * 100) + '%' }), h('span', null, x.day.slice(8))))),
-        h('p', { class: 'muted small' }, '막대는 최근 14일 하루 공부 시간이야. 기준은 "시험일에 맞춘 하루 권장 시간"(시험일이 없으면 내 목표)이고, 70% 이상이면 조금만 더, 100% 이상이면 잘하고 있다고 봐. 전부 추정이라 참고만 해.')
+        examAvg != null ? h('p', { class: 'small muted' }, '최근 모의고사 평균 ' + examAvg + '점(합격선 평균 60점, 과목당 40점)') : null,
+        h('p', { class: 'muted small' }, '기준은 "시험일에 맞춘 하루 권장 시간"(시험일이 없으면 내 목표)이고, 70% 이상이면 조금만 더, 100% 이상이면 잘하고 있다고 봐. 전부 추정이라 참고만 해.')
       )
     );
 
-    // 5) 과목별 진도와 오늘 배분
+    // 과목별 진도와 오늘 배분
     const am = {};
     pl.alloc.forEach((a) => (am[a.id] = a.min));
     root.appendChild(h('h3', { class: 'group-title eyebrow' }, '과목별 진도 · 오늘 권장 시간'));
@@ -3691,27 +3950,29 @@
         )
       )
     );
+  }
 
-    // 6) 지난 날 채우기·고치기
-    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '지난 14일 기록 (직접 적은 시간을 고칠 수 있어)'));
+  function renderPlan(root) {
+    const today = P.today();
+    if (!planUi.day || planUi.day > today) planUi.day = today;
+    const pl = studyPlan();
+    const secs = [
+      ['timer', '타이머'],
+      ['stats', '통계'],
+      ['plan', '계획'],
+    ];
+    root.appendChild(h('h2', null, '공부 시간'));
     root.appendChild(
       h(
         'div',
-        { class: 'rows', id: 'plan-days' },
-        series
-          .slice()
-          .reverse()
-          .map((x) => {
-            const m = ST.minutesOn(S, x.day);
-            return h(
-              'div',
-              { class: 'row plan-day', 'data-day': x.day },
-              h('div', { class: 'row-head' }, h('span', { class: 'name' }, x.day.slice(5).replace('-', '/') + (x.day === today ? ' (오늘)' : '')), h('span', { class: 'right' }, ST.fmt(m.total))),
-              h('div', { class: 'inline' }, h('span', { class: 'muted small' }, '자동 ' + ST.fmt(m.auto) + ' · 직접'), numInput('plan-day-' + x.day, m.manual || '', '분', (e) => { ST.setManual(S, x.day, Number(e.target.value) || 0); save(); render(); }))
-            );
-          })
+        { class: 'chips', role: 'tablist', 'aria-label': '공부 시간 화면' },
+        secs.map(([id, label]) => h('button', { class: 'chip', type: 'button', role: 'tab', id: 'plan-sec-' + id, 'aria-pressed': String(planUi.sec === id), onclick: () => { planUi.sec = id; render(); } }, label))
       )
     );
+    if (planUi.sec === 'stats') planStatsSection(root, pl);
+    else if (planUi.sec === 'plan') planPlanSection(root, pl);
+    else planTimerSection(root, pl);
+    timerEnsureLoop();
   }
 
   // ───────── 기록 동기화(설정 화면) ─────────
@@ -4062,7 +4323,7 @@
       const c = concept(view.unitCid);
       return { kind: 'unit', concept: c, points: G.pointsFor(c.id), label: '단락 · ' + c.name };
     }
-    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 계획', settings: '설정' };
+    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 시간', settings: '설정' };
     return { kind: 'general', label: names[view.tab] || '', stats: statsSummary() };
   }
 
@@ -4235,12 +4496,16 @@
       G.study.track({
         getState: () => S,
         dev: () => devInfo().id,
+        subject: studySubject, // 보고 있는 화면의 과목(자동 측정을 과목별로 나눠 담음)
+        suspended: () => G.study.timer.running(), // 타이머가 돌고 있으면 자동 측정은 쉼(겹쳐 세지 않음)
         onChange: () => {
           save();
+          checkGoalCelebrate();
           if (view.tab === 'plan' && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) render();
         },
       });
     }
+    if (G.study && G.study.timer && G.study.timer.active()) timerEnsureLoop(); // 화면을 닫았다 열어도 돌고 있던 타이머는 이어서
     if (live.on) paintLive();
     liveStart(); // 따라가기를 켜 두었거나 자동 따라가기가 켜져 있으면 구독을 시작
     paintShare();
