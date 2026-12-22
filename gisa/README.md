@@ -121,6 +121,12 @@
 - 이름은 `TUTOR_NAMES[Date.getDay()]`(일 채원, 월 서연, 화 지우, 수 하은, 목 수아, 금 다은, 토 유나). 프롬프트의 `@@NAME@@` 가 그날 이름으로 바뀐다. 사진은 `localStorage['gisa-ai-avatars']`({t, p:{요일:data URL}}, 192px) + 계정 개인 문서 `avatars` 에 동기화하고, 앱 파일에는 넣지 않는다. 사진이 없는 요일은 `G.aiAvatarPhoto`(기본). 설정 UI는 `ui.js renderTutorSettings`.
 - `callSample()`: 첫 응답 `FIRST_MS`(50초)·글이 오다 멈추면 `IDLE_MS`(30초) 안에 안 오면 `timeout` 으로 끊는다. `noteFail()`: `rate_limited` 이거나 연속 2번 실패하면 `COOLDOWN_MS`(10분) 동안 `G.aiTutor.available()` 이 false 가 되어 Why?·기출 해설·추가 설명이 AI를 부르지 않고 기본 설명으로 간다(`onTrouble` 로 한 번 알림). 직접 물어본 채팅이 성공하면 `noteOk()` 로 풀린다.
 
+## 공부 계획 탭 (`app/study.js`, 화면은 `ui.js renderPlan`)
+- 기록: `S.study['YYYY-MM-DD'] = { a: {기기id: 앱에서 조작한 초}, m: {v: 직접 적은 분, t} }`. 자동 측정은 `G.study.track()` 이 화면 조작 사이가 2분 이내인 간격을 그날·이 기기 몫으로 더한다(20초마다 저장). `progress.merge` 가 기기별 큰 쪽·직접 입력은 나중 것으로 합쳐 이중 계산이 없다. 400일 보관.
+- 설정(계정 동기화 `SYNC_SETTINGS`): `examDate`, `dailyGoalMin`(0 = 자동), `minPerPoint`(기본 8).
+- 계획 `plan()`: 필요 시간 = 남은 포인트(익숙해지지 않은 문제 유형) × 포인트당 분 × 1.3, 시험일이 있으면 ÷ 남은 날 = 하루 권장, 오늘 목표는 권장을 10분 단위로 올림(없으면 120분). 과목 배분 가중치 = 남은 포인트 × (1 + 0.5 × (1 − 정답률)).
+- 평가 `evaluate()`: 최근 7일 평균 ÷ 기준(권장 또는 목표) ≥ 1 good / ≥ 0.7 ok / 그 밖 low, 이 속도로 끝낼 날짜 계산(`pace`). 숫자는 전부 추정이다. 시험은 `node test/study-tests.js`.
+
 ## 자동 따라가기 (`app/ui.js`)
 - 따라가기를 켜지 않은 기기도(설정 `#autofollow-switch`, 기기별 localStorage `gisa-autofollow`, 기본 켜짐) 개인 `live` 문서를 지켜보다가(`liveObserve`) 다른 기기가 60초(`AUTO_FRESH_MS`) 안에 화면을 바꿨으면 임시로 따라가기를 켠다(`live.auto`, 저장 안 함). 이 기기를 `ACTIVE_MS`(8초) 안에 만졌으면 켜지지 않고, 20초마다(`liveBeat`) 마지막으로 본 상대 문서로 다시 확인한다.
 - 띠의 "끄기"나 설정 스위치로 직접 끄면 `autoDeclined` 로 이번 접속 동안 다시 자동으로 켜지지 않고, 자동으로 켜진 뒤 상대 소식이 10분(`AUTO_STALE_MS`) 없으면 `autoEnd` 로 끈다.
