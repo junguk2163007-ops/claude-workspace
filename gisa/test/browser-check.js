@@ -2962,7 +2962,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#plan-sec-timer');
     await page.fill('#plan-date', await addDays(0));
     await page.click('#plan-add-30');
-    check((await page.evaluate(() => localStorage.getItem('gisa-goal-day'))) === (await addDays(0)), '목표(100분)를 채운 순간 그날 한 번 축하 표시를 남김');
+    check((await page.evaluate(() => JSON.parse(localStorage.getItem('gisa-goal-day') || 'null'))) === (await addDays(0)), '목표(100분)를 채운 순간 그날 한 번 축하 표시를 남김');
 
     // 타이머(스톱워치)
     await page.click('#plan-timer .chip[data-subj="power"]');
