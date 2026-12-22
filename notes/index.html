@@ -105,6 +105,7 @@ body.full .txt{padding-inline:max(22px,4%)}
 .cb.on span::after{content:"";width:10px;height:5px;border:2.2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .cb:hover span{border-color:var(--acc)}
 #pv{position:absolute;inset:0;overflow:auto;display:none;contain:paint}
+body.histmode .tags,body.histmode #bDate,body.histmode #bCheck,body.histmode #bPin,body.histmode #bDel,body.histmode #bPrev,body.histmode #bInfo{display:none!important}
 body.preview #pv{display:block}body.preview #ed,body.preview #cks{display:none}
 .tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px max(16px,calc((100% - 772px)/2));border-top:1px solid var(--line);min-height:52px;flex:none}
 .chipt{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 12px;background:var(--chip);border-radius:15px;font-size:14px}
@@ -205,10 +206,12 @@ select{height:40px;border:1px solid var(--line);border-radius:8px;background:var
    <button class="ib" id="bCheck" title="체크리스트 넣기/빼기" aria-label="체크리스트"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="7" rx="1.5"/><path d="m5.3 7.5 1.4 1.4 2.3-2.6M14 7.5h7M3.5 16h7M14 16h7"/></svg></button>
    <button class="ib" id="bPrev" title="마크다운 미리보기" aria-label="미리보기" hidden><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
    <button class="ib" id="bPin" title="고정" aria-label="고정"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></button>
+   <button class="ib" id="bHist" title="버전 기록" aria-label="버전 기록"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
    <button class="ib" id="bInfo" title="정보" aria-label="노트 정보"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
    <button class="ib" id="bDel" title="휴지통으로" aria-label="휴지통으로"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button>
   </span>
  </div>
+ <div class="bar" id="histBar" style="flex-direction:column;align-items:stretch;gap:6px"><div class="row" style="justify-content:space-between"><span id="histLbl" style="font-size:14px"></span><span class="row"><button class="pri" id="histRestore" style="height:38px">이 시점으로 복원</button><button class="sec" id="histClose" style="height:38px">닫기</button></span></div><input type="range" id="histR" min="0" max="0" value="0" aria-label="버전 고르기" style="width:100%;accent-color:var(--acc);height:28px"></div>
  <div class="bar" id="trashBar"><span>휴지통에 있는 노트예요.</span><button class="sec" id="bRestore">복원</button><button class="sec dng" id="bKill">영구 삭제</button></div>
  <div class="bar" id="bigBar"><span>이 노트는 너무 커서 다른 기기로 동기화되지 않고 이 기기에만 저장돼요.</span></div>
  <div class="edwrap" id="edwrap">
@@ -291,8 +294,8 @@ const S={notes:new Map(),view:'all',tag:null,q:'',sel:null,
 const store={idb:null,mode:'mem',
  async open(){
   try{
-   this.idb=await new Promise((res,rej)=>{const r=indexedDB.open('my-notes',1);r.onupgradeneeded=()=>r.result.createObjectStore('notes',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);setTimeout(()=>rej(new Error('timeout')),4000)});
-   this.mode='idb';
+   this.idb=await new Promise((res,rej)=>{const r=indexedDB.open('my-notes',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('notes'))d.createObjectStore('notes',{keyPath:'id'});if(!d.objectStoreNames.contains('hist'))d.createObjectStore('hist',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);setTimeout(()=>rej(new Error('timeout')),4000)});
+   this.mode='idb';this.hasHist=this.idb.objectStoreNames.contains('hist');
   }catch(e){this.idb=null;try{localStorage.setItem('nn:t','1');localStorage.removeItem('nn:t');this.mode='ls'}catch(e2){this.mode='mem'}}
  },
  async all(){
@@ -397,7 +400,7 @@ function renderEditor(keepText){
   return}
  ed.style.visibility='visible';
  if(!keepText&&ed.value!==n.c){ed.value=n.c}
- ed.readOnly=!!n.del;
+ ed.readOnly=!!n.del||!!S.hist;
  $('bPin').classList.toggle('on',n.pin);$('bPin').title=n.pin?'고정 풀기':'고정';
  for(const id of ['bDate','bCheck','bPin','bDel'])$(id).style.display=n.del?'none':'';
  $('bPrev').hidden=!n.md;$('bPrev').classList.toggle('on',S.preview);
@@ -418,8 +421,10 @@ function renderTags(){
 function addTag(raw){const n=cur();if(!n)return;const t=raw.trim().replace(/,+$/,'').trim();if(!t)return;if(n.tags.some(x=>x.toLowerCase()===t.toLowerCase()))return;n.tags=[...n.tags,t];touch(n);renderTags();renderListSoon()}
 
 function select(id,{focus=false}={}){
- const prev=cur();
+ const prev=cur();if(S.hist){S.hist=null;$('histBar').classList.remove('show');document.body.classList.remove('histmode')}
  if(prev&&prev.id!==id&&!prev.del&&!prev.c.trim()&&!prev.tags.length){killNotes([prev.id],true)}
+ else if(prev&&prev.id!==id){clearTimeout(histIdleT);histRecord(prev.id)}
+ if(id&&S.notes.get(id)?.c.trim())histBaseline(id);
  S.sel=id;S.preview=false;
  document.body.classList.toggle('open',!!id);
  renderEditor();renderList();
@@ -430,7 +435,7 @@ function newNote(text=''){const n=mk(text);if(S.view==='tag')n.tags=[S.tag];if(S
 
 /* typing */
 $('ed').addEventListener('input',()=>{
- const n=cur();if(!n||n.del)return;n.c=$('ed').value;n.m=Date.now();n.dirty=1;n.err='';persist(n);
+ const n=cur();if(!n||n.del||S.hist)return;n.c=$('ed').value;n.m=Date.now();n.dirty=1;n.err='';persist(n);histTyping(n.id);
  pushSoon(1500);
  renderListSoon();drawChecksSoon();
 });
@@ -484,7 +489,7 @@ $('cksIn').addEventListener('click',e=>{
  const b=e.target.closest('.cb');if(!b)return;e.preventDefault();toggleBox(+b.dataset.i);
 });
 function toggleBox(i){
- const n=cur(),ed=$('ed');if(!n||n.del)return;const v=ed.value;if(v.slice(i,i+3)!=='- [')return;
+ const n=cur(),ed=$('ed');if(!n||n.del||S.hist)return;const v=ed.value;if(v.slice(i,i+3)!=='- [')return;
  const ch=v[i+3]===' '?'x':' ';const a=ed.selectionStart,b=ed.selectionEnd,top=ed.scrollTop;
  ed.value=v.slice(0,i+3)+ch+v.slice(i+4);ed.setSelectionRange(a,b);ed.scrollTop=top;
  n.c=ed.value;touch(n);renderListSoon();drawChecks();
@@ -518,7 +523,7 @@ $('pv').addEventListener('click',e=>{
 
 /* ---------- note actions ---------- */
 async function killNotes(ids,silent){
- for(const id of ids){const n=S.notes.get(id);if(!n)continue;if(n.synced){n.gone=1;n.dirty=1;persist(n)}else{S.notes.delete(id);persist({id})}}
+ for(const id of ids){const n=S.notes.get(id);if(!n)continue;if(n.synced){n.gone=1;n.dirty=1;persist(n)}else{S.notes.delete(id);persist({id})}histForget(id)}
  if(ids.includes(S.sel)&&!silent){S.sel=null;document.body.classList.remove('open')}
  pushSoon();
 }
@@ -880,7 +885,7 @@ function startFb(uid){
  const timer=setTimeout(()=>{if(!Sync.ready)setSync('slow')},10000);
  Sync.unsubs.push(q.onSnapshot(snap=>{
   onRemote(snap,0);
-  if(!snap.metadata.fromCache&&!Sync.ready){clearTimeout(timer);Sync.ready=true;Sync.shardReady[0]=true;if(!['full','error','retry'].includes(Sync.state))setSync('ok');pushSoon(0)}
+  if(!snap.metadata.fromCache&&!Sync.ready){clearTimeout(timer);Sync.ready=true;Sync.shardReady[0]=true;if(!['full','error','retry'].includes(Sync.state))setSync('ok');pushSoon(0);setTimeout(histPushAll,3000)}
  },e=>{clearTimeout(timer);setSync('error',e&&e.code);fbMsg('동기화가 멈췄어요 ('+(e&&e.code||'오류')+'). Firebase 보안 규칙과 로그인을 확인해 주세요.')}));
 }
 const authErr=c=>({'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요.','auth/wrong-password':'비밀번호가 맞지 않아요.','auth/user-not-found':'이 이메일로 만든 계정이 없어요.','auth/email-already-in-use':'이미 있는 계정이에요. 로그인을 눌러 주세요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/invalid-email':'이메일 형식을 확인해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/operation-not-allowed':'Firebase 콘솔에서 이메일/비밀번호 로그인을 켜 주세요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤 다시 해 주세요.'}[c]||('로그인하지 못했어요 ('+(c||'오류')+')'));
@@ -903,6 +908,104 @@ if(STANDALONE){
  $('fbCfgEdit').onclick=()=>{FB.edit=true;$('fbCfgIn').value=JSON.stringify(fbCfg()||{},null,1);renderFbUI()};
 }
 
+/* ---------- version history (per note) ---------- */
+const HMAX=50,HCHARS=3e6,HCOALESCE=5*60e3,HIDLE=20e3;
+const memHist=new Map();
+const hstore={
+ async get(id){
+  if(store.mode==='idb'&&store.hasHist)return new Promise(res=>{try{const r=store.idb.transaction('hist').objectStore('hist').get(id);r.onsuccess=()=>res(r.result?.v||[]);r.onerror=()=>res([])}catch(e){res([])}});
+  if(store.mode==='ls')return LS.get('hist:'+id,[]);
+  return memHist.get(id)||[];
+ },
+ async put(id,v){
+  if(store.mode==='idb'&&store.hasHist)return new Promise(res=>{try{const t=store.idb.transaction('hist','readwrite');t.objectStore('hist').put({id,v});t.oncomplete=res;t.onerror=res;t.onabort=res}catch(e){res()}});
+  if(store.mode==='ls'){try{localStorage.setItem('nn:hist:'+id,JSON.stringify(v))}catch(e){}return}
+  memHist.set(id,v);
+ },
+ async del(id){
+  if(store.mode==='idb'&&store.hasHist)return new Promise(res=>{try{const t=store.idb.transaction('hist','readwrite');t.objectStore('hist').delete(id);t.oncomplete=res;t.onerror=res;t.onabort=res}catch(e){res()}});
+  if(store.mode==='ls'){try{localStorage.removeItem('nn:hist:'+id)}catch(e){}return}
+  memHist.delete(id);
+ }
+};
+function trimHist(v){v.sort((a,b)=>a.t-b.t);const out=v.filter((x,i)=>i===0||(x.t!==v[i-1].t&&x.c!==v[i-1].c));while(out.length>HMAX)out.splice(out[0].k==='base'&&out.length>1?1:0,1);let sum=out.reduce((s,x)=>s+x.c.length,0);while(sum>HCHARS&&out.length>2){sum-=out[0].c.length;out.shift()}return out}
+const histQ=new Map();
+function histChain(id,fn){const p=(histQ.get(id)||Promise.resolve()).then(fn).catch(()=>{});histQ.set(id,p);return p}
+/* save the note as it is now, if it differs from the last saved version */
+function histRecord(id,kind='edit'){return histChain(id,async()=>{
+ const n=S.notes.get(id);if(!n||n.gone)return;
+ let v=await hstore.get(id);const last=v[v.length-1];
+ if(last&&last.c===n.c)return;
+ const now=Math.max(Date.now(),last?last.t+1:0);
+ if(kind==='edit'&&last&&last.k==='edit'&&now-last.t<HCOALESCE&&!last.up){last.c=n.c;last.t=now}
+ else{if(kind==='edit'&&last&&last.k==='edit'&&now-last.t<HCOALESCE&&last.up){histDropRemote(id,last)}if(kind==='edit'&&last&&last.k==='edit'&&now-last.t<HCOALESCE){v.pop()}v.push({t:now,c:n.c,k:kind})}
+ const keep=trimHist(v.slice()),ks=new Set(keep);for(const x of v)if(!ks.has(x))histDropRemote(id,x);v=keep;await hstore.put(id,v);histPushSoon(id);
+})}
+/* first time a note is opened: keep what it looked like before any edit */
+function histBaseline(id){return histChain(id,async()=>{
+ const n=S.notes.get(id);if(!n||n.gone)return;const v=await hstore.get(id);
+ if(!v.length||v[v.length-1].c!==n.c){v.push({t:Math.min(n.m||Date.now(),Date.now()),c:n.c,k:'base'});await hstore.put(id,trimHist(v))}
+})}
+let histIdleT=null;
+function histTyping(id){clearTimeout(histIdleT);histIdleT=setTimeout(()=>histRecord(id),HIDLE)}
+/* ---- Firebase copy of versions (users/{uid}/hist), app version only ---- */
+function histCol(){return Sync.mode==='fb'&&Sync.ready&&FB.fs?FB.fs.collection('users').doc(Sync.uid).collection('hist'):null}
+const hdocId=(id,t)=>id+'.h'+t.toString(36);
+const histPend=new Set(LS.get('histPend',[]));
+function histPushSoon(id){if(Sync.mode!=='fb')return;histPend.add(id);LS.set('histPend',[...histPend]);clearTimeout(histPushSoon.t);histPushSoon.t=setTimeout(histPushAll,4000)}
+async function histPushAll(){
+ const col=histCol();if(!col)return;
+ for(const id of [...histPend]){
+  try{await histChain(id,async()=>{
+   const v=await hstore.get(id);let ch=false;
+   for(const x of v){if(x.up)continue;if(bytes(x.c)>800000){x.up=-1;ch=true;continue}await col.doc(hdocId(id,x.t)).set({nid:id,t:x.t,c:x.c,k:x.k,st:window.firebase.firestore.FieldValue.serverTimestamp()});x.up=1;ch=true}
+   if(ch)await hstore.put(id,v);
+  });histPend.delete(id);LS.set('histPend',[...histPend])}catch(e){break}
+ }
+}
+function histDropRemote(id,x){const col=histCol();if(col&&x.up===1)col.doc(hdocId(id,x.t)).delete().catch(()=>{})}
+async function histLoad(id){
+ let v=await hstore.get(id);const col=histCol();
+ if(col){try{const snap=await col.where('nid','==',id).get();const have=new Set(v.map(x=>x.t));let add=false;
+  for(const d of snap.docs){const x=d.data();if(!x||have.has(+x.t))continue;v.push({t:+x.t,c:String(x.c??''),k:x.k||'edit',up:1});add=true}
+  if(add){v=trimHist(v);await hstore.put(id,v)}}catch(e){}}
+ return v;
+}
+function histForget(id){histPend.delete(id);LS.set('histPend',[...histPend]);return histChain(id,()=>histForget2(id))}
+async function histForget2(id){await hstore.del(id);const col=histCol();if(col){try{const snap=await col.where('nid','==',id).get();for(const d of snap.docs)await col.doc(d.id).delete()}catch(e){}}}
+/* ---- history UI ---- */
+function fmtVer(ms){return new Date(ms).toLocaleString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'})}
+async function histOpen(){
+ const n=cur();if(!n)return;
+ await histRecord(n.id);
+ const v=await histLoad(n.id);
+ if(cur()!==n)return;
+ S.hist={id:n.id,v,i:v.length-1,cur:n.c};
+ const r=$('histR');r.max=Math.max(0,v.length-1);r.value=S.hist.i;r.disabled=v.length<2;
+ $('histBar').classList.add('show');document.body.classList.add('histmode');
+ histShow();
+}
+function histShow(){
+ const h=S.hist;if(!h)return;const x=h.v[h.i],ed=$('ed');
+ ed.readOnly=true;ed.value=x?x.c:h.cur;drawChecks();
+ const last=h.i===h.v.length-1;
+ $('histLbl').textContent=h.v.length<2?'아직 이전 버전이 없어요. 편집하면 잠시 뒤부터 쌓여요.':('버전 '+(h.i+1)+' / '+h.v.length+' · '+fmtVer(x.t)+(last?' (지금 내용)':''));
+ $('histRestore').disabled=last||!x||x.c===h.cur;
+}
+function histClose(){if(!S.hist)return;S.hist=null;$('histBar').classList.remove('show');document.body.classList.remove('histmode');renderEditor()}
+async function histDoRestore(){
+ const h=S.hist,n=cur();if(!h||!n||n.id!==h.id)return;const x=h.v[h.i];if(!x)return;
+ await histRecord(n.id,'before');
+ n.c=x.c;touch(n);
+ await histRecord(n.id,'restore');
+ S.hist=null;$('histBar').classList.remove('show');document.body.classList.remove('histmode');
+ renderEditor();renderListSoon();toast(fmtVer(x.t)+' 버전으로 되돌렸어요. 되돌리기 전 내용도 기록에 남아 있어요.',4000);
+}
+$('bHist').onclick=()=>{S.hist?histClose():histOpen()};
+$('histR').oninput=e=>{if(!S.hist)return;S.hist.i=+e.target.value;histShow()};
+$('histClose').onclick=histClose;
+$('histRestore').onclick=histDoRestore;
+
 /* ---------- export rows for markdown export ---------- */
 addEventListener('claude:export',e=>e.detail.setRows('#notes',lastRows.map(n=>({'제목':title(n.c),'수정':fmtFull(n.m),'태그':n.tags.join(', '),'내용':n.c}))));
 
@@ -923,8 +1026,8 @@ async function boot(d){
  if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
-addEventListener('pagehide',()=>{flush()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
+addEventListener('pagehide',()=>{flush();if(S.sel)histRecord(S.sel)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){flush();if(S.sel)histRecord(S.sel)}});
 }
 </script>
 </body>

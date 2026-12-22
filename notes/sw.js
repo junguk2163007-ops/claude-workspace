@@ -1,4 +1,4 @@
-const V='my-notes-v2';
+const V='my-notes-v3';
 const FILES=['./','index.html','manifest.webmanifest','firebase-config.js','vendor/jszip.min.js','vendor/marked.min.js','vendor/purify.min.js','vendor/firebase-app-compat.js','vendor/firebase-auth-compat.js','vendor/firebase-firestore-compat.js','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
