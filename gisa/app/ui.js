@@ -428,7 +428,7 @@
     }
     return d;
   }
-  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', settings: '설정' };
+  const TAB_NAME = { learn: '배우기', units: '과목별', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 계획', settings: '설정' };
   function pageLabel() {
     const t = TAB_NAME[view.tab] || '';
     if (view.tab === 'learn' && view.lessonId && G.lessonMap[view.lessonId]) return t + ' · ' + G.lessonMap[view.lessonId].title;
@@ -1049,7 +1049,7 @@
   function restoreView(rec) {
     const r = rec || lsGet(VIEW_KEY);
     if (!r || typeof r !== 'object') return null;
-    const tabs = ['learn', 'units', 'today', 'practice', 'exam', 'review', 'stats', 'settings'];
+    const tabs = ['learn', 'units', 'today', 'practice', 'exam', 'review', 'stats', 'plan', 'settings'];
     if (tabs.indexOf(r.tab) === -1) return null;
     view.tab = r.tab;
     if (r.unitSubject && G.subjects.some((x) => x.id === r.unitSubject)) view.unitSubject = r.unitSubject;
@@ -1204,6 +1204,7 @@
       ['exam', '모의고사'],
       ['review', '복습'],
       ['stats', '기록'],
+      ['plan', '공부 계획'],
       ['settings', '설정'],
     ];
     const bar = document.getElementById('bar');
@@ -3509,6 +3510,210 @@
     );
   }
 
+  // ───────── 공부 계획 탭: 하루 공부 시간 기록 · 시험일 기준 계획 · 잘하고 있는지 평가 (계산은 app/study.js) ─────────
+  const planUi = { day: null };
+  const planSet = (k, v) => {
+    S.settings[k] = v;
+    save();
+    render();
+  };
+  const planBar = (ratio, bad) => h('div', { class: 'bar' + (bad ? ' low' : '') }, h('i', { style: 'width:' + Math.round(Math.max(0, Math.min(1, ratio)) * 100) + '%' }));
+  function renderPlan(root) {
+    const ST = G.study;
+    const today = P.today();
+    if (!planUi.day || planUi.day > today) planUi.day = today;
+    const pl = ST.plan(S, { today, examDate: S.settings.examDate, goalMin: S.settings.dailyGoalMin, minPerPoint: S.settings.minPerPoint });
+    const ev = ST.evaluate(S, pl);
+    const tm = ST.minutesOn(S, today);
+    const dm = ST.minutesOn(S, planUi.day);
+    const addMin = (m) => {
+      ST.addManual(S, planUi.day, m);
+      save();
+      render();
+    };
+    const numInput = (id, val, ph, onchange) => h('input', { type: 'number', id, inputmode: 'numeric', min: 0, step: 5, placeholder: ph, value: val === '' || val == null ? '' : String(val), onchange });
+
+    root.appendChild(h('h2', null, '공부 계획'));
+    root.appendChild(h('p', { class: 'muted small' }, '공부한 시간을 쌓고, 시험일에 맞춰 계획을 짜고, 잘하고 있는지 봐. 앱 안에서 화면을 만지며 공부한 시간은 자동으로 세고, 책·강의 같은 다른 곳에서 한 공부는 직접 적으면 돼.'));
+
+    // 1) 오늘 공부 시간 + 직접 채우기
+    const quick = [30, 60, 120].map((m) => h('button', { class: 'btn small', type: 'button', id: 'plan-add-' + m, onclick: () => addMin(m) }, '+' + ST.fmt(m)));
+    const minBox = numInput('plan-min', '', '분');
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-today' },
+        h('h3', { class: 'eyebrow' }, '오늘 공부한 시간'),
+        h('div', { class: 'plan-big' }, h('strong', { id: 'plan-today-total' }, ST.fmt(tm.total)), h('span', { class: 'muted' }, ' / 목표 ' + ST.fmt(pl.goal))),
+        planBar(pl.goal ? tm.total / pl.goal : 0),
+        h('p', { class: 'muted small' }, '앱에서 자동으로 센 시간 ' + ST.fmt(tm.auto) + ' · 직접 적은 시간 ' + ST.fmt(tm.manual)),
+        h(
+          'div',
+          { class: 'field plan-fill' },
+          h('strong', null, '다른 곳에서 공부한 시간 채우기'),
+          h('div', { class: 'inline' }, h('input', { type: 'date', id: 'plan-date', value: planUi.day, max: today, onchange: (e) => { planUi.day = e.target.value && e.target.value <= today ? e.target.value : today; render(); } }), h('span', { class: 'muted small' }, ST.fmt(dm.total) + ' (자동 ' + ST.fmt(dm.auto) + ' + 직접 ' + ST.fmt(dm.manual) + ')')),
+          h('div', { class: 'inline' }, quick),
+          h(
+            'div',
+            { class: 'inline' },
+            minBox,
+            h('button', { class: 'btn', type: 'button', id: 'plan-add', onclick: () => { const v = Number(minBox.value); if (v > 0) addMin(v); else toast('더할 분을 적어 줘'); } }, '더하기'),
+            h('button', { class: 'btn soft', type: 'button', id: 'plan-set', onclick: () => { const v = Number(minBox.value); if (minBox.value !== '' && v >= 0) { ST.setManual(S, planUi.day, v); save(); render(); } else toast('이 날 직접 공부한 분을 적어 줘'); } }, '이 날 직접 적은 시간으로 정하기')
+          )
+        )
+      )
+    );
+
+    // 2) 시험 계획
+    const exam = S.settings.examDate || '';
+    const needTxt = ST.fmt(pl.needMin);
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-exam-panel' },
+        h('h3', { class: 'eyebrow' }, '시험 계획'),
+        h(
+          'div',
+          { class: 'field plan-fill' },
+          h('label', { for: 'plan-exam' }, h('strong', null, '시험 날짜')),
+          h('div', { class: 'inline' }, h('input', { type: 'date', id: 'plan-exam', value: exam, onchange: (e) => planSet('examDate', e.target.value || '') }), exam ? h('button', { class: 'btn small', type: 'button', onclick: () => planSet('examDate', '') }, '지우기') : null),
+          h('label', { for: 'plan-goal' }, h('strong', null, '하루 목표 시간(분)'), h('span', { class: 'muted small' }, ' · 비우면 시험일에 맞춰 자동')),
+          numInput('plan-goal', S.settings.dailyGoalMin > 0 ? S.settings.dailyGoalMin : '', '자동', (e) => planSet('dailyGoalMin', Math.max(0, Math.round(Number(e.target.value) || 0))))
+        ),
+        pl.past
+          ? h('p', { class: 'note' }, '시험 날짜가 지났어. 다음 시험 날짜를 넣어 줘.')
+          : exam
+          ? h('p', null, '시험까지 ', h('strong', null, pl.daysLeft === 0 ? '오늘이 시험이야' : pl.daysLeft + '일'), ' 남았어. 남은 포인트 ' + pl.remPts + '개를 익숙하게 하려면 앞으로 약 ' + needTxt + '이 필요하고, 하루 ' + (pl.requiredDaily ? ST.fmt(pl.requiredDaily) : '–') + ' 정도가 권장돼.')
+          : h('p', { class: 'muted' }, '시험 날짜를 넣으면 하루에 얼마나 해야 하는지 계산해 줄게. 날짜가 없으면 하루 ' + ST.fmt(pl.goal) + '(기본)로 계획해.'),
+        h(
+          'details',
+          { class: 'plan-assume' },
+          h('summary', null, '계산 가정 보기·바꾸기'),
+          h('p', { class: 'muted small' }, '필요 시간 = 남은 포인트(아직 익숙해지지 않은 문제 유형) × 포인트당 분 × 여유 1.3(복습·모의고사). 과목별 배분은 남은 양이 많고 정답률이 낮을수록 더 많이 줘. 전부 추정치라서 해 보면서 바꿔.'),
+          h('label', { for: 'plan-mpp' }, '포인트 하나를 익숙하게 하는 데 걸리는 분'),
+          numInput('plan-mpp', pl.mp, '8', (e) => planSet('minPerPoint', Math.max(2, Math.min(60, Math.round(Number(e.target.value) || 8)))))
+        )
+      )
+    );
+
+    // 3) 오늘 할 일
+    const tasks = [];
+    const due = P.dueReviews(S).length;
+    if (due) tasks.push({ id: 'review', title: '복습 ' + due + '개', min: Math.min(20, Math.max(5, due)), sub: '틀렸던 문제를 다시 풀어 기억을 굳혀', go: () => goTab('review'), label: '복습하러 가기' });
+    pl.alloc
+      .filter((a) => a.min > 0)
+      .slice(0, 3)
+      .forEach((a) => {
+        const cp = G.concepts.find((c) => {
+          if (c.subject !== a.id) return false;
+          const x = P.conceptPoints(S, c.id);
+          return x.total > x.mastered;
+        });
+        if (cp) tasks.push({ id: 'sub-' + a.id, title: a.name + ' · ' + cp.name, min: a.min, sub: '이 과목 남은 포인트 ' + a.remaining + '개', cid: cp.id });
+      });
+    const weak = G.concepts
+      .map((c) => ({ c, st: P.conceptStat(S, c.id) }))
+      .filter((x) => x.st.n >= 3 && x.st.c / x.st.n < 0.6)
+      .sort((a, b) => a.st.c / a.st.n - b.st.c / b.st.n)[0];
+    if (weak) tasks.push({ id: 'weak', title: '약한 개념 · ' + weak.c.name, min: 15, sub: '정답률 ' + pct(weak.st.c, weak.st.n) + ' — 반복해서 풀어 보자', go: () => startWeak(weak.c.id), label: '바로 풀기' });
+    const hs = X().hist.list();
+    const lastExam = hs.length ? hs[hs.length - 1].t : 0;
+    const weekNote = !lastExam || Date.now() - lastExam > 7 * 86400000 ? '이번 주에 모의고사를 한 번도 안 봤어. 주 1회(약 2시간 30분)는 보는 걸 권해.' : '';
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-tasks' },
+        h('h3', { class: 'eyebrow' }, '오늘 할 일 (목표 ' + ST.fmt(pl.goal) + ')'),
+        tasks.length
+          ? h(
+              'div',
+              { class: 'rows' },
+              tasks.map((t) =>
+                h(
+                  'div',
+                  { class: 'row plan-task', 'data-task': t.id },
+                  h('div', { class: 'row-head' }, h('span', { class: 'name' }, t.title), h('span', { class: 'right muted small' }, ST.fmt(t.min))),
+                  h('p', { class: 'muted small' }, t.sub),
+                  h('div', { class: 'inline' }, t.cid ? [h('button', { class: 'btn small', type: 'button', onclick: () => openUnit(t.cid) }, '개념 보기'), h('button', { class: 'btn small soft', type: 'button', onclick: () => startDrill(t.cid, null) }, '문제 반복')] : h('button', { class: 'btn small', type: 'button', onclick: t.go }, t.label))
+                )
+              )
+            )
+          : h('p', { class: 'muted' }, '남은 포인트가 없어. 모의고사로 실력을 확인해 봐.'),
+        weekNote ? h('p', { class: 'note' }, weekNote) : null
+      )
+    );
+
+    // 4) 잘하고 있나?
+    const LV = { good: ['잘하고 있어', '계획한 만큼 하고 있어. 이대로 이어 가자.'], ok: ['조금만 더', '계획에 거의 가까워. 하루에 조금씩만 더 늘려 보자.'], low: ['계획보다 부족해', '지금 속도면 계획을 못 채워. 하루 시간을 늘리거나 시험 날짜·목표를 다시 봐 줘.'], none: ['기록을 쌓아 봐', '공부한 시간이 아직 없어. 오늘 공부하면 여기서 평가해 줄게.'] };
+    const series = ST.series(S, 14, today);
+    const top = Math.max(pl.goal * 1.2, ...series.map((x) => x.min), 60);
+    const overall = pl.subjects.reduce((a, x) => ({ t: a.t + x.total, m: a.m + x.mastered }), { t: 0, m: 0 });
+    const paceTxt = ev.pace ? (ev.pace.diff >= 0 ? '지금 속도(최근 7일 평균)면 시험일보다 약 ' + ev.pace.diff + '일 일찍 끝낼 수 있어.' : '지금 속도로는 시험일까지 약 ' + -ev.pace.diff + '일이 모자라. 하루 ' + ST.fmt(pl.requiredDaily) + ' 이상이 필요해.') : '';
+    const examAvg = hs.length ? Math.round(hs.slice(-3).reduce((s, x) => s + (x.avg || 0), 0) / Math.min(3, hs.length)) : null;
+    root.appendChild(
+      h(
+        'section',
+        { class: 'panel', id: 'plan-eval' },
+        h('h3', { class: 'eyebrow' }, '잘하고 있나?'),
+        h('div', { class: 'plan-verdict ' + ev.level, id: 'plan-verdict' }, h('strong', null, LV[ev.level][0]), h('span', null, LV[ev.level][1])),
+        h(
+          'div',
+          { class: 'tiles' },
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(ev.a7)), h('div', { class: 'k' }, '최근 7일 하루 평균')),
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, ev.streak + '일'), h('div', { class: 'k' }, '연속 공부일(10분 이상)')),
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, ST.fmt(ev.total)), h('div', { class: 'k' }, '지금까지 누적')),
+          h('div', { class: 'tile' }, h('div', { class: 'v' }, pct(S.total.c, S.total.n)), h('div', { class: 'k' }, '전체 정답률'))
+        ),
+        ev.ratio != null ? h('p', { class: 'small' }, '기준 하루 ' + ST.fmt(ev.ref) + ' 대비 ' + Math.round(ev.ratio * 100) + '%') : null,
+        paceTxt ? h('p', null, paceTxt) : null,
+        h('p', { class: 'small muted' }, '익숙해진 포인트 ' + overall.m + ' / ' + overall.t + '개' + (examAvg != null ? ' · 최근 모의고사 평균 ' + examAvg + '점(합격선 60점, 과목당 40점)' : '')),
+        h('div', { class: 'plan-bars', 'aria-label': '최근 14일 공부 시간' }, series.map((x) => h('div', { class: 'plan-bar' + (x.day === today ? ' now' : ''), title: x.day + ' ' + ST.fmt(x.min) }, h('i', { style: 'height:' + Math.round((x.min / top) * 100) + '%' }), h('span', null, x.day.slice(8))))),
+        h('p', { class: 'muted small' }, '막대는 최근 14일 하루 공부 시간이야. 기준은 "시험일에 맞춘 하루 권장 시간"(시험일이 없으면 내 목표)이고, 70% 이상이면 조금만 더, 100% 이상이면 잘하고 있다고 봐. 전부 추정이라 참고만 해.')
+      )
+    );
+
+    // 5) 과목별 진도와 오늘 배분
+    const am = {};
+    pl.alloc.forEach((a) => (am[a.id] = a.min));
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '과목별 진도 · 오늘 권장 시간'));
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows', id: 'plan-subjects' },
+        pl.subjects.map((x) =>
+          h(
+            'div',
+            { class: 'row' },
+            h('div', { class: 'row-head' }, h('span', { class: 'name' }, x.name), h('span', { class: 'right muted small' }, '오늘 ' + ST.fmt(am[x.id] || 0))),
+            planBar(x.total ? x.mastered / x.total : 0),
+            h('div', { class: 'stat-line' }, h('span', null, '익숙해진 포인트 ' + x.mastered + ' / ' + x.total), h('span', null, '정답률 ' + (x.acc == null ? '–' : Math.round(x.acc * 100) + '%')))
+          )
+        )
+      )
+    );
+
+    // 6) 지난 날 채우기·고치기
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '지난 14일 기록 (직접 적은 시간을 고칠 수 있어)'));
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows', id: 'plan-days' },
+        series
+          .slice()
+          .reverse()
+          .map((x) => {
+            const m = ST.minutesOn(S, x.day);
+            return h(
+              'div',
+              { class: 'row plan-day', 'data-day': x.day },
+              h('div', { class: 'row-head' }, h('span', { class: 'name' }, x.day.slice(5).replace('-', '/') + (x.day === today ? ' (오늘)' : '')), h('span', { class: 'right' }, ST.fmt(m.total))),
+              h('div', { class: 'inline' }, h('span', { class: 'muted small' }, '자동 ' + ST.fmt(m.auto) + ' · 직접'), numInput('plan-day-' + x.day, m.manual || '', '분', (e) => { ST.setManual(S, x.day, Number(e.target.value) || 0); save(); render(); }))
+            );
+          })
+      )
+    );
+  }
+
   // ───────── 기록 동기화(설정 화면) ─────────
   function syncLabel(sy) {
     const when = sy.at ? new Date(sy.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -3857,7 +4062,7 @@
       const c = concept(view.unitCid);
       return { kind: 'unit', concept: c, points: G.pointsFor(c.id), label: '단락 · ' + c.name };
     }
-    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', settings: '설정' };
+    const names = { learn: '배우기 목록', units: '과목별 단원 목록', today: '오늘의 전기', practice: '문제풀이', exam: '모의고사', review: '복습', stats: '기록', plan: '공부 계획', settings: '설정' };
     return { kind: 'general', label: names[view.tab] || '', stats: statsSummary() };
   }
 
@@ -3869,7 +4074,7 @@
     renderBar();
     const root = document.getElementById('view');
     root.textContent = '';
-    const fn = { learn: renderLearn, units: renderUnits, today: renderToday, practice: renderPractice, exam: renderExamTab, review: renderReview, stats: renderStats, settings: renderSettings }[view.tab];
+    const fn = { learn: renderLearn, units: renderUnits, today: renderToday, practice: renderPractice, exam: renderExamTab, review: renderReview, stats: renderStats, plan: renderPlan, settings: renderSettings }[view.tab];
     fn(root);
     if (G.mathUi) G.mathUi.typeset(root);
     if (G.wikiUi) G.wikiUi.link(root);
@@ -4025,6 +4230,17 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && !booting) refreshResume();
     });
+    // 공부 시간 자동 측정(앱 안에서 화면을 만지며 공부한 시간): 이 기기 몫만 세서 저장하고, 계정 동기화로 합쳐진다
+    if (G.study && G.study.track) {
+      G.study.track({
+        getState: () => S,
+        dev: () => devInfo().id,
+        onChange: () => {
+          save();
+          if (view.tab === 'plan' && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) render();
+        },
+      });
+    }
     if (live.on) paintLive();
     liveStart(); // 따라가기를 켜 두었거나 자동 따라가기가 켜져 있으면 구독을 시작
     paintShare();

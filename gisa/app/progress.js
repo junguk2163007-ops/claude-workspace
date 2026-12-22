@@ -8,7 +8,7 @@
   const HISTORY_MAX = 500;
   const MASTER_STREAK = 3; // 한 포인트에서 연속 3문제를 맞히면 "익숙해짐"
   // 기기를 넘나들며 합치는 설정. 나머지(화면 테마, 과목 필터, 동기화 켜기)는 기기마다 따로 둔다.
-  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'fontScale', 'recentOnly', 'recentYears', 'kgOnly']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
+  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'fontScale', 'recentOnly', 'recentYears', 'kgOnly', 'examDate', 'dailyGoalMin', 'minPerPoint']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
   const DONE_MAX = 500;
 
   function emptyState() {
@@ -22,6 +22,7 @@
       history: [],
       lessons: {},
       points: {},
+      study: {}, // 날짜별 공부 시간 { 'YYYY-MM-DD': { a: {기기id: 앱에서 조작한 초}, m: {v: 직접 적은 분, t} } } (app/study.js)
       reviewDone: {}, // 졸업한 복습 {문제 번호: 시각} — 다른 기기에서 되살아나지 않게
       updatedAt: 0, // 기록이 마지막으로 바뀐 시각(ms)
       resetAt: 0, // 기록을 초기화한 시각(ms)
@@ -185,6 +186,7 @@
     if (raw.lessons && typeof raw.lessons === 'object') out.lessons = raw.lessons;
     if (raw.points && typeof raw.points === 'object') out.points = raw.points;
     if (raw.reviewDone && typeof raw.reviewDone === 'object') out.reviewDone = raw.reviewDone;
+    if (raw.study && typeof raw.study === 'object') out.study = raw.study;
     out.updatedAt = Number(raw.updatedAt) || 0;
     out.resetAt = Number(raw.resetAt) || 0;
     return out;
@@ -260,6 +262,17 @@
       });
       if (done && (!rv || done >= (rv.u || 0))) out.reviewDone[k] = done;
       else if (rv) out.reviews[k] = rv;
+    });
+    // 공부 시간: 날짜마다 기기별 "앱에서 조작한 초"는 큰 쪽, 직접 적은 분은 더 나중에 적은 쪽
+    parts.forEach((s) => {
+      Object.keys(s.study || {}).forEach((day) => {
+        const src = s.study[day] || {};
+        const dst = out.study[day] || (out.study[day] = { a: {}, m: null });
+        Object.keys(src.a || {}).forEach((dev) => {
+          dst.a[dev] = Math.max(Number(dst.a[dev]) || 0, Number(src.a[dev]) || 0);
+        });
+        if (src.m && (!dst.m || (src.m.t || 0) > (dst.m.t || 0))) dst.m = src.m;
+      });
     });
     const doneKeys = Object.keys(out.reviewDone).sort((a, b) => out.reviewDone[b] - out.reviewDone[a]);
     doneKeys.slice(DONE_MAX).forEach((k) => delete out.reviewDone[k]);
