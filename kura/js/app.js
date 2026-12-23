@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 8;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 9;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -914,7 +914,15 @@
   const frames = new Map();
   const saveTabs = () => localStorage.setItem('kura:tabs', JSON.stringify(tabs));
   const outside = t => t.external || !t.url.startsWith('https://');
-  const openOutside = t => window.open(t.url, '_blank', 'noopener');
+  // 번역을 켠 탭은 Google 번역으로 새 창에서 연다. 앱 안에 돌려 띄우면 앱 안 표시를 막은 사이트를 우회하게 된다.
+  // 로그인 화면은 Google을 거치지 않게 번역 없이 연다.
+  const loginPage = t => {
+    const u = new URL(t.url);
+    return /^(login|signin|auth|accounts?)\./i.test(u.hostname) || /(^|\/)(log-?in|sign-?in|sign-?up|signon|o?auth|accounts?|password)(\.\w+)?(\/|$)/i.test(u.pathname);
+  };
+  const translating = t => !!t.translate && !loginPage(t);
+  const newWindow = t => outside(t) || translating(t);
+  const openOutside = t => window.open(translating(t) ? 'https://translate.google.com/translate?sl=auto&tl=ko&hl=ko&u=' + encodeURIComponent(t.url) : t.url, '_blank', 'noopener');
 
   function renderTabs() {
     $('tabs').replaceChildren(
@@ -934,7 +942,7 @@
       held = true;
       sheet(`'${t.name}' 탭을 지울까요? (${new URL(t.url).host})`, [['삭제', () => removeTab(t), true]]);
     };
-    const b = h('button', { class: current === t.id ? 'on' : '', title: '꾹 누르거나 우클릭하면 삭제' }, t.name + (outside(t) ? ' ↗' : ''));
+    const b = h('button', { class: current === t.id ? 'on' : '', title: '꾹 누르거나 우클릭하면 삭제' }, t.name + (newWindow(t) ? ' ↗' : ''));
     b.onpointerdown = e => { stop(); held = false; if (e.button !== 0) return; x = e.clientX; y = e.clientY; timer = setTimeout(ask, 600); };
     b.onpointermove = e => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); };
     b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
@@ -944,7 +952,7 @@
       const skip = held && e.detail > 0;
       held = false;
       if (skip) return;
-      if (outside(t)) openOutside(t);
+      if (newWindow(t)) openOutside(t);
       show(t.id);
     };
     return b;
@@ -966,10 +974,17 @@
     frames.forEach((f, k) => { f.hidden = k !== current; });
     if (t) {
       $('site-url').textContent = new URL(t.url).host;
-      $('site-note').hidden = !outside(t);
-      $('site-hint').hidden = outside(t);
-      $('site-reload').hidden = outside(t);
-      if (!outside(t) && !frames.has(id)) {
+      const win = newWindow(t);
+      $('site-note').hidden = !win;
+      $('site-note-text').textContent = translating(t) ? '번역해서 새 창으로 열어요' : '이 탭은 새 창으로 열어요';
+      $('site-hint').hidden = win;
+      $('site-reload').hidden = win;
+      $('site-tr').textContent = t.translate ? '번역 켬' : '번역 끔';
+      $('site-tr').setAttribute('aria-pressed', !!t.translate);
+      $('site-tr-note').hidden = !t.translate;
+      $('site-tr-note').textContent = loginPage(t) ? '로그인 화면은 번역 없이 열어요' : '번역하면 이 주소가 Google을 거쳐요. 로그인할 때는 번역을 끄세요';
+      if (win) dropFrame(id);
+      else if (!frames.has(id)) {
         const f = h('iframe', { src: t.url, title: t.name, sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-presentation', allow: 'fullscreen; autoplay; picture-in-picture; encrypted-media', allowfullscreen: true });
         frames.set(id, f);
         $('frames').append(f);
@@ -998,7 +1013,7 @@
     let u;
     try { u = new URL(url); } catch (_) {}
     if (!u || !/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) { $('t-msg').textContent = '사이트 주소를 확인해 주세요'; return; }
-    const tab = { id: editing?.id || 't' + Date.now().toString(36), name: $('t-name').value.trim() || u.hostname.replace(/^www\./, ''), url: u.href, external: $('t-ext').checked };
+    const tab = { id: editing?.id || 't' + Date.now().toString(36), name: $('t-name').value.trim() || u.hostname.replace(/^www\./, ''), url: u.href, external: $('t-ext').checked, translate: !!editing?.translate };
     tabs = editing ? tabs.map(x => x.id === tab.id ? tab : x) : [...tabs, tab];
     saveTabs();
     dropFrame(tab.id);
@@ -1073,6 +1088,13 @@
     $('site-open').onclick = () => openOutside(tab());
     $('site-open2').onclick = () => openOutside(tab());
     $('site-edit').onclick = () => editTab(tab());
+    $('site-tr').onclick = () => {
+      const t = tab();
+      t.translate = !t.translate;
+      saveTabs();
+      if (translating(t)) openOutside(t);
+      show(t.id);
+    };
     $('site-reload').onclick = () => { const f = frames.get(current); if (f) f.src = tab().url; };
     addEventListener('beforeunload', e => { if (active) e.preventDefault(); });
     document.addEventListener('visibilitychange', () => {
