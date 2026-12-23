@@ -137,6 +137,7 @@
   // 사진 미리보기: 내려받기가 무료인 저장소만. B2는 내려받기 한도가 있어 아이콘으로 둔다.
   const thumbs = new Map();
   const thumbOk = it => it.type === 'file' && it.s && !['b2'].includes(it.s) && !down.has(it.s) && it.size <= 4e6 && kindOf(it.name) === 'image';
+  const thumbKey = (s, key, size) => `${s}|${store(s)?.bucket}|${key}|${size}`;
   function icon(it) {
     const kind = it.type === 'dir' ? 'dir' : kindOf(it.name);
     const box = el('span', { className: 'ico k-' + kind });
@@ -153,25 +154,29 @@
       }
       box.append(img);
     }
+    if (view !== 'trash' && it.type === 'file' && it.s && kind === 'video') {
+      box.classList.add('vid');
+      Thumbs.attach(box, thumbKey(it.s, it.key, it.size), down.has(it.s) ? null : () => S3.url(store(it.s), it.key, { type: mimeOf(it.name), expires: 3600 }));
+    }
     return box;
   }
 
   const gb = n => fmtSize(n).replace(/(\.\d*?)0+(?=[A-Z])/, '$1').replace(/\.(?=[A-Z])/, '');
-  const capOf = s => s.limit - RESERVE;
+  const capOf = s => Math.min(s.limit - RESERVE, S3.info(s).stop || Infinity);
   function renderUsage() {
     const list = S3.stores;
-    const meter = (label, n, limit, note) => {
+    const meter = (label, n, limit, cap, note) => {
       const ratio = Math.min(1, n / limit);
-      const fill = el('i', { className: n >= limit - RESERVE ? 'full' : ratio > .8 ? 'warn' : '' });
+      const fill = el('i', { className: n >= cap ? 'full' : ratio > .8 ? 'warn' : '' });
       fill.style.width = (ratio * 100).toFixed(1) + '%';
       return el('div', { className: 'meter' }, el('small', { textContent: `${label}${fmtSize(n)} / ${gb(limit)}` }), el('div', { className: 'bar' }, fill), ...(note ? [el('small', { className: 'cap', textContent: note })] : []));
     };
     const sum = f => list.reduce((a, s) => a + f(s), 0);
     const room = sum(s => Math.max(0, free(s)));
-    const total = meter('', sum(s => used[s.provider] || 0), sum(s => s.limit) || 1,
-      room ? `${gb(sum(capOf))}에서 자동 차단 · ${fmtSize(room)} 남음` : '가득 참 · 업로드 차단됨');
+    const total = meter('', sum(s => used[s.provider] || 0), sum(s => s.limit) || 1, room ? Infinity : 0,
+      room ? `${gb(sum(capOf))}에서 자동 차단 · ${gb(room)} 남음` : '가득 참 · 업로드 차단됨');
     total.classList.add('total');
-    $('usage').replaceChildren(total, ...(list.length > 1 ? list.map(s => meter(shortOf(s.provider) + (down.has(s.provider) ? ' (연결 안 됨) ' : ' '), used[s.provider] || 0, s.limit)) : []));
+    $('usage').replaceChildren(total, ...(list.length > 1 ? list.map(s => meter(shortOf(s.provider) + (down.has(s.provider) ? ' (연결 안 됨) ' : ' '), used[s.provider] || 0, s.limit, capOf(s))) : []));
   }
   const allFull = () => S3.stores.length > 0 && S3.stores.every(isFull);
   function renderBanner() {
@@ -394,7 +399,10 @@
     if (!s || down.has(id)) throw new Error(`${shortOf(id)}에 연결이 안 돼서 지금은 바꿀 수 없어요`);
     return s;
   }
-  async function erase({ s, key }) { for (const v of byKey.get(s + '\n' + key)?.vers || []) await S3.del(need(s), key, v.vid); }
+  async function erase({ s, key }) {
+    if (kindOf(key) === 'video') Thumbs.drop(thumbKey(s, key, sizeOf({ s, key })));
+    for (const v of byKey.get(s + '\n' + key)?.vers || []) await S3.del(need(s), key, v.vid);
+  }
   async function pool(list, fn, label) {
     let next = 0, done = 0, failed = null;
     await Promise.all(Array.from({ length: Math.min(4, list.length) }, async () => {
@@ -408,21 +416,25 @@
   }
   // 저장소 안 복사는 원본을 지우기 전까지 두 벌이 된다. 그 순간에도 한도를 넘지 않게 한다.
   const sizeOf = p => byKey.get(p.s + '\n' + p.key)?.cur?.size || 0;
-  const copyRoom = id => (store(id)?.limit || 0) - HARD - (used[id] || 0);
+  const copyRoom = id => { const s = store(id); return s ? Math.min(s.limit - HARD, S3.info(s).stop || Infinity) - (used[id] || 0) : 0; };
   const canCopy = list => list.every(p => sizeOf(p) <= copyRoom(p.s));
   async function relocate(pairs, label) {
     if (!canCopy(pairs)) throw new FullError('공간이 모자라서 멈췄어요. 옮기는 동안 파일이 잠깐 두 벌이 되는데 그만큼 자리가 없어요. 휴지통을 비우거나 파일을 지워 주세요');
     const total = {};
     for (const p of pairs) total[p.s] = (total[p.s] || 0) + sizeOf(p);
     const tight = Object.keys(total).some(id => total[id] > copyRoom(id));
-    const one = async p => { await S3.copy(need(p.s), p.key, p.to); wrote(); await erase(p); };
+    const one = async p => {
+      await S3.copy(need(p.s), p.key, p.to); wrote();
+      if (kindOf(p.key) === 'video') await Thumbs.move(thumbKey(p.s, p.key, sizeOf(p)), thumbKey(p.s, p.to, sizeOf(p)));
+      await erase(p);
+    };
     if (!tight) return pool(pairs, one, label);
     // 자리가 빠듯하면 하나씩: 복사 → 원본 삭제 → 다음
     let n = 0;
     for (const p of pairs) { await one(p); toast(`${label} ${++n}/${pairs.length}`, true); }
   }
   // 새로 담을 수 있는 남은 공간
-  const free = s => s.limit - RESERVE - (used[s.provider] || 0);
+  const free = s => capOf(s) - (used[s.provider] || 0);
   const isFull = s => free(s) <= 0;
   const roomiest = () => S3.stores.filter(s => !down.has(s.provider)).sort((a, b) => free(b) - free(a))[0];
   const marker = dir => { const s = roomiest(); if (!s) throw new Error('연결된 저장소가 없어요'); return S3.put(s, `files/${dir}.keep`, new Blob([]), 'application/octet-stream'); };
@@ -583,6 +595,7 @@
           }
           const key = 'files/' + q.path, id = s.provider + '\n' + key;
           await S3.put(s, key, q.file, q.file.type || mimeOf(name), r => upPanel(q, r));
+          if (kindOf(name) === 'video') Thumbs.fromFile(thumbKey(s.provider, key, q.file.size), q.file);
           wrote(); listed = Date.now();
           used[s.provider] += q.file.size; files.set(id, { id, s: s.provider, key, path: q.path, size: q.file.size, time: Date.now() });
         });
@@ -658,6 +671,8 @@
       const video = kindOf(it.name) === 'video';
       // 아이폰은 playsInline을 끄면 영상이 기본 전체화면 재생기로 열린다.
       const node = video ? el('video', { src, controls: true, autoplay: true, playsInline: !!stage.requestFullscreen }) : el('img', { src, alt: it.name });
+      const poster = video && Thumbs.get(thumbKey(it.s, it.key, it.size));
+      if (poster) node.poster = poster;
       node.onerror = () => say('이 기기에서는 열 수 없는 형식이에요. 내려받아서 열어 주세요');
       box().replaceChildren(node);
       if (video) node.play().catch(() => {});
@@ -763,10 +778,10 @@
   async function editLimit(s) {
     $('settings').close();
     const max = S3.info(s).limit / 1e9;
-    const v = await sheet({ title: `${S3.info(s).name} 한도 (GB)`, text: `최대 ${max}GB. 이보다 0.2GB 앞에서 업로드를 막아요. 같은 계정을 다른 앱도 쓰면 낮춰 주세요.`, input: String(s.limit / 1e9), options: [{ label: '저장', primary: true }, CANCEL] });
+    const v = await sheet({ title: `${S3.info(s).name} 한도 (GB)`, text: `최대 ${max}GB. 지금은 ${gb(capOf(s))}에서 업로드·복사를 막아요. 같은 계정을 다른 곳에서도 쓰면 낮춰 주세요.`, input: String(s.limit / 1e9), options: [{ label: '저장', primary: true }, CANCEL] });
     if (v === null) return;
     if (!(Number(v) >= 0.3)) return toast('0.3 이상의 숫자를 넣어 주세요');
-    S3.setLimit(s.provider, Number(v)); render(); toast('한도를 바꿨어요');
+    S3.setLimit(s.provider, Number(v)); render(); toast(Number(v) > max ? `최대 ${max}GB까지만 돼요` : '한도를 바꿨어요');
   }
   async function disconnect(s) {
     $('settings').close();

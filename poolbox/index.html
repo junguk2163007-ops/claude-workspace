@@ -28,7 +28,7 @@
     <p>여러 무료 저장소를 한 상자에 모아 쓰는 내 파일함. 회사마다 하나씩 붙여요.</p>
     <ul>
       <li><b>한 화면에 모아 보기</b><span>B2 · R2 · Tigris · Filebase를 하나처럼</span></li>
-      <li><b>추가 요금 자동 차단</b><span>무료 용량 0.2GB 앞에서 업로드를 막아요</span></li>
+      <li><b>추가 요금 자동 차단</b><span>무료 용량이 차기 전에 업로드를 막아요 (R2는 9.5GB)</span></li>
       <li><b>PC와 아이폰</b><span>끌어다 놓기, 홈 화면 앱, QR 연결</span></li>
     </ul>
   </div>
@@ -61,7 +61,7 @@
       <li>아래 "직접 입력"에 S3 Endpoint, 버킷, Access Key ID, Secret Access Key를 넣기</li>
     </ol>
     <button type="button" id="copy-cors">CORS 내용 복사</button>
-    <p class="hint">Cloudflare는 R2를 자동으로 끊어 주지 않아요. Poolbox는 이 버킷만 보고 막기 때문에, 같은 계정의 다른 버킷(Kura 등)을 쓰면 한도를 낮춰 주세요.</p>
+    <p class="hint">Cloudflare는 R2를 자동으로 끊어 주지 않아요. 그래서 Poolbox는 결제가 나오지 않게 R2를 9.5GB에서 막아요. 이 버킷만 세기 때문에, 같은 계정의 다른 버킷을 쓰면 그만큼 한도를 낮춰 주세요.</p>
   </details>
   <details>
     <summary>직접 입력 (R2 · Tigris · Filebase · B2)</summary>
@@ -202,6 +202,7 @@
 <script src="js/s3.js"></script>
 <script src="js/zip.js"></script>
 <script src="js/pair.js"></script>
+<script src="js/thumbs.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
