@@ -37,11 +37,23 @@
   <div class="gauges"><span id="g-device"></span><span id="g-cloud"></span></div>
   <section id="recent" hidden><h2>이어보기</h2><div id="recent-list" class="grid row"></div></section>
   <div id="crumbs"></div>
+  <div id="listbar" class="listbar" hidden>
+    <select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="size">용량 큰 순</option></select>
+    <span></span>
+    <button id="select">선택</button>
+    <button id="wipe" class="danger">전체 삭제</button>
+  </div>
   <div id="grid" class="grid"></div>
   <div id="empty" hidden>
     <p id="empty-text"></p>
     <button id="empty-add" class="primary">＋ 넣기</button>
     <p class="hint">PC에서는 파일이나 폴더를 이 화면에 끌어다 놓아도 돼요</p>
+  </div>
+  <div id="selbar" hidden>
+    <span id="sel-count"></span>
+    <button id="sel-all">전체 선택</button>
+    <button id="sel-delete" class="primary">삭제</button>
+    <button id="sel-cancel">취소</button>
   </div>
 </main>
 
@@ -164,6 +176,13 @@
   </details>
   <p id="s-ver" class="hint"></p>
   <div class="buttons"><button type="button" id="s-close">닫기</button></div>
+</dialog>
+
+<dialog id="del">
+  <h2 id="del-title"></h2>
+  <div id="del-where"></div>
+  <p id="del-note" class="hint"></p>
+  <div class="buttons"><button type="button" id="del-no">취소</button><button type="button" id="del-yes" class="primary">삭제</button></div>
 </dialog>
 
 <dialog id="dup">

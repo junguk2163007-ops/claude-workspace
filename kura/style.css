@@ -8,6 +8,8 @@ button{cursor:pointer;background:var(--card);border:1px solid var(--line);border
 input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:0 10px;font-size:16px}
 input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:-4px;margin:0 6px 0 0;accent-color:var(--acc)}
 .primary{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+input[type=radio]{min-height:0;width:18px;height:18px;margin:0 8px 0 0;accent-color:var(--acc);flex:none}
 .danger{color:var(--acc)}
 .icon{width:40px;padding:0}
 .link{border:0;background:none;color:var(--acc);text-decoration:underline;min-height:28px;padding:0 4px}
@@ -52,6 +54,22 @@ h2{font-size:15px;margin:16px 2px 8px}
 .meta{font-size:12px;color:var(--mute)}
 .more{border:0;background:none;min-height:32px;width:32px;padding:0;font-size:18px}
 .txt{cursor:pointer}
+.listbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}
+.listbar span{flex:1}
+.listbar select,.listbar button{min-height:34px}
+.card{position:relative}
+.tick{position:absolute;right:6px;top:6px;z-index:1;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:#0007;pointer-events:none}
+.card.sel .tick{background:var(--acc)}
+.card.sel .tick::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.card.sel .cover{outline:3px solid var(--acc);outline-offset:-3px}
+.card.line .tick{position:relative;right:auto;top:auto;flex:none;border-color:var(--mute);background:transparent}
+.card.line.sel .tick{border-color:var(--acc);background:var(--acc)}
+.trash{border:0;background:none;min-height:32px;width:34px;padding:0;font-size:15px;flex:none}
+#selbar{position:fixed;left:0;right:0;bottom:0;z-index:12;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(env(safe-area-inset-bottom) + 10px)}
+#sel-count{flex:1;font-weight:600;white-space:nowrap}
+#library.picking ~ #jobs{bottom:calc(env(safe-area-inset-bottom) + 68px)}
+#library.picking ~ #toast{bottom:calc(env(safe-area-inset-bottom) + 76px)}
+#del-where label{font-size:14.5px;min-height:36px}
 .grid.list{grid-template-columns:minmax(0,1fr);gap:0}
 .card.line{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
 .card.line .cover{width:36px;flex:none;border-radius:5px;min-height:0}

@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 5;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 6;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -24,7 +24,7 @@
     return el;
   }
 
-  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map(), autoError: '' };
+  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map(), autoError: '', picked: null };
 
   let toastTimer;
   function toast(text, ms = 3500) {
@@ -65,23 +65,52 @@
   let asList = false;
   try { asList = localStorage.getItem('kura:list') === '1'; } catch (_) {}
 
-  function card(it, line) {
+  let bySize = false;
+  try { bySize = localStorage.getItem('kura:sort') === 'size'; } catch (_) {}
+  const order = () => bySize ? (a, b) => b.size - a.size || byName(a, b) : byName;
+  let shownIds = [];
+
+  // 선택 중에는 누르면 고르고, 아니면 연다.
+  function pick(ids) {
+    const all = ids.every(id => state.picked.has(id));
+    ids.forEach(id => all ? state.picked.delete(id) : state.picked.add(id));
+    render();
+  }
+
+  function card(it, line, picking) {
     const where = it.local && it.cloud ? ['both', '기기+클라우드'] : state.locked.has(it.id) && Cloud.on ? ['lock', '🔒 못 올림'] : it.local ? ['dev', '기기'] : ['cld', '클라우드'];
     const pct = percent(it);
     const badge = h('span', { class: 'badge ' + where[0] }, where[1]);
     const video = it.kind === 'video';
     const facts = [line && video && '▶ 영상', it.pages ? it.pages + '쪽' : null, fmt(it.size), line && pct > 0 && (pct >= 1 ? '다 봄' : Math.max(1, Math.round(pct * 100)) + '%')];
-    return h('div', { class: 'card' + (line ? ' line' : ''), 'data-id': it.id },
-      h('button', { class: 'cover', 'aria-label': it.name + ' 열기', onclick: () => openItem(it.id) },
+    const on = picking && state.picked.has(it.id);
+    const tap = picking ? () => pick([it.id]) : () => openItem(it.id);
+    return h('div', { class: 'card' + (line ? ' line' : '') + (on ? ' sel' : ''), 'data-id': it.id },
+      picking && h('span', { class: 'tick', 'aria-hidden': 'true' }),
+      h('button', { class: 'cover', 'aria-label': it.name + (picking ? ' 선택' : ' 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
         it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, video ? '▶' : '📖'),
         !line && badge,
         !line && video && h('span', { class: 'kind' }, '▶ 영상'),
         pct > 0 && h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(pct * 100)}%` }))),
       h('div', { class: 'info' },
-        h('div', { class: 'txt', onclick: () => openItem(it.id) },
+        h('div', { class: 'txt', onclick: tap },
           h('div', { class: 'name', title: it.name }, it.name),
           h('div', { class: 'meta' }, line && badge, facts.filter(Boolean).join(' · '))),
-        h('button', { class: 'more', 'aria-label': it.name + ' 메뉴', onclick: () => itemMenu(it.id) }, '⋯')));
+        line && !picking && h('button', { class: 'trash', 'aria-label': it.name + ' 삭제', onclick: () => askDelete([it.id]).catch(fail) }, '🗑'),
+        !picking && h('button', { class: 'more', 'aria-label': it.name + ' 메뉴', onclick: () => itemMenu(it.id) }, '⋯')));
+  }
+
+  function folderCard(f) {
+    const picking = !!state.picked, on = picking && f.ids.every(id => state.picked.has(id));
+    const enter = () => { state.path = [...state.path, f.name]; render(); $('library').scrollTop = 0; };
+    const tap = picking ? () => pick(f.ids) : enter;
+    return h('div', { class: 'card folder' + (asList ? ' line' : '') + (on ? ' sel' : '') },
+      picking && h('span', { class: 'tick', 'aria-hidden': 'true' }),
+      h('button', { class: 'cover', 'aria-label': f.name + (picking ? ' 폴더 선택' : ' 폴더 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap }, h('span', { class: 'ph' }, '📁')),
+      h('div', { class: 'info' },
+        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, `${f.ids.length}개 · ${fmt(f.size)}`)),
+        asList && !picking && h('button', { class: 'trash', 'aria-label': f.name + ' 폴더 삭제', onclick: () => askDelete(f.ids).catch(fail) }, '🗑'),
+        !picking && h('button', { class: 'more', 'aria-label': f.name + ' 폴더 메뉴', onclick: () => folderMenu([...state.path, f.name]) }, '⋯')));
   }
 
   function render() {
@@ -95,11 +124,22 @@
       const names = new Map();
       scope.filter(it => it.path.length > state.path.length).forEach(it => {
         const n = it.path[state.path.length];
-        names.set(n, (names.get(n) || 0) + 1);
+        const f = names.get(n) || names.set(n, { name: n, size: 0, ids: [] }).get(n);
+        f.size += it.size;
+        f.ids.push(it.id);
       });
-      folders = [...names].map(([name, count]) => ({ name, count })).sort(byName);
+      folders = [...names.values()].sort(order());
     }
-    list.sort(byName);
+    list.sort(order());
+
+    // 지금 보이는 것(폴더 안 포함)만 골라 둔다. 안 보이는 것이 함께 지워지지 않게.
+    shownIds = (q ? list : scope).map(it => it.id);
+    if (state.picked && !all.length) state.picked = null;
+    if (state.picked) {
+      const seen = new Set(shownIds);
+      for (const id of state.picked) if (!seen.has(id)) state.picked.delete(id);
+    }
+    const picking = !!state.picked;
 
     $('crumbs').replaceChildren(...(state.path.length ? ['서재', ...state.path].flatMap((p, i) => [
       i ? h('span', {}, '›') : null,
@@ -108,20 +148,25 @@
 
     const recent = !state.path.length && !q ? all.filter(it => passes(it) && percent(it) > 0 && percent(it) < 1)
       .sort((a, b) => state.progress[b.id].at - state.progress[a.id].at).slice(0, 6) : [];
-    $('recent').hidden = !recent.length;
+    $('recent').hidden = picking || !recent.length;
     $('recent-list').replaceChildren(...recent.map(it => card(it)));
 
-    const enter = name => { state.path = [...state.path, name]; render(); $('library').scrollTop = 0; };
+    $('listbar').hidden = !all.length;
+    $('sort').value = bySize ? 'size' : 'name';
+    $('select').textContent = picking ? '선택 끝내기' : '선택';
+    $('wipe').hidden = picking;
+    $('selbar').hidden = !picking;
+    $('library').classList.toggle('picking', picking);
+    if (picking) {
+      const chosen = all.filter(it => state.picked.has(it.id));
+      $('sel-count').textContent = `${chosen.length}개 선택` + (chosen.length ? ` · ${fmt(chosen.reduce((s, x) => s + x.size, 0))}` : '');
+      $('sel-delete').disabled = !chosen.length;
+      $('sel-all').textContent = shownIds.length && chosen.length === shownIds.length ? '모두 해제' : '전체 선택';
+    }
     $('grid').classList.toggle('list', asList);
     $('view').textContent = asList ? '카드' : '목록';
     $('view').setAttribute('aria-label', asList ? '카드로 보기' : '목록으로 보기');
-    $('grid').replaceChildren(
-      ...folders.map(f => h('div', { class: 'card folder' + (asList ? ' line' : '') },
-        h('button', { class: 'cover', 'aria-label': f.name + ' 폴더 열기', onclick: () => enter(f.name) }, h('span', { class: 'ph' }, '📁')),
-        h('div', { class: 'info' },
-          h('div', { class: 'txt', onclick: () => enter(f.name) }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, f.count + '개')),
-          h('button', { class: 'more', 'aria-label': f.name + ' 폴더 메뉴', onclick: () => folderMenu([...state.path, f.name]) }, '⋯')))),
-      ...list.map(it => card(it, asList)));
+    $('grid').replaceChildren(...folders.map(folderCard), ...list.map(it => card(it, asList, picking)));
 
     $('empty').hidden = !!(folders.length || list.length);
     $('empty-text').textContent = all.length ? '여기에는 해당하는 것이 없어요' : 'ZIP, 폴더, 동영상을 넣어 보세요';
@@ -238,10 +283,7 @@
       Cloud.on && it.local && !it.cloud && ['클라우드에 올리기', () => queueUpload(id)],
       it.cloud && !it.local && ['기기에 저장 (오프라인 보기)', () => queueDownload(id)],
       ['이름 바꾸기', () => rename(id)],
-      it.local && it.cloud && ['기기에서만 지우기', () => removeLocal(id, `'${it.name}'을 이 기기에서 지울까요? 클라우드에는 남아요.`)],
-      it.local && it.cloud && ['클라우드에서만 지우기', () => removeCloud(id, `'${it.name}'을 클라우드에서 지울까요? 이 기기에는 남아요.`), true],
-      it.local && !it.cloud && ['삭제', () => removeLocal(id, `'${it.name}'을 지울까요? 앱에 저장한 것만 지워지고 PC의 원본 파일은 그대로예요.`), true],
-      !it.local && it.cloud && ['클라우드에서 삭제', () => removeCloud(id, `'${it.name}'을 클라우드에서 지울까요? 기기에 저장돼 있지 않아서 앱에서는 되살릴 수 없어요.`), true]
+      ['삭제', () => askDelete([id]), true]
     ]);
   }
 
@@ -250,7 +292,8 @@
     const up = inside.filter(it => it.local && !it.cloud), down = inside.filter(it => it.cloud && !it.local);
     sheet(path[path.length - 1], [
       Cloud.on && up.length && [`폴더 안 ${up.length}개 클라우드에 올리기`, () => up.forEach(it => queueUpload(it.id))],
-      down.length && [`폴더 안 ${down.length}개 기기에 저장`, () => down.forEach(it => queueDownload(it.id))]
+      down.length && [`폴더 안 ${down.length}개 기기에 저장`, () => down.forEach(it => queueDownload(it.id))],
+      inside.length && [`폴더 안 ${inside.length}개 삭제`, () => askDelete(inside.map(it => it.id)), true]
     ]);
   }
 
@@ -271,27 +314,105 @@
     render();
   }
 
-  async function removeLocal(id, question) {
-    if (!confirm(question)) return;
-    await Store.remove(id);
-    state.local.delete(id);
-    state.locked.delete(id);
-    render();
-    autoUpload();
+  // ---------- 삭제 ----------
+  const gone = new Set();   // 지운 것. 진행 중이던 올리기·내려받기가 되살리지 않게 한다.
+  let deleting = false;
+  const sum = (list, side) => fmt(list.reduce((s, x) => s + x[side].size, 0));
+
+  // 지우기 전에 어디에서 지울지 고르게 한다. ids가 없으면 서재의 전부.
+  async function askDelete(ids) {
+    if (deleting) return;
+    // 다른 기기에서 올린 것까지 세려고 목록을 새로 읽는다.
+    if (Cloud.on && navigator.onLine) {
+      try { state.cloud = (await Cloud.readIndex()).items; await Store.set('cloudIndex', state.cloud); render(); } catch (_) {}
+    }
+    const targets = ids ? items().filter(x => ids.includes(x.id)) : items();
+    if (!targets.length) return toast('지울 것이 없어요');
+    const online = Cloud.on && navigator.onLine;
+    const local = targets.filter(x => x.local), cloud = targets.filter(x => x.cloud);
+    const options = [];
+    if (local.length) options.push(['device', `이 기기에서만 · ${local.length}개, ${sum(local, 'local')}`]);
+    if (cloud.length && online) options.push(['cloud', `클라우드에서만 · ${cloud.length}개, ${sum(cloud, 'cloud')}`]);
+    if (local.length && cloud.length && online) options.push(['both', `기기와 클라우드 모두 · ${targets.length}개`]);
+    if (!options.length) return toast('클라우드의 것은 인터넷이 연결돼야 지울 수 있어요', 6000);
+
+    const note = where => {
+      if (where === 'device') {
+        const only = local.filter(x => !x.cloud).length;
+        return (cloud.length ? '클라우드에 있는 것은 남아요. ' : '') + (only ? (Cloud.on ? `클라우드에 없는 ${only}개는 앱에서 완전히 사라져요. ` : '앱에서 완전히 사라져요. ') : '') + 'PC에 있는 원본 파일은 건드리지 않아요.';
+      }
+      if (where === 'cloud') {
+        const only = cloud.filter(x => !x.local).length;
+        return '다른 기기에서도 클라우드에서 사라져요. ' + (only ? `이 기기에 저장하지 않은 ${only}개는 되살릴 수 없어요.` : '이 기기에 저장된 것은 남아요.');
+      }
+      if (where === 'both') return '앱과 클라우드에서 완전히 사라지고 되살릴 수 없어요. PC에 있는 원본 파일은 건드리지 않아요.';
+      return '어디에서 지울지 골라 주세요.';
+    };
+    // 고를 곳이 둘 이상이면 미리 골라 두지 않는다.
+    let where = options.length === 1 ? options[0][0] : null;
+    const update = () => {
+      $('del-note').textContent = note(where) + (cloud.length && !online ? ' 클라우드의 것은 인터넷이 연결돼야 지울 수 있어요.' : '');
+      $('del-yes').disabled = !where;
+    };
+    const d = $('del');
+    $('del-title').textContent = !ids ? `전체 삭제 · ${targets.length}개` : targets.length === 1 ? `'${targets[0].name}' 삭제` : `${targets.length}개 삭제`;
+    $('del-where').replaceChildren(...options.map(([value, label]) => h('label', { class: 'check' },
+      h('input', { type: 'radio', name: 'where', value, checked: value === where, onchange: () => { where = value; update(); } }), label)));
+    update();
+    $('del-no').onclick = () => d.close();
+    $('del-yes').onclick = () => {
+      d.close();
+      const place = { device: '이 기기에서', cloud: '클라우드에서', both: '기기와 클라우드에서' }[where];
+      if (!ids && !confirm(`정말 ${place} ${targets.length}개를 전부 지울까요?`)) return;
+      erase(targets, where).catch(fail);
+    };
+    d.showModal();
   }
 
-  async function removeCloud(id, question) {
-    const it = find(id);
-    if (!Cloud.on) return toast('클라우드를 연결한 뒤에 지울 수 있어요');
-    if (!confirm(question)) return;
-    if (it.local) await patch(id, { noAuto: 'removed' });
-    await Cloud.remove(it.cloud.key);
-    await Cloud.remove(`kura/fp/${id}.json`).catch(() => {});
-    state.cloud = (await Cloud.updateIndex(list => list.filter(x => x.id !== id))).items;
-    await Store.set('cloudIndex', state.cloud);
-    render();
-    // 공간이 생겼으니 잠겼던 것을 다시 올려 본다.
-    autoUpload();
+  async function erase(targets, where) {
+    deleting = true;
+    const cloud = where === 'device' ? [] : targets.filter(x => x.cloud);
+    let local = where === 'cloud' ? [] : targets.filter(x => x.local);
+    targets.filter(x => where !== 'cloud' || !x.local).forEach(x => gone.add(x.id));
+    const failed = new Set(), removed = [];
+    try {
+      // 클라우드에서만 지울 때는 다시 자동으로 올라가지 않게 먼저 표시한다.
+      if (where === 'cloud') for (const x of cloud) if (x.local) await patch(x.id, { noAuto: 'removed' });
+      let next = 0, count = 0;
+      await Promise.all([0, 1, 2, 3].map(async () => {
+        while (next < cloud.length) {
+          const x = cloud[next++];
+          try {
+            await Cloud.remove(x.cloud.key);
+            removed.push(x.id);
+            await Cloud.remove(`kura/fp/${x.id}.json`).catch(() => {});
+          } catch (_) { failed.add(x.id); }
+          toast(`클라우드에서 지우는 중 ${++count}/${cloud.length}`, 0);
+        }
+      }));
+      if (removed.length) {
+        const out = new Set(removed);
+        state.cloud = (await Cloud.updateIndex(list => list.filter(x => !out.has(x.id)))).items;
+        await Store.set('cloudIndex', state.cloud);
+      }
+      // 클라우드에서 못 지운 것은 기기에도 남긴다.
+      local = local.filter(x => !failed.has(x.id));
+      for (const x of local) {
+        await Store.remove(x.id);
+        state.local.delete(x.id);
+        state.locked.delete(x.id);
+      }
+      const done = targets.length - failed.size;
+      if (failed.size) toast((done ? `${done}개 지웠고 ${failed.size}개는` : `${failed.size}개를`) + ' 클라우드에서 지우지 못했어요. 다시 해 주세요', 8000);
+      else toast(`${done}개 지웠어요`);
+      state.picked = null;
+    } finally {
+      deleting = false;
+      for (const x of targets) if (state.local.has(x.id) || failed.has(x.id)) gone.delete(x.id);
+      render();
+      // 공간이 생겼으니 잠겼던 것을 다시 올려 본다.
+      autoUpload();
+    }
   }
 
   // ---------- 중복 확인 ----------
@@ -395,7 +516,7 @@
     const name = find(id)?.name;
     job('up' + id, `'${name}' 올리기`, async progress => {
       const it = find(id);
-      if (!it?.local || it.cloud) return;
+      if (!it?.local || it.cloud || gone.has(id)) return;
       const l = it.local;
       // 다른 기기에서 올린 것까지 보려고 목록을 새로 읽는다.
       state.cloud = (await Cloud.readIndex()).items;
@@ -426,6 +547,8 @@
         warned.add(id);
         return warnFull([[l.name, blob.size, x.full]]);
       }
+      // 올리는 동안 지운 것은 클라우드에 남기지 않는다.
+      if (gone.has(id)) return Cloud.remove(key);
       await Cloud.writePrint(id, print).catch(() => {});
       const entry = { id, name: l.name, kind: l.kind, path: l.path, size: blob.size, pages: l.pages, thumb: l.thumb, addedAt: l.addedAt, ext: e, key };
       state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), entry])).items;
@@ -439,12 +562,14 @@
   }
 
   function queueDownload(id) {
+    gone.delete(id);
     const name = find(id)?.name;
     job('down' + id, `'${name}' 저장`, async progress => {
       const it = find(id);
       if (!it?.cloud || it.local) return;
       const c = it.cloud;
       const data = await Cloud.download(c.key, c.size, progress);
+      if (gone.has(id)) return;
       const blob = new Blob([data], { type: MIME[c.ext] });
       const rec = { id, name: c.name, kind: c.kind, path: c.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video', synced: bucketId() };
       await save(rec, [blob]);
@@ -704,7 +829,7 @@
     gauges();
   }
   async function sync(loud) {
-    if (!Cloud.on) return;
+    if (!Cloud.on || deleting) return;
     try {
       const [idx, prog] = await Promise.all([Cloud.readIndex(), Cloud.readProgress()]);
       state.cloud = idx.items;
@@ -879,6 +1004,20 @@
     };
     $('refresh').onclick = () => Cloud.on ? sync(true) : openSettings();
     $('gear').onclick = openSettings;
+    $('sort').onchange = e => {
+      bySize = e.target.value === 'size';
+      try { localStorage.setItem('kura:sort', e.target.value); } catch (_) {}
+      e.target.blur();
+      render();
+    };
+    $('select').onclick = () => { state.picked = state.picked ? null : new Set(); render(); };
+    $('sel-cancel').onclick = () => { state.picked = null; render(); };
+    $('sel-all').onclick = () => {
+      state.picked = new Set(state.picked.size === shownIds.length ? [] : shownIds);
+      render();
+    };
+    $('sel-delete').onclick = () => askDelete([...state.picked]).catch(fail);
+    $('wipe').onclick = () => askDelete(null).catch(fail);
     $('view').onclick = () => {
       asList = !asList;
       try { localStorage.setItem('kura:list', asList ? '1' : '0'); } catch (_) {}
