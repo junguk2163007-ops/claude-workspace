@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 7;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 8;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -271,6 +271,10 @@
     d.replaceChildren(h('h2', {}, title),
       ...actions.filter(Boolean).map(([label, fn, danger]) => h('button', { class: danger ? 'danger' : '', onclick: () => { d.close(); Promise.resolve().then(fn).catch(fail); } }, label)),
       h('button', { class: 'cancel', onclick: () => d.close() }, '닫기'));
+    // 바깥을 눌러 닫기: 탭을 꾹 누르다 뜬 창이 손을 떼는 순간 닫히지 않게, 창이 뜬 뒤 바깥에서 누른 것만 받는다.
+    let downOutside = false;
+    d.onpointerdown = e => { downOutside = e.target === d; };
+    d.onclick = e => { if (downOutside && e.target === d) d.close(); };
     d.showModal();
   }
 
@@ -915,23 +919,43 @@
   function renderTabs() {
     $('tabs').replaceChildren(
       h('button', { class: current === 'lib' ? 'on' : '', onclick: () => show('lib') }, '서재'),
-      // 지금 보고 있는 탭에는 지우는 ×가 붙는다.
-      ...tabs.map(t => {
-        const on = current === t.id;
-        const open = h('button', { class: on ? 'on' : '', onclick: () => { if (outside(t)) openOutside(t); show(t.id); } }, t.name + (outside(t) ? ' ↗' : ''));
-        return on ? h('span', { class: 'tab' }, open, h('button', { class: 'x', 'aria-label': t.name + ' 탭 삭제', onclick: () => removeTab(t) }, '×')) : open;
-      }),
+      ...tabs.map(tabButton),
       h('button', { class: 'add', 'aria-label': '사이트 탭 추가', onclick: () => editTab(null) }, '＋'));
-    $('tabs').querySelector('.tab')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    $('tabs').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // 짧게 누르면 열리고, 꾹 누르면(마우스는 우클릭도) 지우기를 묻는다.
+  function tabButton(t) {
+    let timer = 0, held = false, x = 0, y = 0;
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    const ask = () => {
+      stop();
+      if (held) return;
+      held = true;
+      sheet(`'${t.name}' 탭을 지울까요? (${new URL(t.url).host})`, [['삭제', () => removeTab(t), true]]);
+    };
+    const b = h('button', { class: current === t.id ? 'on' : '', title: '꾹 누르거나 우클릭하면 삭제' }, t.name + (outside(t) ? ' ↗' : ''));
+    b.onpointerdown = e => { stop(); held = false; if (e.button !== 0) return; x = e.clientX; y = e.clientY; timer = setTimeout(ask, 600); };
+    b.onpointermove = e => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
+    b.oncontextmenu = e => { e.preventDefault(); ask(); };
+    // 꾹 누른 뒤에 따라오는 클릭으로는 사이트를 열지 않는다(키보드는 detail 0).
+    b.onclick = e => {
+      const skip = held && e.detail > 0;
+      held = false;
+      if (skip) return;
+      if (outside(t)) openOutside(t);
+      show(t.id);
+    };
+    return b;
   }
 
   function removeTab(t) {
-    if (!t || !confirm(`'${t.name}' 탭을 지울까요? (${new URL(t.url).host})`)) return;
     tabs = tabs.filter(x => x.id !== t.id);
     saveTabs();
     dropFrame(t.id);
     if ($('tabdlg').open) $('tabdlg').close();
-    show('lib');
+    show(current);
   }
 
   function show(id) {
@@ -1044,14 +1068,12 @@
     $('s-copy').onclick = () => navigator.clipboard.writeText(corsJson()).then(() => { $('s-copy').textContent = '복사했어요'; }, () => { $('s-copy').textContent = '길게 눌러 복사하세요'; });
     $('t-form').onsubmit = submitTab;
     $('t-cancel').onclick = () => $('tabdlg').close();
-    $('t-del').onclick = () => removeTab(editing);
+    $('t-del').onclick = () => { if (confirm(`'${editing.name}' 탭을 지울까요?`)) removeTab(editing); };
     const tab = () => tabs.find(x => x.id === current);
-    $('site-del').onclick = () => removeTab(tab());
     $('site-open').onclick = () => openOutside(tab());
     $('site-open2').onclick = () => openOutside(tab());
     $('site-edit').onclick = () => editTab(tab());
     $('site-reload').onclick = () => { const f = frames.get(current); if (f) f.src = tab().url; };
-    $('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').close(); };
     addEventListener('beforeunload', e => { if (active) e.preventDefault(); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') pushProgress().catch(() => {});
