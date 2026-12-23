@@ -278,6 +278,7 @@
     const release = () => { clearTimeout(press); li.classList.remove('press'); };
     li.onpointerdown = e => {
       held = false; touch = e.pointerType === 'touch';
+      if (!trash && it.type === 'file' && isMedia(it)) Preview.sign(it).catch(() => {});
       if (!touch || e.target.closest('input,button')) return;
       const x = e.clientX, y = e.clientY;
       li.classList.add('press');
@@ -638,31 +639,56 @@
   }
 
   // ---------- 미리보기 ----------
+  const isMedia = it => ['image', 'video'].includes(kindOf(it.name));
   const Preview = (() => {
-    let item = null, turn = 0;
-    const box = () => $('pv-body');
+    let item = null, turn = 0, full = false;
+    const box = () => $('pv-body'), dlg = $('preview'), stage = $('pv-stage');
+    // 누르는 순간 바로 재생되게 사진·영상 주소는 미리 서명해 둔다.
+    const ready = new Map(), keyOf = it => it.id + '|' + it.time;
+    async function sign(it) {
+      const url = await S3.url(need(it.s), it.key, { type: mimeOf(it.name) });
+      ready.set(keyOf(it), { url, at: Date.now() });
+      return url;
+    }
+    const signed = it => { const c = ready.get(keyOf(it)); return c && Date.now() - c.at < 6 * 3600e3 ? c.url : null; };
+    // 사진·영상을 보는 중이면 사진·영상끼리만 넘긴다.
+    const siblings = () => shown.filter(i => i.type === 'file' && (!isMedia(item) || isMedia(i)));
+    const say = text => box().replaceChildren(el('p', { textContent: text }));
+    function media(it, src) {
+      const video = kindOf(it.name) === 'video';
+      // 아이폰은 playsInline을 끄면 영상이 기본 전체화면 재생기로 열린다.
+      const node = video ? el('video', { src, controls: true, autoplay: true, playsInline: !!stage.requestFullscreen }) : el('img', { src, alt: it.name });
+      node.onerror = () => say('이 기기에서는 열 수 없는 형식이에요. 내려받아서 열어 주세요');
+      box().replaceChildren(node);
+      if (video) node.play().catch(() => {});
+      const list = siblings(), i = list.findIndex(x => x.id === it.id);
+      if (i >= 0) for (const d of [1, -1]) { const x = list[(i + d + list.length) % list.length]; if (isMedia(x) && !signed(x)) sign(x).catch(() => {}); }
+    }
     async function open(it) {
       item = it;
-      const mine = ++turn, kind = kindOf(it.name);
-      if (!$('preview').open) $('preview').showModal();
+      const mine = ++turn, kind = kindOf(it.name), big = isMedia(it);
+      if (!dlg.open) { dlg.showModal(); history.pushState({ pv: 1 }, ''); }
+      dlg.classList.toggle('media', big); dlg.classList.remove('bare');
+      // 전체화면은 누른 직후에만 허락되니 기다리기 전에 청한다. 이 기능이 없는 아이폰은 화면을 꽉 채운다.
+      if (big && !document.fullscreenElement) stage.requestFullscreen?.().catch(() => {});
       $('pv-name').textContent = it.name;
       $('pv-share').hidden = !navigator.canShare || it.size > 300e6;
       $('pv-share').textContent = '공유';
       $('pv-share').onclick = () => prepare(it);
-      box().replaceChildren(el('p', { textContent: '불러오는 중…' }));
+      if (big && signed(it)) return media(it, signed(it));
+      say('불러오는 중…');
       try {
         let node;
-        const src = await S3.url(need(it.s), it.key, { type: mimeOf(it.name) });
-        if (kind === 'image') node = el('img', { src, alt: it.name });
-        else if (kind === 'video') node = el('video', { src, controls: true, playsInline: true, autoplay: true });
-        else if (kind === 'audio') node = el('audio', { src, controls: true, autoplay: true });
+        const src = await sign(it);
+        if (mine !== turn) return;
+        if (big) return media(it, src);
+        if (kind === 'audio') node = el('audio', { src, controls: true, autoplay: true });
         else if (kind === 'pdf') node = el('div', { className: 'pdf' }, el('a', { href: src, target: '_blank', rel: 'noopener', textContent: '새 창에서 열기' }), el('iframe', { src, title: it.name }));
         else if (kind === 'text' && it.size <= 1e6) node = el('pre', { textContent: await (await S3.get(need(it.s), it.key)).text() });
         else node = el('p', { textContent: `이 형식은 미리보기가 안 돼요 (${fmtSize(it.size)}). 내려받아서 열어 주세요` });
         if (mine !== turn) return;
-        if (node.tagName === 'IMG' || node.tagName === 'VIDEO') node.onerror = () => box().replaceChildren(el('p', { textContent: '이 기기에서는 열 수 없는 형식이에요. 내려받아서 열어 주세요' }));
         box().replaceChildren(node);
-      } catch (e) { if (mine === turn) box().replaceChildren(el('p', { textContent: e.message })); }
+      } catch (e) { if (mine === turn) say(e.message); }
     }
     // 아이폰은 누른 직후에만 공유창이 열려서, 받아 두고 한 번 더 누르게 한다.
     async function prepare(it) {
@@ -677,16 +703,28 @@
       } catch (e) { b.textContent = '공유'; b.onclick = () => prepare(it); toast(e.message); }
     }
     function step(d) {
-      const list = shown.filter(i => i.type === 'file'), i = list.findIndex(x => x.id === item?.id);
+      const list = siblings(), i = list.findIndex(x => x.id === item?.id);
       if (i >= 0 && list.length > 1) open(list[(i + d + list.length) % list.length]);
     }
-    $('pv-close').onclick = () => $('preview').close();
-    $('preview').addEventListener('close', () => { turn++; box().replaceChildren(); });
+    $('pv-close').onclick = () => dlg.close();
+    dlg.addEventListener('close', () => {
+      turn++; box().replaceChildren(); full = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      if (history.state?.pv) history.back();
+    });
+    // 브라우저 뒤로 가기는 앱을 벗어나지 않고 미리보기만 닫는다.
+    addEventListener('popstate', () => { if (dlg.open) dlg.close(); });
+    // Esc로 전체화면을 빠져나오면 미리보기도 함께 닫는다.
+    document.addEventListener('fullscreenchange', () => {
+      if (document.fullscreenElement === stage) { full = true; if (!dlg.open) document.exitFullscreen().catch(() => {}); }
+      else if (!document.fullscreenElement && full) { full = false; if (dlg.open) dlg.close(); }
+    });
+    box().addEventListener('click', e => { if (e.target.tagName === 'IMG') dlg.classList.toggle('bare'); });
     $('pv-prev').onclick = () => step(-1);
     $('pv-next').onclick = () => step(1);
     $('pv-down').onclick = () => download([item]);
-    $('preview').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
-    return { open };
+    dlg.addEventListener('keydown', e => { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+    return { open, sign };
   })();
 
   // ---------- 연결 ----------
@@ -795,9 +833,20 @@
       if (start.pull > 55) refresh().then(() => toast('새로 고쳤어요')).catch(err => toast(err.message));
       ptr.style.height = '0px'; ptr.style.opacity = 0; start = null;
     }, { passive: true });
-    let sx = null;
-    $('pv-body').addEventListener('touchstart', e => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
-    $('pv-body').addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 70) $(dx < 0 ? 'pv-next' : 'pv-prev').click(); sx = null; }, { passive: true });
+    let sx = null, sy = 0;
+    $('pv-body').addEventListener('touchstart', e => {
+      const t = e.touches[0], zoomed = (window.visualViewport?.scale || 1) > 1.05;
+      const bar = e.target.tagName === 'VIDEO' && t.clientY > e.target.getBoundingClientRect().bottom - 80; // 재생 막대
+      sx = e.touches.length === 1 && !zoomed && !bar ? t.clientX : null; sy = t.clientY;
+    }, { passive: true });
+    // 좌우로 밀면 다음·이전, 사진·영상은 아래로 밀거나 왼쪽 끝에서 밀면 닫힌다.
+    $('pv-body').addEventListener('touchend', e => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy, big = $('preview').classList.contains('media');
+      if (big && ((dy > 90 && dy > Math.abs(dx) * 1.5) || (sx < 28 && dx > 70 && Math.abs(dy) < 60))) $('pv-close').click();
+      else if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)) $(dx < 0 ? 'pv-next' : 'pv-prev').click();
+      sx = null;
+    }, { passive: true });
 
     // PC 단축키
     addEventListener('keydown', e => {
