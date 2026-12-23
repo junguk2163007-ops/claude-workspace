@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 9;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 10;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -641,6 +641,11 @@
           folders.get(k).files.push(x.file);
         }
       }
+    }
+    // 낱장 이미지와 하위 폴더(또는 ZIP·동영상)가 함께 든 폴더는 낱장 묶음도 그 폴더 안에 둔다. 밖에 두면 같은 이름의 권과 폴더가 나란히 생긴다.
+    for (const f of folders.values()) {
+      const dir = [...f.path, f.name];
+      if ([...tasks, ...folders.values()].some(t => t !== f && dir.every((d, i) => t.path[i] === d))) f.path = dir;
     }
     tasks.push(...folders.values());
     if (loose.length) {
