@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.backblazeb2.com https://*.r2.cloudflarestorage.com https://*.storage.dev https://*.tigris.dev https://*.filebase.io https://*.filebase.com; img-src 'self' https://*.backblazeb2.com https://*.r2.cloudflarestorage.com https://*.storage.dev https://*.tigris.dev https://*.filebase.io https://*.filebase.com blob: data:; media-src https://*.backblazeb2.com https://*.r2.cloudflarestorage.com https://*.storage.dev https://*.tigris.dev https://*.filebase.io https://*.filebase.com blob:; frame-src https://*.backblazeb2.com https://*.r2.cloudflarestorage.com https://*.storage.dev https://*.tigris.dev https://*.filebase.io https://*.filebase.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Poolbox">
+<title>Poolbox</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3)" href="icons/splash-1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3)" href="icons/splash-1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)" href="icons/splash-1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)" href="icons/splash-1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)" href="icons/splash-1170x2532.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="connect" hidden>
+  <img src="icons/icon-192.png" alt="" width="72" height="72">
+  <h1>Poolbox</h1>
+  <p>여러 무료 저장소를 한 상자에 모아 쓰는 내 파일함. 회사마다 하나씩 붙여요.</p>
+  <button type="button" id="connect-back">← 내 파일로</button>
+  <button type="button" id="qr-scan" class="primary">QR로 연결 (아이폰)</button>
+  <label for="code">연결 코드</label>
+  <textarea id="code" rows="2" placeholder="PB1:…" autocomplete="off" spellcheck="false"></textarea>
+  <button type="button" id="code-go" class="primary">연결</button>
+  <p id="connect-msg" role="status"></p>
+  <details>
+    <summary>Backblaze B2 붙이기 (무료 10GB)</summary>
+    <ol>
+      <li><a href="https://www.backblaze.com/sign-up/cloud-storage-v2" target="_blank" rel="noopener">Backblaze B2 가입</a> (카드 없이 가능)</li>
+      <li>왼쪽 메뉴 <b>Application Keys</b> → <b>Generate New Master Application Key</b></li>
+      <li>윈도우 시작 메뉴에서 <b>PowerShell</b> 열기</li>
+      <li>아래 버튼으로 복사해 붙여넣고 Enter, 두 값을 차례로 입력</li>
+      <li>"완료"가 나오면 위 연결 코드 칸에 Ctrl+V → 연결</li>
+    </ol>
+    <button type="button" id="copy-ps">설정 명령 복사</button>
+    <p class="hint">명령은 비공개 버킷 하나, 이 사이트 접속 허용, 그 버킷만 쓰는 키를 만들어요. Master Key는 Backblaze에만 보내고 저장하지 않아요. <a href="setup-b2.ps1" target="_blank">명령 내용 보기</a></p>
+  </details>
+  <details>
+    <summary>Cloudflare R2 붙이기 (무료 10GB)</summary>
+    <ol>
+      <li>Cloudflare 대시보드 <b>R2</b> → 버킷 만들기</li>
+      <li>그 버킷의 <b>Settings</b> → <b>CORS Policy</b> → <b>JSON</b> 칸에 아래 내용을 붙여넣고 저장</li>
+      <li>R2 첫 화면의 <b>API Tokens</b> 관리 → 권한 <b>Object Read &amp; Write</b>, 방금 그 버킷만 고르고 만들기</li>
+      <li>아래 "직접 입력"에 S3 Endpoint, 버킷, Access Key ID, Secret Access Key를 넣기</li>
+    </ol>
+    <button type="button" id="copy-cors">CORS 내용 복사</button>
+    <p class="hint">R2는 무료 한도를 넘으면 요금이 나갈 수 있어요. 같은 계정을 다른 앱(Kura)도 쓰면 한도 칸을 낮춰 주세요.</p>
+  </details>
+  <details>
+    <summary>직접 입력 (R2 · Tigris · Filebase · B2)</summary>
+    <form id="manual">
+      <input name="endpoint" placeholder="S3 Endpoint 주소" autocomplete="off">
+      <input name="bucket" placeholder="버킷 이름" autocomplete="off">
+      <input name="keyId" placeholder="Access Key ID (keyID)" autocomplete="off">
+      <input name="appKey" type="password" placeholder="Secret Access Key (applicationKey)" autocomplete="off">
+      <input name="limitGB" type="number" min="0.1" step="0.1" placeholder="한도 GB (비우면 무료 용량)">
+      <button class="primary">연결</button>
+    </form>
+    <p class="hint">Tigris·Filebase(각 무료 5GB)는 연결 전에 한 번, 칸을 채운 채 아래 명령을 복사해 PowerShell에서 실행해 주세요.</p>
+    <button type="button" id="copy-cmd">접속 허용 명령 복사 (Tigris·Filebase)</button>
+  </details>
+  <textarea id="ps-text" rows="6" readonly hidden></textarea>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <img class="logo" src="icons/icon-192.png" alt="" width="32" height="32"><span class="brand">Poolbox</span>
+    <button type="button" id="back" aria-label="뒤로">‹</button>
+    <h1 id="title">내 파일</h1>
+    <input id="search" type="search" placeholder="파일 검색" aria-label="파일 검색" enterkeyhint="search">
+    <button type="button" id="select-mode">선택</button>
+    <button type="button" id="sync" class="round" title="새로 고침">⟳</button>
+    <button type="button" id="gear" class="round" title="설정">⚙︎</button>
+  </header>
+  <nav>
+    <button type="button" data-view="files">내 파일</button>
+    <button type="button" data-view="trash">휴지통</button>
+    <div id="usage" class="usage"></div>
+  </nav>
+  <section id="main">
+    <div id="ptr" aria-hidden="true">⟳</div>
+    <div id="crumbs"></div>
+    <div class="toolbar">
+      <div id="tools">
+        <button type="button" id="add" class="primary">＋ 올리기</button>
+        <button type="button" id="add-dir">폴더 올리기</button>
+        <button type="button" id="mkdir">새 폴더</button>
+        <select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="date">최신순</option><option value="size">크기순</option></select>
+      </div>
+      <button type="button" id="empty-trash" class="danger">휴지통 비우기</button>
+    </div>
+    <div id="selbar">
+      <span id="sel-count"></span>
+      <button type="button" id="sel-down">내려받기</button>
+      <button type="button" id="sel-move">이동</button>
+      <button type="button" id="sel-del" class="danger">삭제</button>
+      <button type="button" id="sel-none">해제</button>
+    </div>
+    <ul id="list"></ul>
+    <p id="empty"></p>
+  </section>
+  <div id="tabbar">
+    <button type="button" data-view="files"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>파일</button>
+    <button type="button" id="tab-add" class="plus"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>올리기</button>
+    <button type="button" data-view="trash"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>휴지통</button>
+    <button type="button" id="tab-gear"><svg viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg>설정</button>
+  </div>
+  <input type="file" id="pick" multiple hidden>
+  <input type="file" id="pick-dir" webkitdirectory hidden>
+</div>
+
+<div id="up" hidden>
+  <div><span id="up-name"></span><b id="up-pct"></b><button type="button" id="up-stop">중지</button></div>
+  <div class="bar"><i id="up-fill"></i></div>
+  <small>올리는 동안 앱을 켜 두세요</small>
+</div>
+<div id="drop" hidden>여기에 놓으면 올라가요</div>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="preview">
+  <div class="pv-head">
+    <span id="pv-name"></span>
+    <button type="button" id="pv-prev" title="이전">‹</button>
+    <button type="button" id="pv-next" title="다음">›</button>
+    <button type="button" id="pv-share">공유</button>
+    <button type="button" id="pv-down">내려받기</button>
+    <button type="button" id="pv-close" title="닫기">✕</button>
+  </div>
+  <div id="pv-body"></div>
+</dialog>
+
+<dialog id="sheet"><form id="sheet-body" method="dialog"></form></dialog>
+
+<dialog id="settings">
+  <h2>설정</h2>
+  <ul id="set-stores"></ul>
+  <button type="button" id="set-add">＋ 저장소 추가</button>
+  <button type="button" id="qr-show">아이폰 연결 QR 보기</button>
+  <div id="qr-box" hidden><canvas id="qr-canvas"></canvas><p class="hint">이 QR에는 모든 저장소의 키가 들어 있어요. 내 아이폰 앱으로만 찍고 캡처하지 마세요. 2분 뒤 사라져요.</p></div>
+  <button type="button" id="code-copy">연결 코드 복사</button>
+  <button type="button" id="set-old"></button>
+  <p class="hint">아이폰 설치: Safari에서 이 주소 열기 → 공유 → 홈 화면에 추가. PC 설치: Chrome·Edge 주소창의 설치 아이콘.</p>
+  <button type="button" id="set-close">닫기</button>
+</dialog>
+
+<dialog id="scan">
+  <video id="scan-video" playsinline muted></video>
+  <p id="scan-msg"></p>
+  <button type="button" id="scan-close">닫기</button>
+</dialog>
+
+<script src="vendor/qrcode.js"></script>
+<script src="js/s3.js"></script>
+<script src="js/zip.js"></script>
+<script src="js/pair.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
