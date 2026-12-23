@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 13;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 14;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -296,8 +296,9 @@
     gauges();
   }
 
-  // ---------- 자동 업로드와 10GB 잠금 ----------
+  // ---------- 자동 업로드와 용량 잠금 ----------
   const CAP = Cloud.LIMIT - 20e6;   // 목록·지문 파일 몫을 남긴다
+  const GB = `${Cloud.LIMIT / 1e9}GB`;
   const ONE = 4.9e9;                // 파일 하나로 올릴 수 있는 크기
   const bucketId = () => { const c = Cloud.config; return c ? c.endpoint + '/' + c.bucket : ''; };
 
@@ -307,7 +308,7 @@
     return [...state.local.values()].filter(l => !there.has(l.id) && !l.noAuto && !holding.has(l.id) && l.synced !== here).sort((a, b) => a.addedAt - b.addedAt);
   }
 
-  // 먼저 넣은 것부터 10GB 안에 들어가는 만큼 올리고, 넘치는 것은 잠근다.
+  // 먼저 넣은 것부터 한도 안에 들어가는 만큼 올리고, 넘치는 것은 잠근다.
   function plan() {
     const queue = [], locked = new Map();
     let total = state.used || 0;
@@ -332,8 +333,8 @@
   function warnFull(rows) {
     const d = $('full');
     if (!d.open) $('full-list').replaceChildren();
-    $('full-list').append(...rows.map(([name, size, why]) => h('li', {}, h('b', {}, name), ` (${fmt(size)}) · ${why === 'big' ? '파일 하나가 4.9GB를 넘어요' : '10GB를 넘어요'}`)));
-    $('full-used').textContent = `클라우드 사용량 ${fmt(state.used || 0)} / 10GB`;
+    $('full-list').append(...rows.map(([name, size, why]) => h('li', {}, h('b', {}, name), ` (${fmt(size)}) · ${why === 'big' ? '파일 하나가 4.9GB를 넘어요' : `${GB}를 넘어요`}`)));
+    $('full-used').textContent = `클라우드 사용량 ${fmt(state.used || 0)} / ${GB}`;
     if (!d.open) d.showModal();
   }
 
@@ -371,8 +372,8 @@
     if (!Cloud.on) { box.replaceChildren(h('button', { class: 'link', onclick: openSettings }, '클라우드 연결하기')); lockButtons(); return; }
     const used = state.used, stuck = state.locked.size;
     box.replaceChildren(
-      h('span', {}, used == null ? '클라우드 사용량 확인 중' : `클라우드 ${used ? fmt(used) : '0'} / 10GB`),
-      h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (used || 0) / Cloud.LIMIT * 100)}%`, class: used > 8e9 ? 'hot' : '' })),
+      h('span', {}, used == null ? '클라우드 사용량 확인 중' : `클라우드 ${used ? fmt(used) : '0'} / ${GB}`),
+      h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (used || 0) / Cloud.LIMIT * 100)}%`, class: used > Cloud.LIMIT * 0.8 ? 'hot' : '' })),
       stuck ? h('button', { class: 'link', onclick: () => warnFull([...state.locked].map(([id, why]) => { const l = state.local.get(id); return [l.name, l.size, why]; })) }, `🔒 ${stuck}개 못 올림`) : '',
       state.autoError ? h('button', { class: 'link', title: state.autoError, onclick: () => { state.autoError = ''; autoUpload(); } }, '⚠ 자동 업로드 멈춤 · 다시 시도') : '');
     lockButtons();
@@ -382,11 +383,11 @@
   function lockButtons() {
     const shut = full();
     for (const id of ['add', 'empty-add']) {
-      $(id).textContent = shut ? '🔒 10GB 가득 참' : '＋ 넣기';
+      $(id).textContent = shut ? `🔒 ${GB} 가득 참` : '＋ 넣기';
       $(id).classList.toggle('locked', shut);
     }
   }
-  const lockedWarning = () => toast('클라우드 10GB가 가득 차서 잠겼어요. 클라우드에서 지우면 다시 넣을 수 있어요', 6000);
+  const lockedWarning = () => toast(`클라우드 ${GB}가 가득 차서 잠겼어요. 클라우드에서 지우면 다시 넣을 수 있어요`, 6000);
 
   // ---------- 메뉴 ----------
   function sheet(title, actions) {
@@ -717,7 +718,7 @@
       // 지워질 기존 것의 자리는 빼고 계산한다.
       const now = plan();
       const freed = old.cloud ? old.cloud.size : now.queue.some(x => x.id === old.id) ? old.size : 0;
-      if (rec.size > ONE || now.total - freed + rec.size > CAP) throw new Error('10GB를 넘어서 바꾸지 못했어요. 기존 것은 그대로예요');
+      if (rec.size > ONE || now.total - freed + rec.size > CAP) throw new Error(`${GB}를 넘어서 바꾸지 못했어요. 기존 것은 그대로예요`);
     }
     const seen = state.progress[old.id];
     holding.add(rec.id);
@@ -800,8 +801,12 @@
       } else blob = await Store.blob(id, 0);
       const e = it.kind === 'book' ? 'zip' : l.ext;
       const key = `kura/items/${id}.${e}`;
+      // 옛 화면은 옛 한도로 올릴 수 있어서, 더 새 버전이 게시돼 있으면 올리지 않는다.
+      if (await newerPublished()) { $('update').hidden = false; throw new Error('새 버전이 나와서 올리지 않았어요. 새로고침해 주세요'); }
       try { await Cloud.upload(key, blob, MIME[e], progress); }
       catch (x) {
+        // 다른 곳의 업로드와 겹친 것이면 잠그지 않고 잠시 뒤 다시 해 본다.
+        if (x.busy) setTimeout(autoUpload, 60000 + Math.random() * 30000);
         if (!x.full) throw x;
         await refreshUsage();
         state.locked.set(id, x.full);
@@ -987,7 +992,7 @@
           dups.push([name, rec.thumb, other, found.hit, { rec, blobs, print, other }]);
           continue;
         }
-        // 클라우드 사용량 + 올라갈 차례를 기다리는 것 + 이것이 10GB를 넘으면 잠근다.
+        // 클라우드 사용량 + 올라갈 차례를 기다리는 것 + 이것이 한도를 넘으면 잠근다.
         if (Cloud.on && state.used != null) {
           const why = size > ONE ? 'big' : plan().total + size > CAP ? 'full' : '';
           if (why) { over.push([name, size, why]); continue; }
@@ -1429,12 +1434,15 @@
   }
 
   // 열어 둔 화면은 옛 버전 그대로라서, 게시된 버전이 더 높으면 새로고침하라고 알린다.
-  async function checkUpdate() {
-    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+  async function newerPublished() {
     try {
       const found = /kura-v(\d+)/.exec(await (await fetch('sw.js', { cache: 'no-cache' })).text());
-      if (found && Number(found[1]) > VERSION) $('update').hidden = false;
-    } catch (_) {}
+      return !!found && Number(found[1]) > VERSION;
+    } catch (_) { return false; }
+  }
+  async function checkUpdate() {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    if (await newerPublished()) $('update').hidden = false;
   }
 
   async function start() {

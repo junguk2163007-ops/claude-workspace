@@ -1,6 +1,6 @@
 // Cloudflare R2 (S3 호환) 연결. 키는 이 기기에만 저장하고, 요청마다 서명한 주소를 만든다.
 const Cloud = (() => {
-  const LIMIT = 10e9;          // 무료 보관 한도 10GB
+  const LIMIT = 9.5e9;         // 올리는 한도. 무료 보관은 10GB(계정의 모든 버킷 합산)이고, 결제가 안 나가게 여유를 둔다.
   const MARGIN = 20e6;         // 목록 파일 몫
   const KEY = 'kura:r2';
   const enc = new TextEncoder();
@@ -79,41 +79,96 @@ const Cloud = (() => {
   let chain = Promise.resolve();
   function locked(fn) { const p = chain.then(fn); chain = p.catch(() => {}); return p; }
   const readIndex = () => getJSON('kura/index.json', { v: 1, items: [] });
-  const updateIndex = fn => locked(async () => {
+
+  // 다른 기기와 동시에 목록을 고치면 한쪽 항목이 빠져서, 잠금 표시(빈 파일)를 남기고 혼자일 때만 고친다.
+  async function alone(work) {
+    for (let i = 0; i < 8; i++) {
+      const mine = `kura/lock/${Math.random().toString(36).slice(2, 10)}`;
+      try {
+        await send('PUT', mine, { headers: { 'content-type': 'text/plain' }, body: '' });
+        const files = await list('kura/lock/');
+        const now = files.find(f => f.key === mine)?.time || Date.now();
+        if (!files.some(f => f.key !== mine && f.key.startsWith('kura/lock/') && now - f.time < 60e3)) return await work();
+      } finally {
+        await send('DELETE', mine, { ok: [200, 204, 404] }).catch(() => {});
+      }
+      await new Promise(r => setTimeout(r, 200 + Math.random() * 600 * (i + 1)));
+    }
+    throw new Error('다른 기기가 목록을 고치는 중이에요. 잠시 뒤 다시 해 주세요');
+  }
+  const updateIndex = fn => locked(() => alone(async () => {
     const idx = await readIndex();
     idx.items = fn(idx.items);
     await putJSON('kura/index.json', idx);
     return idx;
-  });
+  }));
 
-  async function usage() {
-    let total = 0, token = null;
+  async function list(prefix) {
+    const files = [];
+    let token = null;
     do {
       const query = { 'list-type': '2' };
+      if (prefix) query.prefix = prefix;
       if (token) query['continuation-token'] = token;
       const xml = new DOMParser().parseFromString(await (await send('GET', '', { query, wait: 60000 })).text(), 'application/xml');
-      xml.querySelectorAll('Contents > Size').forEach(n => { total += Number(n.textContent); });
+      xml.querySelectorAll('Contents').forEach(n => files.push({
+        key: n.querySelector('Key')?.textContent || '',
+        size: Number(n.querySelector('Size')?.textContent) || 0,
+        time: Date.parse(n.querySelector('LastModified')?.textContent || '') || 0
+      }));
       token = xml.querySelector('IsTruncated')?.textContent === 'true' ? xml.querySelector('NextContinuationToken')?.textContent : null;
     } while (token);
-    return total;
+    return files;
+  }
+  const total = files => files.reduce((s, f) => s + f.size, 0);
+  const usage = async () => total(await list());
+
+  // 올리기 전에 '자리 예약'(빈 파일)을 먼저 남기고 나서 목록을 읽는다. 두 기기가 동시에 올려도
+  // 적어도 한쪽은 상대의 예약을 보게 된다. 이름: kura/pending/<바이트>~<올리는 파일>~<임의 값>
+  const PENDING = 'kura/pending/';
+  const STALE = 30 * 60e3;     // 올리는 동안은 5분마다 새로 쓰므로, 이보다 오래된 예약은 끊긴 것이다.
+  // 다른 곳에서 올리는 중인 크기. 시각은 방금 쓴 내 예약의 서버 시각을 기준으로 삼아 기기 시계와 무관하다.
+  function reserved(files, mine, name) {
+    const now = files.find(f => f.key === mine)?.time || Date.now();
+    const there = new Set(files.map(f => f.key)), seen = new Map();
+    for (const f of files) {
+      if (!f.key.startsWith(PENDING) || now - f.time > STALE) continue;
+      const [size, target] = f.key.slice(PENDING.length).split('~');
+      if (target !== name && !there.has('kura/items/' + target)) seen.set(target, Number(size) || 0);
+    }
+    return [...seen.values()].reduce((s, v) => s + v, 0);
   }
 
   async function upload(key, blob, type, onProgress) {
-    const used = await usage();
-    if (used + blob.size > LIMIT - MARGIN) {
-      throw Object.assign(new Error(`올리면 10GB를 넘어서 막았어요 (사용 ${(used / 1e9).toFixed(2)}GB + 파일 ${(blob.size / 1e9).toFixed(2)}GB)`), { full: 'full' });
+    const name = key.split('/').pop();
+    const mine = `${PENDING}${blob.size}~${name}~${Math.random().toString(36).slice(2, 8)}`;
+    const reserve = () => send('PUT', mine, { headers: { 'content-type': 'text/plain' }, body: '' });
+    let beat;
+    try {
+      await reserve();
+      const files = await list(), used = total(files);
+      if (used + blob.size > LIMIT - MARGIN) {
+        throw Object.assign(new Error(`올리면 ${LIMIT / 1e9}GB를 넘어서 막았어요 (사용 ${(used / 1e9).toFixed(2)}GB + 파일 ${(blob.size / 1e9).toFixed(2)}GB)`), { full: 'full' });
+      }
+      if (blob.size > 4.9e9) throw Object.assign(new Error('파일 하나는 4.9GB까지 올릴 수 있어요'), { full: 'big' });
+      if (used + reserved(files, mine, name) + blob.size > LIMIT - MARGIN) {
+        throw Object.assign(new Error(`다른 기기나 창에서 올리는 것까지 치면 ${LIMIT / 1e9}GB를 넘어서 잠시 멈췄어요`), { busy: true });
+      }
+      beat = setInterval(() => reserve().catch(() => {}), 5 * 60e3);
+      const url = await presign(cfg, 'PUT', key, {}, 6 * 3600);
+      await new Promise((res, rej) => {
+        const x = new XMLHttpRequest();
+        x.open('PUT', url);
+        x.setRequestHeader('content-type', type || 'application/octet-stream');
+        x.upload.onprogress = e => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
+        x.onload = () => (x.status === 200 ? res() : rej(new Error(explain(x.status))));
+        x.onerror = () => rej(new Error('업로드가 끊겼어요. 인터넷과 CORS 설정을 확인해 주세요'));
+        x.send(blob);
+      });
+    } finally {
+      clearInterval(beat);
+      await send('DELETE', mine, { ok: [200, 204, 404] }).catch(() => {});
     }
-    if (blob.size > 4.9e9) throw Object.assign(new Error('파일 하나는 4.9GB까지 올릴 수 있어요'), { full: 'big' });
-    const url = await presign(cfg, 'PUT', key, {}, 6 * 3600);
-    await new Promise((res, rej) => {
-      const x = new XMLHttpRequest();
-      x.open('PUT', url);
-      x.setRequestHeader('content-type', type || 'application/octet-stream');
-      x.upload.onprogress = e => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
-      x.onload = () => (x.status === 200 ? res() : rej(new Error(explain(x.status))));
-      x.onerror = () => rej(new Error('업로드가 끊겼어요. 인터넷과 CORS 설정을 확인해 주세요'));
-      x.send(blob);
-    });
   }
 
   async function download(key, size, onProgress) {
