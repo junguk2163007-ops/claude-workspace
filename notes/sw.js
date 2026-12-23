@@ -1,4 +1,4 @@
-const V='my-notes-v12';
+const V='my-notes-v13';
 const FILES=['./','index.html','manifest.webmanifest','firebase-config.js','vendor/jszip.min.js','vendor/marked.min.js','vendor/purify.min.js','vendor/firebase-app-compat.js','vendor/firebase-auth-compat.js','vendor/firebase-firestore-compat.js','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/favicon-32.png'];
 // 앱 파일은 네트워크 우선(새 버전 바로 반영), 오프라인일 때만 저장해 둔 사본을 씀
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});

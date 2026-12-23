@@ -72,7 +72,6 @@ body.dr #drawer{display:flex}
 .srch .x{width:32px;height:32px;display:grid;place-items:center}
 #notes{flex:1;overflow:auto;overscroll-behavior:contain}
 .it{display:block;width:100%;text-align:start;padding:12px 16px 12px 18px;border-bottom:1px solid var(--line);border-radius:0;position:relative}
-#notes>.it{content-visibility:auto;contain-intrinsic-size:auto 76px}body.reord #notes>.it{content-visibility:visible}
 .it:hover{background:var(--hov)}
 .it.on{background:var(--sel)}
 .it .t{display:flex;gap:6px;align-items:baseline;font-weight:600;font-size:15px}
@@ -647,7 +646,7 @@ function visible(){
  return a;
 }
 const PIN='<svg class="pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg>';
-let lastRows=[],LIMIT=200;
+let lastRows=[],LIMIT=60;
 const ROWS=new Map(),TX=new Map();let tagHtml='';
 function tx(n){const e=TX.get(n.id);if(e&&e[0]===n.c)return e;const v=[n.c,title(n.c),excerpt(n.c)];TX.set(n.id,v);return v}
 function patchRows(box,rows,html,moreHtml){
@@ -877,7 +876,7 @@ $('tagin').addEventListener('blur',e=>{if(e.target.value.trim()){addTag(e.target
 function setDrawer(open){document.body.classList.toggle('dr',open);if(innerWidth>=1100)LS.set('drawer',open)}
 $('menu').onclick=()=>setDrawer(!document.body.classList.contains('dr'));
 $('scrim').onclick=()=>setDrawer(false);
-function go(view,tag=null){LIMIT=200;document.body.classList.remove('reord');$('notes').scrollTop=0;S.view=view;S.tag=tag;S.sel=null;document.body.classList.remove('open');if(innerWidth<1100)setDrawer(false);renderList();renderEditor()}
+function go(view,tag=null){LIMIT=60;document.body.classList.remove('reord');$('notes').scrollTop=0;S.view=view;S.tag=tag;S.sel=null;document.body.classList.remove('open');if(innerWidth<1100)setDrawer(false);renderList();renderEditor()}
 $('nvAll').onclick=()=>go('all');$('nvTrash').onclick=()=>go('trash');
 $('tagList').onclick=e=>{if(TD.suppress){e.preventDefault();return}const f=e.target.closest('[data-fold]');if(f){const id=f.dataset.fold,op=!f.classList.contains('open');LS.set('fopen:'+id,op);f.classList.toggle('open',op);f.setAttribute('aria-expanded',op);f.nextElementSibling.classList.toggle('open',op);return}
  const b=e.target.closest('[data-tag]');if(b)go('tag',b.dataset.tag)};
@@ -910,17 +909,31 @@ const TD={suppress:false};
   else{const wasIn=LAY.folders.some(f=>f.tags.includes(t));outOf();let top=T.top.filter(x=>x!==t);if(w.k==='tag'){let i=top.indexOf(w.t);if(i<0)i=top.length;else if(w.after)i++;top.splice(i,0,t)}else top.push(t);LAY.tagOrder=top;msg=wasIn?'폴더 밖으로 꺼냈어요':'순서를 바꿨어요'}
   saveLayout();renderList();toast(msg,1400)});
 })();
-$('bReord').onclick=()=>{document.body.classList.add('reord');LIMIT=200;renderList()};
+$('bReord').onclick=()=>{document.body.classList.add('reord');LIMIT=60;renderList()};
 $('reDone').onclick=()=>{document.body.classList.remove('reord');renderList()};
 $('reReset').onclick=()=>{delete LAY.noteOrder[S.tag];saveLayout();document.body.classList.remove('reord');renderList();toast('이 태그는 다시 정렬 기준(설정)대로 보여요')};
 sortable($('notes'),'.it',par=>{if(S.view!=='tag')return;LAY.noteOrder[S.tag]=[...par.querySelectorAll(':scope>.it')].map(x=>x.dataset.id);saveLayout()});
-$('notes').addEventListener('scroll',e=>{const b=e.target;if(b.scrollTop+b.clientHeight>b.scrollHeight-600&&lastRows.length>LIMIT){LIMIT+=200;const t=b.scrollTop;renderList();b.scrollTop=t}},{passive:true});
+$('notes').addEventListener('scroll',e=>{const b=e.target;if(b.scrollTop+b.clientHeight>b.scrollHeight-1800&&lastRows.length>LIMIT){LIMIT+=120;const t=b.scrollTop;renderList();b.scrollTop=t}},{passive:true});
 $('notes').onclick=e=>{if(document.body.classList.contains('reord'))return;const b=e.target.closest('.it');if(b)select(b.dataset.id)};
 $('back').onclick=()=>{select(null)};
+/* swipe left to leave: closes an open window, the drawer, or the open note on a phone */
+(()=>{let s=null;
+ document.addEventListener('touchstart',e=>{s=null;if(e.touches.length!==1)return;const t=e.target;if(t.closest('input[type=range],select,.hd,#tagList .tg.drag'))return;
+  s={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now(),el:t}},{passive:true});
+ document.addEventListener('touchcancel',()=>{s=null},{passive:true});
+ document.addEventListener('touchend',e=>{if(!s)return;const c=e.changedTouches[0],st=s;s=null;const dx=c.clientX-st.x,dy=c.clientY-st.y,dt=Date.now()-st.t;
+  if(dx>-70||Math.abs(dy)>Math.abs(dx)*.5||dt>700||document.body.classList.contains('tagdrag')||TD.suppress)return;
+  const sel=document.getSelection&&String(document.getSelection());if(sel)return;const ed=$('ed');if(st.el===ed&&ed.selectionStart!==ed.selectionEnd)return;
+  const dlg=document.querySelector('dialog[open]');
+  if(dlg){if(dlg.id!=='dCfm'&&st.el.closest('dialog')===dlg)dlg.close();return}
+  if(document.body.classList.contains('dr')&&innerWidth<1100){setDrawer(false);return}
+  if(document.body.classList.contains('open')&&innerWidth<=760){try{ed.blur()}catch(_){}select(null)}
+ },{passive:true});
+})();
 $('newN').onclick=()=>newNote();
 $('today').onclick=()=>newNote(ymd()+' ');
 $('phBtns').onclick=e=>{const b=e.target.closest('[data-act]');if(b)onAct(b.dataset.act)};
-let qT=null;$('q').addEventListener('input',e=>{LIMIT=200;S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(qT);qT=setTimeout(renderList,120)});
+let qT=null;$('q').addEventListener('input',e=>{LIMIT=60;S.q=e.target.value;$('qx').hidden=!S.q;clearTimeout(qT);qT=setTimeout(renderList,120)});
 $('qx').onclick=()=>{$('q').value='';S.q='';$('qx').hidden=true;renderList();$('q').focus()};
 document.addEventListener('keydown',e=>{
  if((e.metaKey||e.ctrlKey)&&e.shiftKey&&(e.key==='c'||e.key==='C')&&cur()&&!cur().del){e.preventDefault();toggleChecklistLines()}
@@ -1060,7 +1073,7 @@ async function importFiles(files){
  if(!STANDALONE&&Sync.cols.length)L.push('· 다른 기기용 계정 저장은 왼쪽 아래 상태에서 남은 개수를 볼 수 있어요.');
  msg.textContent=L.join('\n');
  if(S.view==='trash'&&!tr)S.view='all';
- LIMIT=200;renderList();renderEditor();pushSoon(300);
+ LIMIT=60;renderList();renderEditor();pushSoon(300);
 }
 
 /* ---------- export ---------- */
