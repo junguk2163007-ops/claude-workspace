@@ -39,7 +39,8 @@
   <section id="recent" hidden><h2>이어보기</h2><div id="recent-list" class="grid row"></div></section>
   <div id="crumbs"></div>
   <div id="listbar" class="listbar" hidden>
-    <select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="size">용량 큰 순</option></select>
+    <select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="size">용량 큰 순</option><option value="recent">최근 추가 순</option></select>
+    <button id="color" aria-pressed="false">🎨 컬러만</button>
     <span></span>
     <button id="select">선택</button>
     <button id="wipe" class="danger">전체 삭제</button>
@@ -48,7 +49,7 @@
   <div id="empty" hidden>
     <p id="empty-text"></p>
     <button id="empty-add" class="primary">＋ 넣기</button>
-    <p class="hint">PC에서는 파일이나 폴더를 이 화면에 끌어다 놓아도 돼요</p>
+    <p class="hint">PC에서는 파일이나 폴더를 끌어다 놓거나, 복사한 파일을 Ctrl+V로 붙여넣어도 돼요</p>
   </div>
   <div id="selbar" hidden>
     <span id="sel-count"></span>
@@ -224,6 +225,8 @@
 <script src="js/store.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/dup.js"></script>
+<script src="js/series.js"></script>
+<script src="js/color.js"></script>
 <script src="js/viewer.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="js/pair.js"></script>

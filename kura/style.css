@@ -43,7 +43,7 @@ h2{font-size:15px;margin:16px 2px 8px}
 .card .cover{display:block;position:relative;width:100%;aspect-ratio:12/17;padding:0;overflow:hidden;border-radius:10px}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .cover .ph{font-size:44px}
-.folder .cover{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.group .cover{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .badge,.kind{position:absolute;top:6px;font-size:10.5px;line-height:1;padding:4px 6px;border-radius:5px;background:#000a;color:#fff}
 .badge{left:6px}.badge.lock{background:#b3261ee6}.primary.locked{background:var(--line);border-color:var(--line);color:var(--ink)}.badge.cld{background:#2456a6e6}.badge.both{background:#1f7a4ae6}
 .kind{right:6px;top:auto;bottom:10px}
@@ -203,6 +203,9 @@ summary{cursor:pointer;font-weight:600;margin:12px 0 6px}
 @media(max-width:560px){
  #search{order:5;flex-basis:40%}
  #view,#random{order:6}
+ .listbar{gap:6px}
+ .listbar select,.listbar button{padding:0 8px;font-size:14px;white-space:nowrap}
  .grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 10px}
  .logo{display:none}
 }
+#color.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}

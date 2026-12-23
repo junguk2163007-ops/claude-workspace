@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 12;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 13;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -24,7 +24,7 @@
     return el;
   }
 
-  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map(), autoError: '', picked: null };
+  const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map(), autoError: '', picked: null, series: null };
   const holding = new Set();   // 바꿔치기 중이라 기존 것을 지울 때까지 올리지 않는 새 항목
 
   let toastTimer;
@@ -51,7 +51,61 @@
   }
   const find = id => items().find(x => x.id === id);
   const inFolder = (it, path) => path.every((p, i) => it.path[i] === p);
-  const passes = it => state.filter === 'all' || (state.filter === 'device' ? it.local : it.cloud);
+  const passes = it => (state.filter === 'all' || (state.filter === 'device' ? it.local : it.cloud)) && (!colorOnly || colorOf(it) === true);
+
+  // ---------- 컬러 웹툰만 보기 ----------
+  let colorOnly = false, scanning = false;
+  try { colorOnly = localStorage.getItem('kura:color') === '1'; } catch (_) {}
+  // 손으로 고친 값이 있으면 그것이 먼저다. 아직 모르면 undefined.
+  function colorOf(it) {
+    if (it.kind !== 'book') return false;
+    const hand = [it.local, it.cloud].find(x => x?.colorBy === 'hand');
+    return hand ? hand.color : it.local?.color ?? it.cloud?.color;
+  }
+  async function setColor(id, color) {
+    const it = find(id);
+    if (!it) return;
+    if (it.cloud && !it.local && !(Cloud.on && navigator.onLine)) return toast('클라우드에 있는 것은 인터넷이 연결돼야 바꿀 수 있어요', 6000);
+    if (it.cloud && Cloud.on && navigator.onLine) {
+      state.cloud = (await Cloud.updateIndex(list => list.map(x => x.id === id ? { ...x, color, colorBy: 'hand' } : x))).items;
+      await Store.set('cloudIndex', state.cloud);
+    }
+    await patch(id, { color, colorBy: 'hand' });
+    render();
+    toast(color ? '컬러로 표시했어요' : '흑백으로 표시했어요');
+  }
+  // 아직 모르는 책을 확인한다. 클라우드에만 있는 것은 필터를 켰을 때만 읽는다(데이터를 쓰므로).
+  async function scanColors(withCloud) {
+    if (scanning) return;
+    scanning = true;
+    const found = new Map();
+    try {
+      const reach = withCloud && Cloud.on && navigator.onLine;
+      for (const it of items()) {
+        if (it.kind !== 'book') continue;
+        const known = colorOf(it);
+        if (known !== undefined) { if (it.cloud && it.cloud.color === undefined) found.set(it.id, known); continue; }
+        if (!it.local && !reach) continue;
+        try {
+          const color = await Color.book(await pagesOf(it));
+          found.set(it.id, color);
+          if (it.local) await patch(it.id, { color });
+          else state.cloud = state.cloud.map(x => x.id === it.id ? { ...x, color } : x);
+          if (colorOnly) render();
+        } catch (_) {}   // 읽지 못한 것은 다음에 다시
+      }
+      // 클라우드 목록에도 적어 두면 다른 기기는 다시 읽지 않는다.
+      const inCloud = new Set(state.cloud.map(x => x.id));
+      if (Cloud.on && navigator.onLine && [...found.keys()].some(id => inCloud.has(id))) {
+        state.cloud = (await Cloud.updateIndex(list => list.map(x => found.has(x.id) && x.colorBy !== 'hand' ? { ...x, color: found.get(x.id) } : x))).items;
+        await Store.set('cloudIndex', state.cloud);
+      }
+    } catch (_) {} finally {
+      scanning = false;
+      render();
+    }
+  }
+  const unknownColors = () => items().filter(x => x.kind === 'book' && colorOf(x) === undefined).length;
 
   // ---------- 그리기 ----------
   function percent(it) {
@@ -66,9 +120,12 @@
   let asList = false;
   try { asList = localStorage.getItem('kura:list') === '1'; } catch (_) {}
 
-  let bySize = false;
-  try { bySize = localStorage.getItem('kura:sort') === 'size'; } catch (_) {}
-  const order = () => bySize ? (a, b) => b.size - a.size || byName(a, b) : byName;
+  let sortBy = 'name';   // name | size | recent
+  try { sortBy = localStorage.getItem('kura:sort') || 'name'; } catch (_) {}
+  // 폴더·시리즈의 '최근'은 안에 든 것 중 가장 늦게 넣은 것.
+  const newest = list => list.reduce((t, x) => Math.max(t, x.addedAt || 0), 0);
+  const order = () => sortBy === 'size' ? (a, b) => b.size - a.size || byName(a, b)
+    : sortBy === 'recent' ? (a, b) => (b.addedAt || 0) - (a.addedAt || 0) || byName(a, b) : byName;
   let shownIds = [];
 
   // 선택 중에는 누르면 고르고, 아니면 연다.
@@ -104,20 +161,48 @@
   // 폴더의 대표 그림: 폴더 바로 안의 것 중 이름이 가장 앞선 것, 없으면 하위 폴더에서. 그림이 있는 것만 쓴다.
   const coverOf = list => list.filter(x => x.thumb).sort((a, b) => a.path.length - b.path.length || coll.compare(a.path.join('/'), b.path.join('/')) || byName(a, b))[0];
 
-  function folderCard(f) {
-    const cover = coverOf(f.items);
-    const picking = !!state.picked, on = picking && f.ids.every(id => state.picked.has(id));
-    const enter = () => { state.path = [...state.path, f.name]; render(); $('library').scrollTop = 0; };
-    const tap = picking ? () => pick(f.ids) : enter;
-    return h('div', { class: 'card folder' + (asList ? ' line' : '') + (on ? ' sel' : '') },
+  // ---------- 시리즈 묶음 ----------
+  // 보기만 묶는다. 파일과 자리는 그대로이고, 푼 것은 이 기기에 기억한다.
+  const ungroup = Object.assign({ keys: [], ids: [] }, read('kura:ungroup', {}));
+  const saveUngroup = () => { try { localStorage.setItem('kura:ungroup', JSON.stringify(ungroup)); } catch (_) {} };
+  const seriesKey = it => { const s = Series.parse(it.name); return s ? [it.kind, it.path.join('/'), s.key].join('\n') : null; };
+  const grouped = it => { const k = seriesKey(it); return k && !ungroup.keys.includes(k) && !ungroup.ids.includes(it.id) ? k : null; };
+  const byVolume = (a, b) => (Series.parse(a.name)?.vol || 0) - (Series.parse(b.name)?.vol || 0) || byName(a, b);
+
+  function groupCard({ type, name, size, ids, cover, icon, label, count, enter: open, menu }) {
+    const picking = !!state.picked, on = picking && ids.every(id => state.picked.has(id));
+    const enter = () => { open(); render(); $('library').scrollTop = 0; };
+    const tap = picking ? () => pick(ids) : enter;
+    return h('div', { class: 'card group ' + type + (asList ? ' line' : '') + (on ? ' sel' : '') },
       picking && h('span', { class: 'tick', 'aria-hidden': 'true' }),
-      h('button', { class: 'cover', 'aria-label': f.name + (picking ? ' 폴더 선택' : ' 폴더 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
-        cover ? h('img', { src: cover.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, '📁'),
-        cover && !asList && h('span', { class: 'badge' }, '📁 폴더')),
+      h('button', { class: 'cover', 'aria-label': name + ' ' + label + (picking ? ' 선택' : ' 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
+        cover ? h('img', { src: cover.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, icon),
+        cover && !asList && h('span', { class: 'badge' }, `${icon} ${label}`)),
       h('div', { class: 'info' },
-        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, (asList && cover ? '📁 ' : '') + `${f.ids.length}개 · ${fmt(f.size)}`)),
-        asList && !picking && h('button', { class: 'trash', 'aria-label': f.name + ' 폴더 삭제', onclick: () => askDelete(f.ids).catch(fail) }, '🗑'),
-        !picking && h('button', { class: 'more', 'aria-label': f.name + ' 폴더 메뉴', onclick: () => folderMenu([...state.path, f.name]) }, '⋯')));
+        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: name }, name), h('div', { class: 'meta' }, (asList && cover ? icon + ' ' : '') + `${count} · ${fmt(size)}`)),
+        asList && !picking && h('button', { class: 'trash', 'aria-label': name + ' ' + label + ' 삭제', onclick: () => askDelete(ids).catch(fail) }, '🗑'),
+        !picking && h('button', { class: 'more', 'aria-label': name + ' ' + label + ' 메뉴', onclick: menu }, '⋯')));
+  }
+
+  const folderCard = f => groupCard({
+    type: 'folder', name: f.name, size: f.size, ids: f.ids, cover: coverOf(f.items), icon: '📁', label: '폴더', count: `${f.ids.length}개`,
+    enter: () => { state.path = [...state.path, f.name]; }, menu: () => folderMenu([...state.path, f.name])
+  });
+
+  const seriesCard = g => groupCard({
+    type: 'series', name: g.name, size: g.size, ids: g.members.map(x => x.id), cover: g.members.find(x => x.thumb), icon: '📚', label: '시리즈',
+    count: g.members.length + (g.members[0].kind === 'video' ? '편' : '권'),
+    enter: () => { state.series = g.key; }, menu: () => seriesMenu(g)
+  });
+
+  function seriesMenu({ key, name, members }) {
+    const up = members.filter(it => it.local && !it.cloud), down = members.filter(it => it.cloud && !it.local);
+    sheet(name, [
+      ['묶음 풀기 (낱개로 보기)', () => { ungroup.keys.push(key); saveUngroup(); render(); toast('묶음을 풀었어요. 낱개의 ⋯ 메뉴에서 다시 묶을 수 있어요', 6000); }],
+      Cloud.on && up.length && [`${up.length}개 클라우드에 올리기`, () => up.forEach(it => queueUpload(it.id))],
+      down.length && [`${down.length}개 기기에 저장`, () => down.forEach(it => queueDownload(it.id))],
+      [`${members.length}개 삭제`, () => askDelete(members.map(it => it.id)), true]
+    ]);
   }
 
   function render() {
@@ -136,12 +221,27 @@
         f.ids.push(it.id);
         f.items.push(it);
       });
-      folders = [...names.values()].sort(order());
+      folders = [...names.values()].map(f => ({ ...f, addedAt: newest(f.items) })).sort(order());
     }
-    list.sort(order());
 
-    // 지금 보이는 것(폴더 안 포함)만 골라 둔다. 안 보이는 것이 함께 지워지지 않게.
-    shownIds = (q ? list : scope).map(it => it.id);
+    // 시리즈: 지금 자리에서 제목이 같고 번호만 다른 것이 둘 이상이면 한 장으로 묶는다.
+    let groups = new Map(), inside = null;
+    if (!q) {
+      for (const it of list) {
+        const k = grouped(it);
+        if (k) (groups.get(k) || groups.set(k, []).get(k)).push(it);
+      }
+      if (state.series && groups.has(state.series)) inside = groups.get(state.series);
+      else state.series = null;
+      for (const [k, members] of groups) if (members.length < 2) groups.delete(k);
+      // 폴더에 그 시리즈만 들어 있으면 폴더가 이미 묶음이라 그대로 펼쳐 둔다.
+      if (state.path.length && !folders.length && groups.size === 1 && [...groups.values()][0].length === list.length) groups.clear();
+    }
+    if (inside) { list = inside; folders = []; groups = new Map(); list.sort(sortBy === 'name' ? byVolume : order()); }
+    else { list = list.filter(it => !groups.has(grouped(it))); list.sort(order()); }
+
+    // 지금 보이는 것(폴더·시리즈 안 포함)만 골라 둔다. 안 보이는 것이 함께 지워지지 않게.
+    shownIds = (q || inside ? list : scope).map(it => it.id);
     if (state.picked && !all.length) state.picked = null;
     if (state.picked) {
       const seen = new Set(shownIds);
@@ -149,18 +249,23 @@
     }
     const picking = !!state.picked;
 
-    $('crumbs').replaceChildren(...(state.path.length ? ['서재', ...state.path].flatMap((p, i) => [
+    const crumbs = state.path.length || inside ? ['서재', ...state.path].flatMap((p, i) => [
       i ? h('span', {}, '›') : null,
-      h('button', { onclick: () => { state.path = state.path.slice(0, i); render(); } }, p)
-    ]).filter(Boolean) : []));
+      h('button', { onclick: () => { state.path = state.path.slice(0, i); state.series = null; render(); } }, p)
+    ]).filter(Boolean) : [];
+    if (inside) crumbs.push(h('span', {}, '›'), h('span', { class: 'here' }, '📚 ' + Series.parse([...inside].sort(byVolume)[0].name).title));
+    $('crumbs').replaceChildren(...crumbs);
 
-    const recent = !state.path.length && !q ? all.filter(it => passes(it) && percent(it) > 0 && percent(it) < 1)
+    const recent = !state.path.length && !inside && !q ? all.filter(it => passes(it) && percent(it) > 0 && percent(it) < 1)
       .sort((a, b) => state.progress[b.id].at - state.progress[a.id].at).slice(0, 6) : [];
     $('recent').hidden = picking || !recent.length;
     $('recent-list').replaceChildren(...recent.map(it => card(it)));
 
     $('listbar').hidden = !all.length;
-    $('sort').value = bySize ? 'size' : 'name';
+    $('sort').value = sortBy;
+    $('color').textContent = colorOnly && scanning ? '🎨 확인 중' : '🎨 컬러만';
+    $('color').classList.toggle('on', colorOnly);
+    $('color').setAttribute('aria-pressed', String(colorOnly));
     $('select').textContent = picking ? '선택 끝내기' : '선택';
     $('wipe').hidden = picking;
     $('random').disabled = picking || !shownIds.length;
@@ -175,10 +280,19 @@
     $('grid').classList.toggle('list', asList);
     $('view').textContent = asList ? '카드' : '목록';
     $('view').setAttribute('aria-label', asList ? '카드로 보기' : '목록으로 보기');
-    $('grid').replaceChildren(...folders.map(folderCard), ...list.map(it => card(it, asList, picking)));
+    // 시리즈 카드와 낱개를 섞어 같은 순서로 늘어놓는다. 시리즈 안에서는 권수 순서 그대로.
+    const single = it => ({ name: it.name, size: it.size, addedAt: it.addedAt, draw: () => card(it, asList, picking) });
+    const rest = [...list.map(single), ...[...groups].map(([key, members]) => {
+      members.sort(byVolume);
+      const g = { key, members, name: Series.parse(members[0].name).title, size: members.reduce((s, x) => s + x.size, 0) };
+      return { name: g.name, size: g.size, addedAt: newest(members), draw: () => seriesCard(g) };
+    })];
+    if (!inside) rest.sort(order());
+    $('grid').replaceChildren(...folders.map(folderCard), ...rest.map(x => x.draw()));
 
-    $('empty').hidden = !!(folders.length || list.length);
-    $('empty-text').textContent = all.length ? '여기에는 해당하는 것이 없어요' : 'ZIP, 폴더, 동영상을 넣어 보세요';
+    $('empty').hidden = !!(folders.length || rest.length);
+    $('empty-text').textContent = !all.length ? 'ZIP, 폴더, 동영상을 넣어 보세요' : !colorOnly ? '여기에는 해당하는 것이 없어요'
+      : scanning ? '색을 확인하고 있어요' : unknownColors() ? '아직 색을 확인하지 못한 것이 있어요. 인터넷에 연결해 다시 눌러 주세요' : '컬러 웹툰이 없어요';
     gauges();
   }
 
@@ -290,12 +404,17 @@
   function itemMenu(id) {
     const it = find(id);
     if (!it) return;
+    const key = seriesKey(it);
+    const out = key && (ungroup.keys.includes(key) || ungroup.ids.includes(id)) && items().filter(x => seriesKey(x) === key).length > 1;
     sheet(it.name, [
       ['열기', () => openItem(id)],
       state.progress[id] && ['처음부터 보기', () => { setProgress(id, { page: 0, t: 0, done: false }); openItem(id); }],
       Cloud.on && it.local && !it.cloud && ['클라우드에 올리기', () => queueUpload(id)],
       it.cloud && !it.local && ['기기에 저장 (오프라인 보기)', () => queueDownload(id)],
       ['이름 바꾸기', () => rename(id)],
+      it.kind === 'book' && (colorOf(it) === true ? ['흑백으로 표시 바꾸기', () => setColor(id, false)] : ['컬러로 표시 바꾸기', () => setColor(id, true)]),
+      key && state.series === key && ['이 시리즈에서 빼기', () => { ungroup.ids.push(id); saveUngroup(); render(); }],
+      out && ['다시 시리즈로 묶기', () => { ungroup.keys = ungroup.keys.filter(k => k !== key); ungroup.ids = ungroup.ids.filter(x => x !== id); saveUngroup(); render(); }],
       ['삭제', () => askDelete([id]), true]
     ]);
   }
@@ -435,6 +554,13 @@
   const offlineError = e => Object.assign(e, { network: true });
 
   // 기기(local) 또는 클라우드(cloud)에 있는 것의 비교용 지문. 한 번 만들면 저장해 둔다.
+  // 책 한 권의 쪽을 읽는 함수들. 기기에 있으면 기기에서, 아니면 클라우드에서 필요한 만큼만 읽는다.
+  async function pagesOf(it) {
+    if (it.local?.format === 'files') return it.local.names.map((_, n) => () => Store.blob(it.id, n));
+    const src = it.local ? Zip.blobSource(await Store.blob(it.id, 0)) : Cloud.source(it.cloud.key, it.cloud.size);
+    return (await zipImages(src)).map(e => () => Zip.extract(src, e, MIME[ext(e.name)]).catch(x => { throw it.local ? x : offlineError(x); }));
+  }
+
   async function printOf(it, onProgress) {
     const cached = await Store.get('fp:' + it.id);
     if (cached) return cached;
@@ -449,15 +575,7 @@
           const blob = await Store.blob(it.id, 0), url = URL.createObjectURL(blob);
           try { print = await Dup.video(Zip.blobSource(blob), url); } finally { URL.revokeObjectURL(url); }
         } else print = await Dup.video(Cloud.source(it.cloud.key, it.cloud.size), await Cloud.streamUrl(it.cloud.key), true);
-      } else {
-        let loaders;
-        if (it.local?.format === 'files') loaders = it.local.names.map((_, n) => () => Store.blob(it.id, n));
-        else {
-          const src = it.local ? Zip.blobSource(await Store.blob(it.id, 0)) : Cloud.source(it.cloud.key, it.cloud.size);
-          loaders = (await zipImages(src)).map(e => () => Zip.extract(src, e, MIME[ext(e.name)]).catch(x => { throw it.local ? x : offlineError(x); }));
-        }
-        print = await Dup.book(loaders, onProgress);
-      }
+      } else print = await Dup.book(await pagesOf(it), onProgress);
       // 장면을 못 뽑은 영상 지문은 남기지 않고 다음에 다시 만든다.
       if (it.kind === 'video' && !print.n) return print;
       if (!it.local) await Cloud.writePrint(it.id, print).catch(() => {});
@@ -695,7 +813,7 @@
       await Cloud.writePrint(id, print).catch(() => {});
       const entry = { id, name: l.name, kind: l.kind, path: l.path, size: blob.size, pages: l.pages, thumb: l.thumb, addedAt: l.addedAt, ext: e, key };
       // 올리는 동안 옮기거나 이름을 바꿨을 수 있으니 쓰는 순간의 값을 쓴다.
-      state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), { ...entry, name: state.local.get(id)?.name ?? entry.name, path: state.local.get(id)?.path ?? entry.path }])).items;
+      state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), { ...entry, name: state.local.get(id)?.name ?? entry.name, path: state.local.get(id)?.path ?? entry.path, color: state.local.get(id)?.color ?? l.color, colorBy: state.local.get(id)?.colorBy ?? l.colorBy }])).items;
       await Store.set('cloudIndex', state.cloud);
       await patch(id, { synced: bucketId(), noAuto: undefined });
       state.locked.delete(id);
@@ -716,7 +834,7 @@
       if (gone.has(id)) return;
       const blob = new Blob([data], { type: MIME[c.ext] });
       const now = state.cloud.find(x => x.id === id) || c;
-      const rec = { id, name: now.name, kind: c.kind, path: now.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video', synced: bucketId() };
+      const rec = { id, color: now.color, colorBy: now.colorBy, name: now.name, kind: c.kind, path: now.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video', synced: bucketId() };
       await save(rec, [blob]);
     });
   }
@@ -846,7 +964,10 @@
         if (kind === 'video') {
           const url = URL.createObjectURL(blobs[0]);
           try { print = await Dup.video(Zip.blobSource(blobs[0]), url); } finally { URL.revokeObjectURL(url); }
-        } else print = await Dup.book(loaders, (n, total) => say(`중복 확인 중 ${n}/${total}`));
+        } else {
+          print = await Dup.book(loaders, (n, total) => say(`중복 확인 중 ${n}/${total}`));
+          rec.color = await Color.book(loaders).catch(() => undefined);
+        }
         // 크기·이름이 같은 것부터 비교해서 똑같은 파일을 먼저 찾는다.
         const likely = x => (x.size === size ? 2 : 0) + (x.name === name ? 1 : 0);
         const found = await findDuplicate(print, kind, rec.pages, items().sort((a, b) => likely(b) - likely(a)), say);
@@ -899,6 +1020,9 @@
     toast((moves.length ? (added ? `${added}개 넣고 ` : '') + `${moves.length}개는 새 자리로 옮겼어요` : `${added}개 넣었어요`) + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + cloud + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked || state.autoError ? 8000 : 3500);
   }
 
+  // 넣기는 한 번에 하나씩. Ctrl+V를 두 번 눌러도 같은 것이 두 번 들어가지 않는다.
+  let importing = Promise.resolve();
+  const enqueue = list => { importing = importing.then(async () => importFiles(await list)).catch(fail); };
   const fromInput = input => [...input.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
 
   async function fromDrop(dt) {
@@ -924,7 +1048,9 @@
 
   // ---------- 열기 ----------
   function neighbor(it, step) {
-    const same = items().filter(x => x.kind === it.kind && x.path.join('/') === it.path.join('/')).sort(byName);
+    const here = items().filter(x => x.kind === it.kind && x.path.join('/') === it.path.join('/'));
+    const key = grouped(it), series = key ? here.filter(x => grouped(x) === key) : [];
+    const same = series.length > 1 ? series.sort(byVolume) : here.sort(byName);
     return same[same.findIndex(x => x.id === it.id) + step];
   }
 
@@ -1019,6 +1145,7 @@
       const there = new Set(state.cloud.map(x => x.id));
       for (const l of [...state.local.values()]) if (there.has(l.id) && l.synced !== bucketId()) await patch(l.id, { synced: bucketId() });
       render();
+      if (colorOnly) scanColors(true);
       await autoUpload();
       if (loud) toast('클라우드를 새로 읽었어요');
     } catch (e) { if (loud) fail(e); else autoUpload(); }
@@ -1218,7 +1345,7 @@
     for (const id of ['pick-files', 'pick-folder']) $(id).onchange = e => {
       const list = fromInput(e.target);
       e.target.value = '';
-      importFiles(list).catch(fail);
+      enqueue(list);
     };
     let depth = 0;
     const hasFiles = e => e.dataTransfer?.types.includes('Files');
@@ -1229,7 +1356,17 @@
       e.preventDefault();
       depth = 0;
       $('drop').hidden = true;
-      if (hasFiles(e) && current === 'lib' && !Viewer.openId) fromDrop(e.dataTransfer).then(importFiles).catch(fail);
+      if (hasFiles(e) && current === 'lib' && !Viewer.openId) enqueue(fromDrop(e.dataTransfer));
+    });
+    // PC에서 복사한 파일을 Ctrl+V(⌘V)로 넣는다. 서재 화면에서만, 글자를 붙여넣는 중이면 그대로 둔다.
+    addEventListener('paste', e => {
+      const dt = e.clipboardData;
+      if (!dt || current !== 'lib' || Viewer.openId || document.querySelector('dialog[open]')) return;
+      const folder = [...dt.items].some(i => i.kind === 'file' && i.webkitGetAsEntry?.()?.isDirectory);
+      if (!dt.files.length && !folder) return;
+      if (e.target.matches?.('input, textarea') && dt.types.includes('text/plain')) return;
+      e.preventDefault();
+      enqueue(folder ? fromDrop(dt) : [...dt.files].map(f => ({ file: f, rel: f.name })));
     });
     $('search').oninput = e => { state.q = e.target.value; render(); };
     for (const b of $('filters').children) b.onclick = () => {
@@ -1240,7 +1377,7 @@
     $('refresh').onclick = () => Cloud.on ? sync(true) : openSettings();
     $('gear').onclick = openSettings;
     $('sort').onchange = e => {
-      bySize = e.target.value === 'size';
+      sortBy = e.target.value;
       try { localStorage.setItem('kura:sort', e.target.value); } catch (_) {}
       e.target.blur();
       render();
@@ -1254,6 +1391,12 @@
     $('sel-delete').onclick = () => askDelete([...state.picked]).catch(fail);
     $('wipe').onclick = () => askDelete(null).catch(fail);
     $('random').onclick = openRandom;
+    $('color').onclick = () => {
+      colorOnly = !colorOnly;
+      try { localStorage.setItem('kura:color', colorOnly ? '1' : '0'); } catch (_) {}
+      if (colorOnly) scanColors(true);
+      render();
+    };
     $('view').onclick = () => {
       asList = !asList;
       try { localStorage.setItem('kura:list', asList ? '1' : '0'); } catch (_) {}
@@ -1304,7 +1447,7 @@
     } catch (_) { toast('기기 저장소를 열 수 없어요. 시크릿 모드라면 일반 창에서 열어 주세요', 0); }
     render();
     if (!navigator.onLine) state.locked = plan().locked;
-    sync(false);
+    sync(false).finally(() => scanColors(colorOnly));
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
     document.addEventListener('visibilitychange', checkUpdate);
     setInterval(checkUpdate, 10 * 60 * 1000);
