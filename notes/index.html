@@ -286,6 +286,48 @@ select{border-radius:10px}
 .sk i s{position:absolute;right:8px;top:28px;width:38%;height:5px;border-radius:3px;opacity:.5}
 .sk small{display:block;font-weight:400;color:var(--mute);font-size:11px}
 #updBar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;background:var(--accbg);color:var(--accink);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;display:none;box-shadow:0 8px 24px -8px rgb(0 0 0/.4)}
+/* ---- note wallpapers ---- */
+:root{--pt:26px;--lh:calc(17px * 1.7)}
+@media(max-width:760px){:root{--pt:18px}}
+[data-bg]{--wb:var(--bg);--wpl:none;--wpo:none;--pto:0px}
+[data-bg=dawn]{--wb:color-mix(in srgb,var(--bg) 97%,#ff8a5c);--wpo:radial-gradient(48% 38% at 100% 0,color-mix(in srgb,#ff8a5c 24%,transparent),transparent 72%),radial-gradient(52% 42% at 0 100%,color-mix(in srgb,#a98bff 22%,transparent),transparent 72%),radial-gradient(30% 22% at 92% 96%,color-mix(in srgb,#ffd166 16%,transparent),transparent 70%)}
+[data-bg=aurora]{--wb:var(--bg);--wpo:linear-gradient(170deg,color-mix(in srgb,#2ee6c0 22%,transparent) 0,color-mix(in srgb,#8b5cf6 17%,transparent) 15%,color-mix(in srgb,#ff5ca8 9%,transparent) 25%,transparent 38%)}
+[data-bg=bloom]{--wb:color-mix(in srgb,var(--bg) 97%,var(--acc));--wpo:repeating-radial-gradient(circle at 100% 100%,transparent 0 26px,color-mix(in srgb,var(--acc) 20%,transparent) 26px 27.5px) right bottom/min(420px,70%) min(420px,55%) no-repeat,radial-gradient(40% 32% at 100% 100%,color-mix(in srgb,var(--acc) 14%,transparent),transparent 75%)}
+[data-bg=lined]{--wb:color-mix(in srgb,var(--bg) 97%,#f2c879);--pto:var(--pt);--wpl:linear-gradient(transparent calc(var(--lh) - 1px),color-mix(in srgb,#5b8def 30%,transparent) 0) 0 var(--pt)/100% var(--lh)}
+[data-bg=grid]{--wpl:linear-gradient(color-mix(in srgb,var(--ink) 8%,transparent) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,color-mix(in srgb,var(--ink) 8%,transparent) 1px,transparent 1px) 0 0/24px 24px}
+[data-bg=dots]{--wpl:radial-gradient(color-mix(in srgb,var(--ink) 20%,transparent) 1.1px,transparent 1.7px) 0 0/22px 22px}
+[data-bg=grain]{--wb:color-mix(in srgb,var(--bg) 93%,#c9a46b);--wpl:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/180px 180px}
+[data-bg=stars]{--wb:color-mix(in srgb,var(--bg) 95%,#5b4bff);--wpl:radial-gradient(1.3px 1.3px at 30px 40px,color-mix(in srgb,var(--ink) 45%,transparent),transparent) 0 0/250px 250px,radial-gradient(1px 1px at 140px 90px,color-mix(in srgb,var(--acc) 60%,transparent),transparent) 0 0/250px 250px,radial-gradient(1.6px 1.6px at 210px 190px,color-mix(in srgb,var(--ink) 35%,transparent),transparent) 0 0/250px 250px,radial-gradient(1px 1px at 80px 160px,color-mix(in srgb,var(--ink) 30%,transparent),transparent) 0 0/250px 250px,radial-gradient(1.2px 1.2px at 190px 30px,color-mix(in srgb,#ffd166 55%,transparent),transparent) 0 0/250px 250px;--wpo:radial-gradient(60% 40% at 80% 0,color-mix(in srgb,#5b4bff 14%,transparent),transparent 70%)}
+.edwrap[data-bg]{background:var(--wb)}
+.edwrap[data-bg] #ed,.edwrap[data-bg] #pv{background:var(--wpl);background-color:var(--wb);background-attachment:local}
+.edwrap[data-bg] .cb{background:var(--wpl);background-color:var(--wb);background-position:var(--bx,0) calc(var(--by,0px) + var(--pto))}
+.edwrap[data-bg]::after{content:"";position:absolute;inset:0;pointer-events:none;background:var(--wpo);z-index:2}
+#wpRow{padding:10px 16px;border-top:1px solid var(--line)}
+#wpRow .h{display:flex;justify-content:space-between;color:var(--mute);margin-bottom:8px}
+#wpRow .h b{color:var(--ink);font-weight:600}
+#wps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.wpv{height:40px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);background:var(--wpo),var(--wpl)!important;background-color:var(--wb)!important;font-size:17px;line-height:1.7;position:relative}
+.wpv.none::after{content:"";position:absolute;left:8px;right:8px;top:50%;border-top:1.5px solid var(--mute);transform:rotate(-20deg)}
+.wpv.on{box-shadow:0 0 0 2px var(--acc)}
+/* ---- tag folders & ordering ---- */
+.fd .chev{margin-inline-start:auto;width:16px;height:16px;transition:transform .15s;color:var(--mute)}
+.fd.open .chev{transform:rotate(90deg)}
+.fd .n{margin-inline-start:6px!important}
+.fdin{padding-left:14px;display:none}.fdin.open{display:block}
+.hd{width:34px;height:40px;display:grid;place-items:center;color:var(--mute);cursor:grab;touch-action:none;flex:none;border-radius:8px}
+.hd svg{width:18px;height:18px}
+.drag{opacity:.92;background:var(--sel)!important;box-shadow:0 10px 30px -10px rgb(0 0 0/.4);position:relative;z-index:2}
+body.reord .it{padding-left:46px;cursor:default}
+body.reord .it .hd{position:absolute;left:4px;top:50%;transform:translateY(-50%)}
+.it .hd{display:none}body.reord .it .pin{display:none}body.reord .it .hd{display:grid}
+#reBar{display:none;align-items:center;gap:8px;padding:6px 14px 8px;font-size:13px;color:var(--mute)}
+body.reord #reBar{display:flex}body.reord #reBar span{flex:1}
+#bReord{display:none}body.tagview #bReord{display:inline-grid}
+.tgsec{margin:16px 0 4px;display:flex;align-items:center;gap:8px}
+.tgsec input{flex:1;height:38px;font-weight:700;border:1px solid var(--line);border-radius:10px;background:var(--hov);color:var(--ink);font:inherit;font-size:15px;padding:0 10px}
+.tgsec b{flex:1;font-size:13px;color:var(--mute);letter-spacing:.04em}
+.tgrow select{height:36px;font-size:13px;max-width:110px}
+.tggrp{min-height:8px}
 #edTools{display:flex;flex:none;align-items:center;gap:2px}
 @media(max-width:760px){#notes{padding-inline:6px}#edit .tb{gap:0;padding:0 2px}#edit .tb .ib{width:41px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -312,10 +354,12 @@ select{border-radius:10px}
  <div class="tb">
   <button class="ib" id="menu" title="메뉴" aria-label="메뉴"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <h1 id="vTitle">모든 노트</h1>
+  <button class="ib" id="bReord" title="이 태그의 노트 순서 바꾸기" aria-label="노트 순서 바꾸기"><svg viewBox="0 0 24 24"><path d="M8 4v16M8 4 4 8M8 4l4 4M16 20V4M16 20l-4-4M16 20l4-4"/></svg></button>
   <button class="txtb" id="today" title="오늘 날짜(YYMMDD)로 시작하는 새 노트">오늘</button>
   <button class="ib" id="newN" title="새 노트" aria-label="새 노트"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
  </div>
  <div class="srch"><label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="노트 검색 (tag:이름 가능)" autocomplete="off" enterkeyhint="search"><button class="x" id="qx" hidden aria-label="검색 지우기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label></div>
+ <div id="reBar"><span>≡ 끌어서 순서 바꾸기</span><button class="txtb" id="reReset">원래 정렬로</button><button class="txtb" id="reDone">완료</button></div>
  <div id="notes" role="list"></div>
 </section>
 
@@ -346,6 +390,7 @@ select{border-radius:10px}
    <dl id="infoDl"></dl>
    <label class="sw"><span>상단 고정</span><input type="checkbox" id="swPin"></label>
    <label class="sw"><span>마크다운</span><input type="checkbox" id="swMd"></label>
+   <div id="wpRow"><div class="h"><span>노트 배경</span><b id="wpName"></b></div><div id="wps" role="radiogroup" aria-label="노트 배경"></div></div>
   </div>
  </div>
  <div class="tags" id="tags"><input id="tagin" placeholder="태그 추가…" autocomplete="off" enterkeyhint="done" aria-label="태그 추가"></div>
@@ -390,7 +435,7 @@ select{border-radius:10px}
 
 <dialog id="dTags">
  <div class="dh"><h2>태그 편집</h2><button class="ib" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
- <div class="db"><p>이름을 바꾸면 그 태그가 붙은 모든 노트에 반영돼요. 삭제해도 노트는 그대로 남아요.</p><div id="tagRows"></div></div>
+ <div class="db"><p>이름을 바꾸면 그 태그가 붙은 모든 노트에 반영돼요. ≡ 손잡이를 끌면 순서가 바뀌고, 오른쪽 칸에서 폴더로 옮길 수 있어요. 순서와 폴더는 다른 기기와도 맞춰져요.</p><div class="row" style="margin:8px 0 4px"><button class="sec" id="fdNew">새 폴더</button><button class="sec" id="tgAuto">많이 쓴 순으로 되돌리기</button></div><div id="tagRows"></div></div>
 </dialog>
 
 <dialog id="dCfm" class="cfm">
@@ -450,7 +495,35 @@ function fmtList(ms){const d=new Date(ms),n=new Date();if(d.toDateString()===n.t
 function fmtFull(ms){return new Date(ms).toLocaleString('ko-KR',{year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'})}
 function toast(t,ms=2600){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
 function isEmailTag(t){return /^(?:[^@]+)@(?:.+)(?:\.[^.]{2,})$/.test(t)}
-function allTags(){const m=new Map();for(const n of S.notes.values())if(!n.gone&&!n.del)for(const t of n.tags)m.set(t,(m.get(t)||0)+1);return [...m].sort((a,b)=>a[0].localeCompare(b[0],'ko'))}
+const LID='zz-simplenote-layout';
+let LAY={tagOrder:null,folders:[],noteOrder:{}},LAYm=-1;
+function isSys(n){return n.id===LID}
+function layoutSync(){const n=S.notes.get(LID);const m=n&&!n.gone?n.m:0;if(m===LAYm)return;LAYm=m;LAY={tagOrder:null,folders:[],noteOrder:{}};if(!m)return;
+ try{const j=JSON.parse(n.c.slice(n.c.indexOf('{')));
+  if(Array.isArray(j.tagOrder))LAY.tagOrder=j.tagOrder.map(String);
+  if(Array.isArray(j.folders))LAY.folders=j.folders.filter(f=>f&&f.id).map(f=>({id:String(f.id),name:String(f.name||'폴더').slice(0,60),tags:Array.isArray(f.tags)?f.tags.map(String):[]}));
+  if(j.noteOrder&&typeof j.noteOrder==='object')for(const [k,v] of Object.entries(j.noteOrder))if(Array.isArray(v))LAY.noteOrder[k]=v.map(String);
+ }catch(e){}}
+function saveLayout(){const c='Simplenote 정리 설정 (태그 순서·폴더·노트 순서). 앱이 쓰는 파일이라 지우지 마세요.\n'+JSON.stringify(LAY);let n=S.notes.get(LID);
+ if(!n){const now=Date.now();n={id:LID,c,tags:[],pin:false,md:false,del:false,cr:now,m:now,dirty:1,synced:0};S.notes.set(LID,n)}else{n.c=c;n.del=false;delete n.gone}
+ touch(n);LAYm=n.m}
+function tagTree(){layoutSync();const cnt=new Map(allTags());const byCount=(a,b)=>(cnt.get(b)-cnt.get(a))||a.localeCompare(b,'ko');
+ const inF=new Set();const folders=LAY.folders.map(f=>{const tags=f.tags.filter(t=>cnt.has(t)&&!inF.has(t));tags.forEach(t=>inF.add(t));return {id:f.id,name:f.name,tags}});
+ const top=[...cnt.keys()].filter(t=>!inF.has(t));
+ if(LAY.tagOrder){const pos=new Map(LAY.tagOrder.map((t,i)=>[t,i]));top.sort((a,b)=>((pos.has(a)?pos.get(a):1e9)-(pos.has(b)?pos.get(b):1e9))||byCount(a,b))}else top.sort(byCount);
+ return {cnt,top,folders}}
+function sortable(box,itemSel,onDone){
+ box.addEventListener('pointerdown',e=>{const h=e.target.closest('.hd');if(!h||!box.contains(h))return;const it=h.closest(itemSel);if(!it)return;e.preventDefault();e.stopPropagation();
+  const par=it.parentElement;it.classList.add('drag');try{h.setPointerCapture(e.pointerId)}catch(_){}
+  const sc=box.closest('#notes,dialog,.nav')||box;let raf=0,lastY=e.clientY;
+  const step=()=>{const r=sc.getBoundingClientRect();if(lastY<r.top+40)sc.scrollTop-=12;else if(lastY>r.bottom-40)sc.scrollTop+=12;place();raf=requestAnimationFrame(step)};
+  const place=()=>{const prev=it.previousElementSibling,next=it.nextElementSibling;
+   if(prev&&prev.matches(itemSel)){const r=prev.getBoundingClientRect();if(lastY<r.top+r.height/2){par.insertBefore(prev,it.nextSibling);return}}
+   if(next&&next.matches(itemSel)){const r=next.getBoundingClientRect();if(lastY>r.top+r.height/2){par.insertBefore(next,it)}}};
+  const mv=ev=>{lastY=ev.clientY;place()};
+  const up=()=>{cancelAnimationFrame(raf);document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);it.classList.remove('drag');onDone(par,it)};
+  document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);raf=requestAnimationFrame(step)})}
+function allTags(){const m=new Map();for(const n of S.notes.values())if(!n.gone&&!n.del&&!isSys(n))for(const t of n.tags)m.set(t,(m.get(t)||0)+1);return [...m].sort((a,b)=>a[0].localeCompare(b[0],'ko'))}
 function cur(){return S.sel?S.notes.get(S.sel):null}
 function mk(c){const now=Date.now();return {id:newId(),c,tags:[],pin:false,md:false,del:false,cr:now,m:now,dirty:1,synced:0}}
 
@@ -477,6 +550,12 @@ const SKINS=[
  {id:'forest',name:'딥 포레스트',sub:'짙은 숲 · 골드',fix:'dark',tc:['#0b130f','#0b130f'],p:['#0b130f','#121e18','#e9c46a','#e7f0ea']},
  {id:'neon',name:'네온 시티',sub:'사이버 그리드',fix:'dark',tc:['#0b0219','#0b0219'],p:['linear-gradient(rgb(255 43 214/.18) 1px,transparent 1px) 0 0/12px 12px,linear-gradient(90deg,rgb(0 229 255/.18) 1px,transparent 1px) 0 0/12px 12px,#0a0118','#110627','#ff5ce1','#f6ecff']},
  {id:'mono',name:'모노',sub:'흑백 · 밝게/어둡게',fix:null,tc:['#ffffff','#000000'],p:['#ffffff','#000000','#000000','#ffffff']}];
+const WPS=[['','없음'],['dawn','새벽빛'],['aurora','오로라 리본'],['bloom','물결 링'],['lined','줄노트'],['grid','모눈'],['dots','도트'],['grain','종이결'],['stars','별빛']];
+const WPID=new Set(WPS.map(w=>w[0]).filter(Boolean));
+function applyBg(n){const w=$('edwrap');if(n&&n.bg&&WPID.has(n.bg))w.dataset.bg=n.bg;else delete w.dataset.bg}
+function renderWps(n){const g=$('wps');if(!g)return;if(!g.childElementCount){for(const [id,name] of WPS){const b=document.createElement('button');b.className='wpv'+(id?'':' none');if(id)b.dataset.bg=id;b.dataset.v=id;b.title=name;b.setAttribute('aria-label',name);b.setAttribute('role','radio');g.append(b)}
+ g.onclick=e=>{const b=e.target.closest('.wpv');const n=cur();if(!b||!n||n.del)return;const v=b.dataset.v;if((n.bg||'')===v)return;if(v)n.bg=v;else delete n.bg;touch(n);applyBg(n);renderWps(n);drawChecks()}}
+ const v=n&&n.bg||'';for(const b of g.children){const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)}$('wpName').textContent=(WPS.find(w=>w[0]===v)||WPS[0])[1]}
 function curSkin(){return SKINS.find(k=>k.id===S.skin)||SKINS[0]}
 function setThemeColor(){const ms=document.querySelectorAll('meta[name=theme-color]');if(!ms.length)return;const k=curSkin();let dk=k.fix?k.fix==='dark':S.theme==='dark';try{if(!k.fix&&S.theme==='auto')dk=matchMedia('(prefers-color-scheme: dark)').matches}catch(e){}ms.forEach(m=>{m.removeAttribute('media');m.content=k.tc[dk?1:0]})}
 function renderSkins(){const g=$('skins');if(!g)return;if(!g.childElementCount){for(const k of SKINS){const b=document.createElement('button');b.className='sk';b.dataset.v=k.id;b.setAttribute('role','radio');
@@ -499,12 +578,14 @@ function applyLook(){
 /* ---------- list ---------- */
 const LC=new Map();function lc(n){const e=LC.get(n.id);if(e&&e[0]===n.c)return e[1];const v=n.c.toLowerCase();LC.set(n.id,[n.c,v]);return v}
 function visible(){
- let a=[...S.notes.values()].filter(n=>!n.gone&&(S.view==='trash'?n.del:!n.del));
+ layoutSync();let a=[...S.notes.values()].filter(n=>!n.gone&&!isSys(n)&&(S.view==='trash'?n.del:!n.del));
  if(S.view==='tag')a=a.filter(n=>n.tags.includes(S.tag));
  const terms=S.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
  if(terms.length)a=a.filter(n=>{const c=lc(n);return terms.every(t=>t.startsWith('tag:')?n.tags.some(g=>g.toLowerCase().includes(t.slice(4))):(c.includes(t)||n.tags.some(g=>g.toLowerCase()===t)))});
  const k=S.sort,dir=S.rev?-1:1;
  a.sort((x,y)=>{if(S.view!=='trash'&&x.pin!==y.pin)return x.pin?-1:1;let r=k==='a'?title(x.c).localeCompare(title(y.c),'ko'):(y[k]-x[k]);return r*dir});
+ const ord=S.view==='tag'&&!terms.length&&LAY.noteOrder[S.tag];
+ if(ord||document.body.classList.contains('reord')){const pos=new Map((ord||[]).map((id,i)=>[id,i]));a.sort((x,y)=>{const px=pos.has(x.id)?pos.get(x.id):-1,py=pos.has(y.id)?pos.get(y.id):-1;return px!==py?px-py:y.m-x.m})}
  return a;
 }
 const PIN='<svg class="pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg>';
@@ -521,26 +602,31 @@ function renderList(){
   box.innerHTML=h;
  }else{
   const ord=S.sort==='cr'?'cr':'m';
-  box.innerHTML=a.slice(0,LIMIT).map(n=>'<button class="it'+(n.id===S.sel?' on':'')+'" role="listitem" data-id="'+esc(n.id)+'">'+(n.pin&&S.view!=='trash'?PIN:'')+'<span class="t"><b>'+esc(title(n.c))+'</b>'+(n.err==='big'?'<span class="flag">기기만</span>':'')+'<time>'+esc(fmtList(n[ord]))+'</time></span><span class="x">'+esc(excerpt(n.c))+'</span></button>').join('')+(a.length>LIMIT?'<div class="empty" id="more">노트 '+a.length.toLocaleString()+'개 중 '+LIMIT+'개 표시 · 내리면 더 보여요</div>':'');
+  box.innerHTML=a.slice(0,document.body.classList.contains('reord')?5000:LIMIT).map(n=>'<button class="it'+(n.id===S.sel?' on':'')+'" role="listitem" data-id="'+esc(n.id)+'">'+'<span class="hd" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>'+(n.pin&&S.view!=='trash'?PIN:'')+'<span class="t"><b>'+esc(title(n.c))+'</b>'+(n.err==='big'?'<span class="flag">기기만</span>':'')+'<time>'+esc(fmtList(n[ord]))+'</time></span><span class="x">'+esc(excerpt(n.c))+'</span></button>').join('')+(a.length>LIMIT?'<div class="empty" id="more">노트 '+a.length.toLocaleString()+'개 중 '+LIMIT+'개 표시 · 내리면 더 보여요</div>':'');
  }
- let ca=0,ct=0;for(const n of S.notes.values())if(!n.gone)n.del?ct++:ca++;
+ let ca=0,ct=0;for(const n of S.notes.values())if(!n.gone&&!isSys(n))n.del?ct++:ca++;
+ document.body.classList.toggle('tagview',S.view==='tag');if(S.view!=='tag')document.body.classList.remove('reord');
  $('cAll').textContent=ca?ca.toLocaleString():'';$('cTrash').textContent=ct?ct.toLocaleString():'';
  $('vTitle').textContent=S.view==='trash'?'휴지통':S.view==='tag'?S.tag:'모든 노트';
  $('nvAll').classList.toggle('on',S.view==='all');$('nvTrash').classList.toggle('on',S.view==='trash');
- $('tagList').innerHTML=allTags().map(([t,c])=>'<button class="nv tg'+(S.view==='tag'&&S.tag===t?' on':'')+'" data-tag="'+esc(t)+'"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg><span class="nm">'+esc(t)+'</span><span class="n">'+c+'</span></button>').join('')||'<div style="padding:4px 12px;font-size:13px;color:var(--mute)">아직 태그가 없어요</div>';
+ {const T=tagTree();const tb=t=>'<button class="nv tg'+(S.view==='tag'&&S.tag===t?' on':'')+'" data-tag="'+esc(t)+'"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 12V4h8l9 9-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg><span class="nm">'+esc(t)+'</span><span class="n">'+T.cnt.get(t)+'</span></button>';
+ let h=T.top.map(tb).join('');
+ for(const f of T.folders){const op=LS.get('fopen:'+f.id,false)||(S.view==='tag'&&f.tags.includes(S.tag));const sum=f.tags.reduce((a,t)=>a+T.cnt.get(t),0);
+  h+='<button class="nv fd'+(op?' open':'')+'" data-fold="'+esc(f.id)+'" aria-expanded="'+op+'"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="nm">'+esc(f.name)+'</span><span class="n">'+(f.tags.length||'')+'</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button><div class="fdin'+(op?' open':'')+'">'+(f.tags.map(tb).join('')||'<div style="padding:4px 12px;font-size:12px;color:var(--mute)">비어 있어요</div>')+'</div>'}
+ $('tagList').innerHTML=h||'<div style="padding:4px 12px;font-size:13px;color:var(--mute)">아직 태그가 없어요</div>'}
 }
 let listT=null;function renderListSoon(){clearTimeout(listT);listT=setTimeout(renderList,S.notes.size>1500?400:150)}
 
 /* ---------- editor ---------- */
 function renderEditor(keepText){
- const n=cur(),ed=$('ed');
+ const n=cur(),ed=$('ed');applyBg(n);
  $('ph').style.display=n?'none':'grid';
  for(const id of ['edTools','tags'])$(id).style.visibility=n?'visible':'hidden';
  $('trashBar').classList.toggle('show',!!(n&&n.del));
  $('bigBar').classList.toggle('show',!!(n&&n.err==='big'));
  $('info').classList.remove('show');
  if(!n){ed.value='';ed.style.visibility='hidden';drawChecks();document.body.classList.remove('preview');
-  const has=[...S.notes.values()].some(x=>!x.gone);
+  const has=[...S.notes.values()].some(x=>!x.gone&&!isSys(x));
   $('phT').textContent=has?'노트를 고르거나 새로 만드세요':'심플노트에서 노트를 옮겨 오세요';
   $('phS').textContent=has?'왼쪽 목록에서 노트를 열면 여기서 바로 편집돼요.':'심플노트에서 내보낸 notes.zip을 넣으면 노트·태그·체크리스트가 그대로 들어와요.';
   $('phBtns').innerHTML=has?'':'<button class="pri" data-act="imp">심플노트 파일 가져오기</button><button class="sec" data-act="new">새 노트 쓰기</button>';
@@ -629,7 +715,7 @@ function drawChecks(){
  while((mm=CB.exec(v))){const st=mm.index+mm[1].length;frag.append(v.slice(last,st));const sp=document.createElement('span');sp.textContent='- ['+mm[2]+']';sp.dataset.i=st;sp.dataset.on=mm[2]===' '?'':'1';frag.append(sp);spans.push(sp);last=st+5}
  frag.append(v.slice(last)+'\n');mir.replaceChildren(frag);
  const lh=parseFloat(getComputedStyle(ed).lineHeight)||28;
- box.innerHTML=spans.map(sp=>{const w=Math.max(sp.offsetWidth+2,24);return '<button class="cb'+(sp.dataset.on?' on':'')+'" data-i="'+sp.dataset.i+'" style="left:'+(sp.offsetLeft-1)+'px;top:'+sp.offsetTop+'px;width:'+w+'px;height:'+lh+'px" aria-label="체크 '+(sp.dataset.on?'해제':'하기')+'" tabindex="-1"'+(n.del?' disabled':'')+'><span></span></button>'}).join('');
+ box.innerHTML=spans.map(sp=>{const w=Math.max(sp.offsetWidth+2,24);return '<button class="cb'+(sp.dataset.on?' on':'')+'" data-i="'+sp.dataset.i+'" style="left:'+(sp.offsetLeft-1)+'px;top:'+sp.offsetTop+'px;--bx:'+(1-sp.offsetLeft)+'px;--by:'+(-sp.offsetTop)+'px;width:'+w+'px;height:'+lh+'px" aria-label="체크 '+(sp.dataset.on?'해제':'하기')+'" tabindex="-1"'+(n.del?' disabled':'')+'><span></span></button>'}).join('');
  $('cksIn').style.transform='translateY('+(-ed.scrollTop)+'px)';
 }
 $('cksIn').addEventListener('click',e=>{
@@ -695,7 +781,7 @@ $('bInfo').onclick=e=>{e.stopPropagation();const n=cur();if(!n)return;const box=
  if(n.pub)rows.push(['게시 주소',n.pub]);
  if(n.col&&n.col.length)rows.push(['공유한 사람',n.col.join(', ')]);
  $('infoDl').innerHTML=rows.map(([a,b])=>'<dt>'+esc(a)+'</dt><dd>'+esc(b)+'</dd>').join('');
- $('swPin').checked=n.pin;$('swMd').checked=n.md;$('swPin').disabled=$('swMd').disabled=!!n.del;box.classList.add('show')};
+ renderWps(n);$('swPin').checked=n.pin;$('swMd').checked=n.md;$('swPin').disabled=$('swMd').disabled=!!n.del;box.classList.add('show')};
 $('swPin').onchange=e=>{const n=cur();if(!n)return;n.pin=e.target.checked;touch(n);renderEditor(true);renderList();$('info').classList.add('show')};
 $('swMd').onchange=e=>{const n=cur();if(!n)return;n.md=e.target.checked;if(!n.md)S.preview=false;touch(n);renderEditor(true);$('info').classList.add('show')};
 document.addEventListener('click',e=>{if(!e.target.closest('#info')&&!e.target.closest('#bInfo'))$('info').classList.remove('show')});
@@ -710,11 +796,16 @@ $('tagin').addEventListener('blur',e=>{if(e.target.value.trim()){addTag(e.target
 function setDrawer(open){document.body.classList.toggle('dr',open);if(innerWidth>=1100)LS.set('drawer',open)}
 $('menu').onclick=()=>setDrawer(!document.body.classList.contains('dr'));
 $('scrim').onclick=()=>setDrawer(false);
-function go(view,tag=null){LIMIT=200;$('notes').scrollTop=0;S.view=view;S.tag=tag;S.sel=null;document.body.classList.remove('open');if(innerWidth<1100)setDrawer(false);renderList();renderEditor()}
+function go(view,tag=null){LIMIT=200;document.body.classList.remove('reord');$('notes').scrollTop=0;S.view=view;S.tag=tag;S.sel=null;document.body.classList.remove('open');if(innerWidth<1100)setDrawer(false);renderList();renderEditor()}
 $('nvAll').onclick=()=>go('all');$('nvTrash').onclick=()=>go('trash');
-$('tagList').onclick=e=>{const b=e.target.closest('[data-tag]');if(b)go('tag',b.dataset.tag)};
+$('tagList').onclick=e=>{const f=e.target.closest('[data-fold]');if(f){const id=f.dataset.fold,op=!f.classList.contains('open');LS.set('fopen:'+id,op);f.classList.toggle('open',op);f.setAttribute('aria-expanded',op);f.nextElementSibling.classList.toggle('open',op);return}
+ const b=e.target.closest('[data-tag]');if(b)go('tag',b.dataset.tag)};
+$('bReord').onclick=()=>{document.body.classList.add('reord');LIMIT=200;renderList()};
+$('reDone').onclick=()=>{document.body.classList.remove('reord');renderList()};
+$('reReset').onclick=()=>{delete LAY.noteOrder[S.tag];saveLayout();document.body.classList.remove('reord');renderList();toast('이 태그는 다시 정렬 기준(설정)대로 보여요')};
+sortable($('notes'),'.it',par=>{if(S.view!=='tag')return;LAY.noteOrder[S.tag]=[...par.querySelectorAll(':scope>.it')].map(x=>x.dataset.id);saveLayout()});
 $('notes').addEventListener('scroll',e=>{const b=e.target;if(b.scrollTop+b.clientHeight>b.scrollHeight-600&&lastRows.length>LIMIT){LIMIT+=200;const t=b.scrollTop;renderList();b.scrollTop=t}},{passive:true});
-$('notes').onclick=e=>{const b=e.target.closest('.it');if(b)select(b.dataset.id)};
+$('notes').onclick=e=>{if(document.body.classList.contains('reord'))return;const b=e.target.closest('.it');if(b)select(b.dataset.id)};
 $('back').onclick=()=>{select(null)};
 $('newN').onclick=()=>newNote();
 $('today').onclick=()=>newNote(ymd()+' ');
@@ -736,18 +827,35 @@ $('sort').onchange=e=>{S.sort=e.target.value;LS.set('sort',S.sort);renderList()}
 $('rev').onchange=e=>{S.rev=e.target.checked;LS.set('rev',S.rev);renderList()};
 
 /* ---------- tag editing ---------- */
-$('tagEdit').onclick=()=>{
- const rows=allTags();
- $('tagRows').innerHTML=rows.length?rows.map(([t,c])=>'<div class="tgrow"><input value="'+esc(t)+'" data-old="'+esc(t)+'" aria-label="태그 이름"><span style="font-size:13px;color:var(--mute);width:40px;text-align:end">'+c+'개</span><button class="ib dng" data-deltag="'+esc(t)+'" aria-label="태그 삭제"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div>').join(''):'<p>아직 태그가 없어요.</p>';
- try{$('dTags').showModal()}catch(e){}
-};
-$('tagRows').addEventListener('change',e=>{const i=e.target.closest('input[data-old]');if(!i)return;const o=i.dataset.old,v=i.value.trim();if(!v||v===o){i.value=o;return}
- for(const n of S.notes.values())if(!n.gone&&n.tags.includes(o)){n.tags=[...new Set(n.tags.map(t=>t===o?v:t))];touch(n)}
- i.dataset.old=v;if(S.tag===o)S.tag=v;renderList();renderTags();toast('태그 이름을 바꿨어요')});
-$('tagRows').addEventListener('click',async e=>{const b=e.target.closest('[data-deltag]');if(!b)return;const t=b.dataset.deltag;
+function renderTagDlg(){const T=tagTree();const opts=sel=>'<option value="">폴더 밖</option>'+LAY.folders.map(f=>'<option value="'+esc(f.id)+'"'+(f.id===sel?' selected':'')+'>'+esc(f.name)+'</option>').join('');
+ const row=(t,fid)=>'<div class="tgrow" data-t="'+esc(t)+'"><span class="hd" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span><input value="'+esc(t)+'" data-old="'+esc(t)+'" aria-label="태그 이름"><span style="font-size:13px;color:var(--mute);width:34px;text-align:end">'+T.cnt.get(t)+'</span>'+(LAY.folders.length?'<select data-mv="'+esc(t)+'" aria-label="폴더">'+opts(fid)+'</select>':'')+'<button class="ib dng" data-deltag="'+esc(t)+'" aria-label="태그 삭제"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div>';
+ let h='<div class="tgsec"><b>태그</b></div><div class="tggrp" data-g="">'+T.top.map(t=>row(t,'')).join('')+'</div>';
+ for(const f of T.folders)h+='<div class="tgsec"><svg viewBox="0 0 24 24" style="color:var(--acc)"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><input value="'+esc(f.name)+'" data-fname="'+esc(f.id)+'" aria-label="폴더 이름"><button class="ib dng" data-delf="'+esc(f.id)+'" aria-label="폴더 삭제"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="tggrp" data-g="'+esc(f.id)+'">'+(f.tags.map(t=>row(t,f.id)).join('')||'<p style="margin:4px 0 8px;font-size:13px">태그 오른쪽 칸에서 이 폴더를 고르면 여기로 들어와요.</p>')+'</div>';
+ $('tagRows').innerHTML=T.cnt.size||LAY.folders.length?h:'<p>아직 태그가 없어요.</p>'}
+$('tagEdit').onclick=()=>{renderTagDlg();try{$('dTags').showModal()}catch(e){}};
+function tagsFromDlg(){const g=[...$('tagRows').querySelectorAll('.tggrp')];const top=g.find(x=>x.dataset.g==='');
+ LAY.tagOrder=top?[...top.querySelectorAll(':scope>.tgrow')].map(r=>r.dataset.t):LAY.tagOrder;
+ for(const f of LAY.folders){const el=g.find(x=>x.dataset.g===f.id);if(el){const shown=[...el.querySelectorAll(':scope>.tgrow')].map(r=>r.dataset.t);f.tags=shown.concat(f.tags.filter(t=>!shown.includes(t)))}}}
+sortable($('tagRows'),'.tgrow',()=>{tagsFromDlg();saveLayout();renderList()});
+function renameInLayout(o,v){if(LAY.tagOrder)LAY.tagOrder=LAY.tagOrder.map(t=>t===o?v:t);for(const f of LAY.folders)f.tags=[...new Set(f.tags.map(t=>t===o?v:t))];if(LAY.noteOrder[o]){if(!LAY.noteOrder[v])LAY.noteOrder[v]=LAY.noteOrder[o];delete LAY.noteOrder[o]}}
+function dropFromLayout(t){if(LAY.tagOrder)LAY.tagOrder=LAY.tagOrder.filter(x=>x!==t);for(const f of LAY.folders)f.tags=f.tags.filter(x=>x!==t);delete LAY.noteOrder[t]}
+$('tagRows').addEventListener('change',e=>{
+ const fn=e.target.closest('input[data-fname]');if(fn){const f=LAY.folders.find(x=>x.id===fn.dataset.fname);const v=fn.value.trim();if(f&&v){f.name=v.slice(0,60);saveLayout();renderList()}else fn.value=f?f.name:'';return}
+ const mv=e.target.closest('select[data-mv]');if(mv){const t=mv.dataset.mv;for(const f of LAY.folders)f.tags=f.tags.filter(x=>x!==t);if(mv.value){const f=LAY.folders.find(x=>x.id===mv.value);if(f)f.tags.push(t)}else{LAY.tagOrder=(LAY.tagOrder||tagTree().top).filter(x=>x!==t).concat(t)}saveLayout();renderTagDlg();renderList();return}
+ const i=e.target.closest('input[data-old]');if(!i)return;const o=i.dataset.old,v=i.value.trim();if(!v||v===o){i.value=o;return}
+ for(const n of S.notes.values())if(!n.gone&&!isSys(n)&&n.tags.includes(o)){n.tags=[...new Set(n.tags.map(t=>t===o?v:t))];touch(n)}
+ renameInLayout(o,v);saveLayout();if(S.tag===o)S.tag=v;renderList();renderTags();renderTagDlg();toast('태그 이름을 바꿨어요')});
+$('tagRows').addEventListener('click',async e=>{
+ const df=e.target.closest('[data-delf]');if(df){const f=LAY.folders.find(x=>x.id===df.dataset.delf);if(!f)return;
+  if(!await ask('"'+f.name+'" 폴더를 없앨까요?','안에 있던 태그와 노트는 그대로이고, 태그는 폴더 밖으로 나와요.','폴더 없애기',true)){$('tagEdit').click();return}
+  LAY.folders=LAY.folders.filter(x=>x!==f);saveLayout();renderList();$('tagEdit').click();return}
+ const b=e.target.closest('[data-deltag]');if(!b)return;const t=b.dataset.deltag;
  if(!await ask('"'+t+'" 태그를 지울까요?','노트는 그대로 두고 태그만 떼어 내요.','태그 삭제',true)){$('tagEdit').click();return}
- for(const n of S.notes.values())if(!n.gone&&n.tags.includes(t)){n.tags=n.tags.filter(x=>x!==t);touch(n)}
- if(S.tag===t)go('all');renderList();renderTags();$('tagEdit').click()});
+ for(const n of S.notes.values())if(!n.gone&&!isSys(n)&&n.tags.includes(t)){n.tags=n.tags.filter(x=>x!==t);touch(n)}
+ dropFromLayout(t);saveLayout();if(S.tag===t)go('all');renderList();renderTags();$('tagEdit').click()});
+$('fdNew').onclick=()=>{let k=1;while(LAY.folders.some(f=>f.name==='새 폴더'+(k>1?' '+k:'')))k++;LAY.folders.push({id:'f'+Date.now().toString(36),name:'새 폴더'+(k>1?' '+k:''),tags:[]});saveLayout();renderTagDlg();renderList();
+ const ins=$('tagRows').querySelectorAll('input[data-fname]');const last=ins[ins.length-1];if(last){last.focus();last.select()}};
+$('tgAuto').onclick=()=>{LAY.tagOrder=null;const c=new Map(allTags());for(const f of LAY.folders)f.tags.sort((a,b)=>((c.get(b)||0)-(c.get(a)||0))||a.localeCompare(b,'ko'));saveLayout();renderTagDlg();renderList();toast('많이 쓴 순으로 정리했어요')};
 
 /* ---------- import ---------- */
 $('bImp').onclick=()=>$('file').click();
@@ -761,7 +869,7 @@ function fromSN(x,del){
  tags=tags.filter(t=>!isEmailTag(t));
  const n={id:cleanId(x.id||x.key),c,tags:[...new Set(tags)],pin:!!x.pinned||sys.includes('pinned'),md:!!x.markdown||sys.includes('markdown'),del:!!del||!!x.deleted,
   cr:toMs(x.creationDate??x.createdate??x.lastModified),m:toMs(x.lastModified??x.modifydate??x.creationDate)};
- if(x.publicURL)n.pub=String(x.publicURL);if(col.length)n.col=col;
+ if(x.publicURL)n.pub=String(x.publicURL);if(col.length)n.col=col;if(typeof x.background==='string'&&x.background)n.bg=x.background.slice(0,20);
  return n;
 }
 function parseSNJson(obj){
@@ -842,7 +950,7 @@ async function importFiles(files){
 /* ---------- export ---------- */
 function toSNExport(){
  const act=[],tr=[];
- const list=[...S.notes.values()].filter(n=>!n.gone).sort((a,b)=>b.m-a.m);
+ const list=[...S.notes.values()].filter(n=>!n.gone&&!isSys(n)).sort((a,b)=>b.m-a.m);
  for(const n of list){
   const o={id:n.id,content:n.c.replace(/\r\n/g,'\n').replace(/\n/g,'\r\n'),creationDate:new Date(n.cr).toISOString(),lastModified:new Date(n.m).toISOString()};
   if(n.pin)o.pinned=true;if(n.md)o.markdown=true;
@@ -929,10 +1037,10 @@ async function migrateLegacy(){
   if(put.length){renderListSoon();toast('이전 버전에 저장된 노트 '+put.length+'개를 새 저장 방식으로 옮겼어요')}
  }catch(e){}
 }
-function fromRemote(id,d){const n={id,c:String(d.c??''),tags:Array.isArray(d.t)?d.t.map(String):[],pin:!!d.p,md:!!d.md,del:!!d.d,cr:+d.cr||+d.m||Date.now(),m:+d.m||0,dirty:0,synced:1,err:''};if(d.pub)n.pub=String(d.pub);if(Array.isArray(d.col))n.col=d.col.map(String);return n}
+function fromRemote(id,d){const n={id,c:String(d.c??''),tags:Array.isArray(d.t)?d.t.map(String):[],pin:!!d.p,md:!!d.md,del:!!d.d,cr:+d.cr||+d.m||Date.now(),m:+d.m||0,dirty:0,synced:1,err:''};if(d.pub)n.pub=String(d.pub);if(Array.isArray(d.col))n.col=d.col.map(String);if(typeof d.bg==='string'&&d.bg)n.bg=d.bg.slice(0,20);return n}
 const enc=new TextEncoder(),bytes=s=>enc.encode(s).length;
 function stamp(o){if(Sync.mode==='fb')o.st=window.firebase.firestore.FieldValue.serverTimestamp();return o}
-function toRemote(n){const o={c:n.c,t:n.tags,p:!!n.pin,md:!!n.md,d:!!n.del,cr:n.cr,m:n.m,v:1};if(n.pub)o.pub=n.pub;if(n.col)o.col=n.col;return o}
+function toRemote(n){const o={c:n.c,t:n.tags,p:!!n.pin,md:!!n.md,d:!!n.del,cr:n.cr,m:n.m,v:1};if(n.pub)o.pub=n.pub;if(n.col)o.col=n.col;if(n.bg)o.bg=n.bg;return o}
 function toRemoteDocs(n){
  const main=toRemote(n);
  if(bytes(JSON.stringify(main))<=240000)return {main:stamp(main),parts:[]};
