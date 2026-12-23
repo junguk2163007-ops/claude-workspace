@@ -72,6 +72,7 @@ body.dr #drawer{display:flex}
 .srch .x{width:32px;height:32px;display:grid;place-items:center}
 #notes{flex:1;overflow:auto;overscroll-behavior:contain}
 .it{display:block;width:100%;text-align:start;padding:12px 16px 12px 18px;border-bottom:1px solid var(--line);border-radius:0;position:relative}
+#notes>.it{content-visibility:auto;contain-intrinsic-size:auto 76px}body.reord #notes>.it{content-visibility:visible}
 .it:hover{background:var(--hov)}
 .it.on{background:var(--sel)}
 .it .t{display:flex;gap:6px;align-items:baseline;font-weight:600;font-size:15px}
@@ -641,6 +642,22 @@ function visible(){
 }
 const PIN='<svg class="pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg>';
 let lastRows=[],LIMIT=200;
+const ROWS=new Map(),TX=new Map();let tagHtml='';
+function tx(n){const e=TX.get(n.id);if(e&&e[0]===n.c)return e;const v=[n.c,title(n.c),excerpt(n.c)];TX.set(n.id,v);return v}
+function patchRows(box,rows,html,moreHtml){
+ for(const ch of [...box.children])if(!ch.classList.contains('it')&&ch.id!=='more')ch.remove();
+ const want=[];
+ for(const n of rows){let el=ROWS.get(n.id);
+  if(!el){el=document.createElement('button');el.className='it';el.setAttribute('role','listitem');el.dataset.id=n.id;ROWS.set(n.id,el)}
+  const h=html(n);if(el._h!==h){el.innerHTML=h;el._h=h}
+  el.classList.toggle('on',n.id===S.sel);want.push(el)}
+ const keep=new Set(want);for(const ch of [...box.children])if(ch.id!=='more'&&!keep.has(ch))ch.remove();
+ let mo=$('more');
+ for(let i=0;i<want.length;i++){const c=box.children[i];if(c!==want[i])box.insertBefore(want[i],c||null)}
+ if(moreHtml){if(!mo||mo._h!==moreHtml){const t=document.createElement('div');t.innerHTML=moreHtml;const nm=t.firstElementChild;nm._h=moreHtml;if(mo)mo.replaceWith(nm);else box.append(nm);mo=nm}else if(mo!==box.lastElementChild)box.append(mo)}
+ else if(mo)mo.remove();
+ if(ROWS.size>want.length*3+500)for(const [id,el] of ROWS)if(!el.isConnected)ROWS.delete(id);
+}
 function renderList(){
  const a=visible();lastRows=a;
  const box=$('notes');
@@ -653,7 +670,8 @@ function renderList(){
   box.innerHTML=h;
  }else{
   const ord=S.sort==='cr'?'cr':'m';
-  box.innerHTML=a.slice(0,document.body.classList.contains('reord')?5000:LIMIT).map(n=>'<button class="it'+(n.id===S.sel?' on':'')+'" role="listitem" data-id="'+esc(n.id)+'">'+'<span class="hd" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>'+(n.pin&&S.view!=='trash'?PIN:'')+'<span class="t"><b>'+esc(title(n.c))+'</b>'+(n.err==='big'?'<span class="flag">기기만</span>':'')+'<time>'+esc(fmtList(n[ord]))+'</time></span><span class="x">'+esc(excerpt(n.c))+'</span></button>').join('')+(a.length>LIMIT?'<div class="empty" id="more">노트 '+a.length.toLocaleString()+'개 중 '+LIMIT+'개 표시 · 내리면 더 보여요</div>':'');
+  const rows=a.slice(0,document.body.classList.contains('reord')?5000:LIMIT);
+  patchRows(box,rows,n=>'<span class="hd" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg></span>'+(n.pin&&S.view!=='trash'?PIN:'')+'<span class="t"><b>'+esc(tx(n)[1])+'</b>'+(n.err==='big'?'<span class="flag">기기만</span>':'')+'<time>'+esc(fmtList(n[ord]))+'</time></span><span class="x">'+esc(tx(n)[2])+'</span>',(a.length>LIMIT?'<div class="empty" id="more">노트 '+a.length.toLocaleString()+'개 중 '+LIMIT+'개 표시 · 내리면 더 보여요</div>':''));
  }
  let ca=0,ct=0;for(const n of S.notes.values())if(!n.gone&&!isSys(n))n.del?ct++:ca++;
  document.body.classList.toggle('tagview',S.view==='tag');if(S.view!=='tag')document.body.classList.remove('reord');
@@ -664,7 +682,7 @@ function renderList(){
  let h=T.top.map(tb).join('');
  for(const f of T.folders){const op=LS.get('fopen:'+f.id,false)||(S.view==='tag'&&f.tags.includes(S.tag));const sum=f.tags.reduce((a,t)=>a+T.cnt.get(t),0);
   h+='<button class="nv fd'+(op?' open':'')+'" data-fold="'+esc(f.id)+'" aria-expanded="'+op+'"><svg viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="nm">'+esc(f.name)+'</span><span class="n">'+(f.tags.length||'')+'</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button><div class="fdin'+(op?' open':'')+'">'+(f.tags.map(tb).join('')||'<div style="padding:4px 12px;font-size:12px;color:var(--mute)">비어 있어요</div>')+'</div>'}
- $('tagList').innerHTML=h||'<div style="padding:4px 12px;font-size:13px;color:var(--mute)">아직 태그가 없어요</div>'}
+ {const th=h||'<div style="padding:4px 12px;font-size:13px;color:var(--mute)">아직 태그가 없어요</div>';if(tagHtml!==th){$('tagList').innerHTML=th;tagHtml=th}}}
 }
 let listT=null;function renderListSoon(){clearTimeout(listT);listT=setTimeout(renderList,S.notes.size>1500?400:150)}
 
@@ -706,12 +724,15 @@ function addTag(raw){const n=cur();if(!n)return;const t=raw.trim().replace(/,+$/
 
 function select(id,{focus=false}={}){
  const prev=cur();if(S.hist){S.hist=null;$('histBar').classList.remove('show');document.body.classList.remove('histmode')}
- if(prev&&prev.id!==id&&!prev.del&&!prev.c.trim()&&!prev.tags.length){killNotes([prev.id],true)}
+ let full=false;
+ if(prev&&prev.id!==id&&!prev.del&&!prev.c.trim()&&!prev.tags.length){killNotes([prev.id],true);full=true}
  else if(prev&&prev.id!==id){clearTimeout(histIdleT);histRecord(prev.id)}
  if(id&&S.notes.get(id)?.c.trim())histBaseline(id);
  S.sel=id;S.preview=false;
  document.body.classList.toggle('open',!!id);
- renderEditor();renderList();
+ renderEditor();
+ const row=id&&ROWS.get(id);const rowIn=row&&row.parentNode===$('notes');
+ if(full||(id&&!rowIn))renderList();else{for(const el of $('notes').querySelectorAll('.it.on'))el.classList.remove('on');if(rowIn)row.classList.add('on')}
  const ed=$('ed');ed.scrollTop=0;
  if(focus&&id){ed.focus();const L=ed.value.length;ed.setSelectionRange(L,L)}
 }
@@ -757,14 +778,17 @@ function toggleChecklistLines(){
 }
 
 /* ---------- checkbox overlay ---------- */
-let ckT=null;function drawChecksSoon(){cancelAnimationFrame(ckT);ckT=requestAnimationFrame(drawChecks)}
+let ckT=null,ckKey='';function drawChecksSoon(){cancelAnimationFrame(ckT);ckT=requestAnimationFrame(drawChecks)}
 function drawChecks(){
  const n=cur(),ed=$('ed'),mir=$('mir'),box=$('cksIn');
- if(!n||S.preview||!/- \[[ xX]\]/.test(ed.value)){box.innerHTML='';mir.textContent='';return}
- const v=ed.value;mir.style.width=ed.clientWidth+'px';
+ if(!n||S.preview||!/- \[[ xX]\]/.test(ed.value)){if(ckKey){box.innerHTML='';mir.textContent='';ckKey=''}return}
+ const v=ed.value;let le=0,m0;CB.lastIndex=0;while((m0=CB.exec(v)))le=m0.index+m0[0].length;CB.lastIndex=0;{const nl=v.indexOf('\n',le);le=nl<0?v.length:nl}
+ const cs=getComputedStyle(ed),key=ed.clientWidth+'|'+cs.font+'|'+cs.lineHeight+'|'+cs.letterSpacing+'|'+(n.del?1:0)+'|'+v.slice(0,le);
+ if(key===ckKey){box.style.transform='translateY('+(-ed.scrollTop)+'px)';return}
+ ckKey=key;mir.style.width=ed.clientWidth+'px';
  const frag=document.createDocumentFragment();let last=0,mm;const spans=[];CB.lastIndex=0;
  while((mm=CB.exec(v))){const st=mm.index+mm[1].length;frag.append(v.slice(last,st));const sp=document.createElement('span');sp.textContent='- ['+mm[2]+']';sp.dataset.i=st;sp.dataset.on=mm[2]===' '?'':'1';frag.append(sp);spans.push(sp);last=st+5}
- frag.append(v.slice(last)+'\n');mir.replaceChildren(frag);
+ frag.append(v.slice(last,le)+'\n');mir.replaceChildren(frag);
  const lh=parseFloat(getComputedStyle(ed).lineHeight)||28;
  box.innerHTML=spans.map(sp=>{const w=Math.max(sp.offsetWidth+2,24);return '<button class="cb'+(sp.dataset.on?' on':'')+'" data-i="'+sp.dataset.i+'" style="left:'+(sp.offsetLeft-1)+'px;top:'+sp.offsetTop+'px;--bx:'+(1-sp.offsetLeft)+'px;--by:'+(-sp.offsetTop)+'px;width:'+w+'px;height:'+lh+'px" aria-label="체크 '+(sp.dataset.on?'해제':'하기')+'" tabindex="-1"'+(n.del?' disabled':'')+'><span></span></button>'}).join('');
  $('cksIn').style.transform='translateY('+(-ed.scrollTop)+'px)';
