@@ -1,5 +1,6 @@
 (() => {
-  const MARGIN = 20e6;       // 한도 앞에서 남겨 두는 여유
+  const RESERVE = 200e6;     // 올리기는 한도보다 0.2GB 앞에서 멈춘다 (10GB면 9.8GB)
+  const HARD = 20e6;         // 옮기기처럼 잠깐 두 벌이 되는 작업도 여기는 넘지 않는다
   const MAXFILE = 4.9e9;
   const CACHE = 'poolbox:list';
   const HIDDEN = new Set(['.keep', '.bzEmpty']);
@@ -42,12 +43,16 @@
         if (r.status === 'fulfilled') raw[list[i].provider] = r.value;
         else { down.add(list[i].provider); error = r.reason; } // 안 닿는 곳은 마지막 목록을 그대로 보여 준다
       });
-      index(); save();
+      index(); save(); listed = Date.now();
       if (error) throw error;
     } finally { $('sync').classList.remove('spin'); render(); }
   }
   // 부른 시점 이후의 목록을 돌려준다. 읽는 중이면 끝난 뒤 한 번 더 읽는다.
-  let running = null, queued = null;
+  let running = null, queued = null, listed = 0;
+  // 같은 브라우저의 다른 탭과는 저장 작업을 한 줄로 세운다.
+  const locked = fn => navigator.locks ? navigator.locks.request('poolbox-write', fn) : fn();
+  const wrote = () => { try { localStorage.setItem('poolbox:wrote', Date.now()); } catch (_) {} };
+  const stale = () => Date.now() - listed > 30000 || Number(localStorage.getItem('poolbox:wrote') || 0) > listed;
   function refresh() {
     if (!running) return (running = load().finally(() => { running = null; }));
     return queued || (queued = running.catch(() => {}).then(() => { queued = null; return refresh(); }));
@@ -122,43 +127,87 @@
   };
   const mimeOf = n => MIME[extOf(n)] || (kindOf(n) === 'text' ? 'text/plain; charset=utf-8' : 'application/octet-stream');
 
-  const ICON = {
-    dir: '<path d="M3 6.5A1.5 1.5 0 0 1 4.500 5h5l2 2.500h8A1.500 1.500 0 0 1 21 9v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z" fill="currentColor"/>',
-    page: '<path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.600"/><path d="M14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.600"/>'
+  const SVG = {
+    dir: '<path d="M2.500 6.500A2 2 0 0 1 4.500 4.500h4.600c.5 0 1 .2 1.400.6L12 6.500h7.500a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#7aa7f7" stroke="none"/><path d="M2.500 9.500h19V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#4f86ee" stroke="none"/>',
+    page: '<path d="M6 2.500h8.500L20 8v12a1.500 1.500 0 0 1-1.500 1.500h-12A1.500 1.500 0 0 1 5 20V3.500a1 1 0 0 1 1-1z" fill="var(--card)" stroke="currentColor" stroke-width="1.400"/><path d="M14.500 2.500V8H20" fill="none" stroke="currentColor" stroke-width="1.400"/>',
+    down: '<path d="M12 4v11m-5-4 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/>',
+    more: '<circle cx="5" cy="12" r="1.700"/><circle cx="12" cy="12" r="1.700"/><circle cx="19" cy="12" r="1.700"/>'
   };
+  const svg = name => { const s = el('span', { className: 'svg' }); s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SVG[name]}</svg>`; return s; };
+  // 사진 미리보기: 내려받기가 무료인 저장소만. B2는 내려받기 한도가 있어 아이콘으로 둔다.
+  const thumbs = new Map();
+  const thumbOk = it => it.type === 'file' && it.s && !['b2'].includes(it.s) && !down.has(it.s) && it.size <= 4e6 && kindOf(it.name) === 'image';
   function icon(it) {
     const kind = it.type === 'dir' ? 'dir' : kindOf(it.name);
-    const s = el('span', { className: 'ico k-' + kind });
-    s.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${kind === 'dir' ? ICON.dir : ICON.page}</svg>`;
-    if (kind !== 'dir' && kind !== 'file') s.append(el('em', { textContent: extOf(it.name).slice(0, 4).toUpperCase() }));
-    return s;
+    const box = el('span', { className: 'ico k-' + kind });
+    box.append(svg(kind === 'dir' ? 'dir' : 'page'));
+    if (kind !== 'dir' && kind !== 'file') box.append(el('em', { textContent: extOf(it.name).slice(0, 4).toUpperCase() }));
+    if (view !== 'trash' && thumbOk(it)) {
+      const key = it.id + '|' + it.time;
+      const img = el('img', { alt: '', loading: 'lazy', draggable: false, onerror: () => img.remove() });
+      if (thumbs.has(key)) img.src = thumbs.get(key);
+      else {
+        // 6시간 단위로 같은 주소를 만들어 브라우저가 다시 받지 않게 한다.
+        const now = new Date(Math.floor(Date.now() / 216e5) * 216e5);
+        S3.url(store(it.s), it.key, { type: mimeOf(it.name), now }).then(u => { thumbs.set(key, u); img.src = u; }).catch(() => {});
+      }
+      box.append(img);
+    }
+    return box;
   }
 
+  const gb = n => fmtSize(n).replace(/(\.\d*?)0+(?=[A-Z])/, '$1').replace(/\.(?=[A-Z])/, '');
+  const capOf = s => s.limit - RESERVE;
   function renderUsage() {
     const list = S3.stores;
-    const bar = (label, n, limit) => {
+    const meter = (label, n, limit, note) => {
       const ratio = Math.min(1, n / limit);
-      const fill = el('i', { className: ratio > .95 ? 'full' : ratio > .8 ? 'warn' : '' });
+      const fill = el('i', { className: n >= limit - RESERVE ? 'full' : ratio > .8 ? 'warn' : '' });
       fill.style.width = (ratio * 100).toFixed(1) + '%';
-      return el('div', { className: 'meter' }, el('small', { textContent: `${label} ${fmtSize(n)} / ${fmtSize(limit).replace('.00', '')}` }), el('div', { className: 'bar' }, fill));
+      return el('div', { className: 'meter' }, el('small', { textContent: `${label}${fmtSize(n)} / ${gb(limit)}` }), el('div', { className: 'bar' }, fill), ...(note ? [el('small', { className: 'cap', textContent: note })] : []));
     };
-    const total = bar(list.length > 1 ? '합계' : '', list.reduce((a, s) => a + (used[s.provider] || 0), 0), list.reduce((a, s) => a + s.limit, 0) || 1);
+    const sum = f => list.reduce((a, s) => a + f(s), 0);
+    const room = sum(s => Math.max(0, free(s)));
+    const total = meter('', sum(s => used[s.provider] || 0), sum(s => s.limit) || 1,
+      room ? `${gb(sum(capOf))}에서 자동 차단 · ${fmtSize(room)} 남음` : '가득 참 · 업로드 차단됨');
     total.classList.add('total');
-    $('usage').replaceChildren(total, ...(list.length > 1 ? list.map(s => bar(shortOf(s.provider) + (down.has(s.provider) ? ' (연결 안 됨)' : ''), used[s.provider] || 0, s.limit)) : []));
+    $('usage').replaceChildren(total, ...(list.length > 1 ? list.map(s => meter(shortOf(s.provider) + (down.has(s.provider) ? ' (연결 안 됨) ' : ' '), used[s.provider] || 0, s.limit)) : []));
   }
+  const allFull = () => S3.stores.length > 0 && S3.stores.every(isFull);
+  function renderBanner() {
+    const list = S3.stores, full = list.filter(isFull), box = $('banner');
+    const cap = list.reduce((a, s) => a + capOf(s), 0), sum = list.reduce((a, s) => a + (used[s.provider] || 0), 0);
+    let kind = '', text = '';
+    if (allFull()) { kind = 'full'; text = '저장 공간이 가득 찼어요. 추가 요금이 나오지 않게 새 업로드를 막았어요.'; }
+    else if (full.length) { kind = 'warn'; text = `${full.map(s => shortOf(s.provider)).join(', ')}가 가득 찼어요. 새 파일은 다른 저장소에 담겨요.`; }
+    else if (cap && sum / cap > .85) { kind = 'warn'; text = `저장 공간이 얼마 남지 않았어요 (${fmtSize(cap - sum)} 남음).`; }
+    box.hidden = !text;
+    box.className = kind;
+    const trashed = text && view !== 'trash' && trashItems().length;
+    box.replaceChildren(el('span', { textContent: text }), ...(trashed ? [el('button', { type: 'button', textContent: '휴지통 비우기', onclick: () => purge(trashItems()) })] : []));
+    for (const id of ['add', 'add-dir', 'tab-add']) $(id).classList.toggle('blocked', allFull());
+  }
+  const refuseFull = () => blocked('저장 공간이 가득 찼어요. 무료 한도를 넘지 않게 업로드를 막았어요. 파일을 지우고 휴지통을 비우면 다시 올릴 수 있어요.');
+
+  const VIEWS = { files: '내 파일', recent: '최근 항목', media: '사진·동영상', trash: '휴지통' };
+  const flat = () => [...files.values()].filter(f => !HIDDEN.has(nameOf(f.path))).map(f => ({ type: 'file', name: nameOf(f.path), ...f })).sort((a, b) => b.time - a.time);
+  let reverse = false, layout = { files: 'list', recent: 'list', media: 'grid', trash: 'list' };
+  try { Object.assign(layout, JSON.parse(localStorage.getItem('poolbox:layout'))); } catch (_) {}
+  function setLayout(v) { layout[view] = v; try { localStorage.setItem('poolbox:layout', JSON.stringify(layout)); } catch (_) {} render(); }
 
   function render() {
     renderUsage();
-    $('title').textContent = view === 'trash' ? '휴지통' : query ? '검색' : cwd ? nameOf(cwd) : '내 파일';
+    renderBanner();
+    $('title').textContent = query && view === 'files' ? '검색' : view === 'files' && cwd ? nameOf(cwd) : VIEWS[view];
     $('back').hidden = view !== 'files' || (!cwd && !query);
     $('app').classList.toggle('selecting', picking || selected.size > 0);
     $('select-mode').textContent = picking || selected.size ? '완료' : '선택';
     $('select-mode').hidden = view === 'trash';
-    const trash = view === 'trash';
-    let list = trash ? trashItems() : query ? search(query) : childrenOf(cwd);
-    if (!trash) {
+    const trash = view === 'trash', browsing = view === 'files' && !query;
+    let list = trash ? trashItems() : view === 'recent' ? flat().slice(0, 100) : view === 'media' ? flat().filter(i => ['image', 'video'].includes(kindOf(i.name))) : query ? search(query) : childrenOf(cwd);
+    if (view === 'files') {
       const cmp = { name: (a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }), date: (a, b) => b.time - a.time, size: (a, b) => b.size - a.size }[sort];
-      list.sort((a, b) => (a.type === b.type ? cmp(a, b) : a.type === 'dir' ? -1 : 1));
+      list.sort((a, b) => (a.type === b.type ? cmp(a, b) * (reverse ? -1 : 1) : a.type === 'dir' ? -1 : 1));
     }
     shown = list;
     for (const p of selected) if (!list.some(i => i.id === p)) selected.delete(p);
@@ -166,8 +215,7 @@
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
     const crumbs = $('crumbs');
     crumbs.replaceChildren();
-    if (trash) crumbs.append(el('b', { textContent: '휴지통' }));
-    else if (query) crumbs.append(el('b', { textContent: `'${query}' 검색 결과 ${list.length}개` }));
+    if (!browsing) crumbs.append(el('b', { textContent: query && view === 'files' ? `'${query}' 검색 결과 ${list.length}개` : VIEWS[view] }));
     else {
       const parts = cwd.split('/').filter(Boolean);
       ['', ...parts].forEach((name, i) => {
@@ -178,27 +226,48 @@
         crumbs.append(b);
       });
     }
-    $('tools').hidden = trash;
+    $('tools').hidden = view !== 'files';
     $('empty-trash').hidden = !trash || !list.length;
     $('selbar').hidden = !selected.size;
     $('sel-count').textContent = `${selected.size}개 선택`;
 
+    const grid = !trash && layout[view] === 'grid';
+    $('as-list').classList.toggle('on', !grid);
+    $('as-grid').classList.toggle('on', grid);
+    $('as-list').parentElement.hidden = trash;
+    $('list').className = grid ? 'grid' : '';
+    $('cols').hidden = grid || !list.length;
+    $('col-where').textContent = trash ? '원래 위치' : browsing ? '저장 위치' : '폴더';
+    $('col-date').textContent = trash ? '삭제한 날짜' : '수정한 날짜';
+    $('check-all').hidden = trash;
+    $('check-all').checked = list.length > 0 && selected.size === list.length;
+    document.querySelectorAll('[data-sort]').forEach(b => { b.dataset.dir = view === 'files' && b.dataset.sort === sort ? (reverse ? 'up' : 'down') : ''; });
     $('list').replaceChildren(...list.map(row));
-    const empty = $('empty');
-    empty.hidden = !!list.length;
-    empty.textContent = trash ? '휴지통이 비어 있어요' : query ? '찾는 파일이 없어요' : '비어 있어요. 파일을 끌어다 놓거나 + 버튼으로 올려 주세요';
+    $('empty').hidden = !!list.length;
+    const [head, sub] = trash ? ['휴지통이 비어 있어요', '삭제한 파일은 여기에서 되살릴 수 있어요'] : query ? ['찾는 파일이 없어요', '다른 이름으로 검색해 보세요']
+      : view === 'media' ? ['사진·동영상이 없어요', '사진이나 동영상을 올리면 여기에 모여요'] : view === 'recent' ? ['최근 항목이 없어요', '파일을 올리면 여기에 보여요']
+      : ['여기에 파일을 끌어다 놓으세요', '또는 업로드 버튼을 눌러 올려 주세요'];
+    $('empty-head').textContent = head;
+    $('empty-sub').textContent = sub;
   }
 
   function row(it) {
-    const trash = view === 'trash';
-    const sub = trash ? `${it.parent ? it.parent.slice(0, -1) : '내 파일'} · ${fmtDate(it.time)} 삭제 · ${fmtSize(it.size)}`
-      : [query ? (parentOf(it.path).slice(0, -1) || '내 파일') : null, it.type === 'file' || it.size ? fmtSize(it.size) : '빈 폴더', fmtDate(it.time), it.s && S3.stores.length > 1 ? shortOf(it.s) : null].filter(Boolean).join(' · ');
+    const trash = view === 'trash', browsing = view === 'files' && !query;
+    const folder = trash ? (it.parent ? it.parent.slice(0, -1) : '내 파일') : (parentOf(it.path).slice(0, -1) || '내 파일');
+    const where = !browsing ? folder : it.s ? shortOf(it.s) : '';
+    const size = it.type === 'file' || it.size ? fmtSize(it.size) : '빈 폴더';
+    const sub = trash ? `${folder} · ${fmtDate(it.time)} 삭제 · ${fmtSize(it.size)}`
+      : [browsing ? null : folder, size, fmtDate(it.time), browsing && it.s && S3.stores.length > 1 ? shortOf(it.s) : null].filter(Boolean).join(' · ');
     const check = el('input', { type: 'checkbox', checked: selected.has(it.id), onclick: e => e.stopPropagation(), onchange: e => { e.target.checked ? selected.add(it.id) : selected.delete(it.id); render(); } });
     check.setAttribute('aria-label', it.name + ' 선택');
-    const li = el('li', { tabIndex: 0 },
+    const button = (cls, title, name, fn) => { const b = el('button', { type: 'button', className: cls, title, onclick: e => { e.stopPropagation(); fn(e); } }, svg(name)); b.setAttribute('aria-label', title); return b; };
+    const li = el('li', { tabIndex: 0, title: it.name, className: selected.has(it.id) ? 'sel' : '' },
       trash ? el('span') : check, icon(it),
-      el('div', { className: 'who' }, el('strong', { textContent: it.name }), el('small', { textContent: sub })),
-      el('button', { type: 'button', className: 'more', textContent: '⋯', title: '더 보기', onclick: e => { e.stopPropagation(); menu(it); } }));
+      el('div', { className: 'who' }, el('strong', { textContent: it.name }), el('small', { textContent: !trash && layout[view] === 'grid' && desktop.matches ? size : sub })),
+      el('span', { className: 'col', textContent: fmtDate(it.time) }), el('span', { className: 'col', textContent: it.type === 'dir' && !it.size ? '—' : fmtSize(it.size) }), el('span', { className: 'col', textContent: where || '—' }),
+      el('span', { className: 'acts' },
+        trash ? null : button('get', '내려받기', 'down', () => download([it])),
+        button('more', '더 보기', 'more', e => menu(it, desktop.matches ? { x: e.clientX, y: e.clientY } : undefined))));
     const tap = () => {
       if (trash) return menu(it);
       if (picking) { selected.has(it.id) ? selected.delete(it.id) : selected.add(it.id); return render(); }
@@ -219,7 +288,7 @@
     li.oncontextmenu = e => { e.preventDefault(); if (!touch) menu(it, { x: e.clientX, y: e.clientY }); };
     li.onclick = () => { if (held) { held = false; return; } tap(); };
     li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) li.onclick(); };
-    if (!trash && desktop.matches) {
+    if (browsing && desktop.matches) {
       li.draggable = true;
       li.ondragstart = e => { dragging = selected.has(it.id) ? pick() : [it]; e.dataTransfer.setData('text/x-poolbox', '1'); e.dataTransfer.effectAllowed = 'move'; };
       li.ondragend = () => { dragging = null; };
@@ -291,10 +360,11 @@
   async function menu(it, at) {
     const options = view === 'trash'
       ? [{ label: '복원', value: 'restore' }, { label: '완전히 삭제', value: 'purge', danger: true }]
-      : [{ label: it.type === 'dir' ? '열기' : '미리보기', value: 'open' }, { label: it.type === 'dir' ? 'ZIP으로 내려받기' : '내려받기', value: 'down' }, { label: '이름 바꾸기', value: 'rename' }, { label: '이동', value: 'move' }, { label: '삭제', value: 'del', danger: true }];
+      : [{ label: it.type === 'dir' ? '열기' : '미리보기', value: 'open' }, ...(view !== 'files' || query ? [{ label: '위치 열기', value: 'at' }] : []), { label: it.type === 'dir' ? 'ZIP으로 내려받기' : '내려받기', value: 'down' }, { label: '이름 바꾸기', value: 'rename' }, { label: '이동', value: 'move' }, { label: '삭제', value: 'del', danger: true }];
     const act = await sheet({ title: it.name, options: at ? options : [...options, CANCEL], at });
     if (act === 'open') it.type === 'dir' ? go(it.path) : Preview.open(it);
     if (act === 'down') download([it]);
+    if (act === 'at') go(parentOf(it.path));
     if (act === 'rename') rename(it);
     if (act === 'move') pickDir([it]);
     if (act === 'del') remove([it]);
@@ -335,15 +405,31 @@
     }));
     if (failed) throw failed;
   }
-  // 복사가 끝난 것만 원본을 지우므로, 중간에 끊겨도 파일은 남는다.
-  const relocate = (pairs, label) => pool(pairs, async p => { await S3.copy(need(p.s), p.key, p.to); await erase(p); }, label);
-  // 남은 공간이 가장 큰 저장소
-  const free = s => s.limit - MARGIN - (used[s.provider] || 0);
+  // 저장소 안 복사는 원본을 지우기 전까지 두 벌이 된다. 그 순간에도 한도를 넘지 않게 한다.
+  const sizeOf = p => byKey.get(p.s + '\n' + p.key)?.cur?.size || 0;
+  const copyRoom = id => (store(id)?.limit || 0) - HARD - (used[id] || 0);
+  const canCopy = list => list.every(p => sizeOf(p) <= copyRoom(p.s));
+  async function relocate(pairs, label) {
+    if (!canCopy(pairs)) throw new FullError('공간이 모자라서 멈췄어요. 옮기는 동안 파일이 잠깐 두 벌이 되는데 그만큼 자리가 없어요. 휴지통을 비우거나 파일을 지워 주세요');
+    const total = {};
+    for (const p of pairs) total[p.s] = (total[p.s] || 0) + sizeOf(p);
+    const tight = Object.keys(total).some(id => total[id] > copyRoom(id));
+    const one = async p => { await S3.copy(need(p.s), p.key, p.to); wrote(); await erase(p); };
+    if (!tight) return pool(pairs, one, label);
+    // 자리가 빠듯하면 하나씩: 복사 → 원본 삭제 → 다음
+    let n = 0;
+    for (const p of pairs) { await one(p); toast(`${label} ${++n}/${pairs.length}`, true); }
+  }
+  // 새로 담을 수 있는 남은 공간
+  const free = s => s.limit - RESERVE - (used[s.provider] || 0);
+  const isFull = s => free(s) <= 0;
   const roomiest = () => S3.stores.filter(s => !down.has(s.provider)).sort((a, b) => free(b) - free(a))[0];
   const marker = dir => { const s = roomiest(); if (!s) throw new Error('연결된 저장소가 없어요'); return S3.put(s, `files/${dir}.keep`, new Blob([]), 'application/octet-stream'); };
   async function keepDirs(dirs) {
     for (const dir of new Set(dirs)) if (dir && ![...files.values()].some(f => f.path.startsWith(dir))) await marker(dir);
   }
+  class FullError extends Error {}
+  const blocked = text => sheet({ title: '저장 공간이 모자라요', text, options: [{ label: '확인', value: null, primary: true }] });
 
   let working = false;
   async function job(label, fn, keep = []) {
@@ -351,15 +437,14 @@
     working = true;
     toast(label + '…', true);
     try {
-      await sync();
-      await fn();
+      await locked(async () => { await sync(); await fn(); wrote(); });
       await sync();
       if (keep.length) { await keepDirs(keep); await sync(); }
       selected.clear();
       toast(label + ' 완료');
     } catch (e) {
       await refresh().catch(() => {});
-      toast(e.message);
+      if (e instanceof FullError) { toast(''); blocked(e.message); } else toast(e.message);
     } finally { working = false; render(); }
   }
 
@@ -402,7 +487,10 @@
   }
   async function remove(items) {
     const what = items.length === 1 ? `'${items[0].name}'` : `${items.length}개 항목`;
-    const v = await sheet({ title: what + ' 삭제할까요?', text: '휴지통으로 옮겨요. 휴지통을 비우기 전까지는 용량을 계속 차지해요.', options: [{ label: '휴지통으로', value: 'trash', primary: true }, { label: '바로 완전 삭제', value: 'gone', danger: true }, CANCEL] });
+    const room = canCopy(items.flatMap(keysOf));
+    const v = await sheet({ title: what + ' 삭제할까요?',
+      text: room ? '휴지통으로 옮겨요. 휴지통을 비우기 전까지는 용량을 계속 차지해요.' : '저장소가 가득 차서 휴지통으로 옮길 자리가 없어요. 완전 삭제만 할 수 있고 되돌릴 수 없어요.',
+      options: [room && { label: '휴지통으로', value: 'trash', primary: true }, { label: room ? '바로 완전 삭제' : '완전 삭제', value: 'gone', danger: true }, CANCEL].filter(Boolean) });
     if (!v) return;
     const parents = items.map(i => parentOf(i.path));
     job('삭제', async () => {
@@ -442,7 +530,7 @@
       const home = new Map();
       for (const x of [...list].sort((a, b) => b.file.size - a.file.size)) {
         const best = room.sort((a, b) => b.left - a.left)[0];
-        if (!best || best.left < x.file.size) throw new Error(`공간이 모자라서 올리지 않았어요 ('${x.file.name}' ${fmtSize(x.file.size)}, 남은 공간 ${room.map(r => `${shortOf(r.s)} ${fmtSize(Math.max(0, r.left))}`).join(', ') || '없음'})`);
+        if (!best || best.left < x.file.size) throw new FullError(`'${x.file.name}'(${fmtSize(x.file.size)})을 담을 자리가 없어서 올리지 않았어요. 남은 공간: ${room.map(r => `${shortOf(r.s)} ${fmtSize(Math.max(0, r.left))}`).join(', ') || '없음'}. 무료 한도 0.2GB 앞에서 자동으로 막아요.`);
         best.left -= x.file.size;
         home.set(x, best.s);
       }
@@ -456,32 +544,59 @@
         queue.push({ file, path: dir + parts.join('/'), s: home.get(x) });
       }
       run();
-    } catch (e) { toast(e.message); }
+    } catch (e) { if (e instanceof FullError) blocked(e.message); else toast(e.message); }
   }
+  let history_ = []; // 이번 올리기의 결과 (목록 창에 보여 준다)
+  function upPanel(current, ratio) {
+    const done = history_.filter(h => h.ok).length, failed = history_.length - done, waiting = queue.length - (current ? 1 : 0);
+    const total = history_.length + queue.length;
+    $('up-name').textContent = queue.length ? `${total}개 중 ${history_.length + 1}번째 올리는 중` : failed ? `${done}개 완료, ${failed}개 실패` : `${done}개 업로드 완료`;
+    $('up-pct').textContent = queue.length ? Math.round(ratio * 100) + '%' : '';
+    $('up-fill').style.width = total ? ((history_.length + (current ? ratio : 0)) / total * 100) + '%' : '0';
+    const line = (name, state, cls) => el('li', { className: cls }, el('span', { textContent: name }), el('small', { textContent: state }));
+    $('up-list').replaceChildren(
+      ...(current ? [line(nameOf(current.path), Math.round(ratio * 100) + '%', 'now')] : []),
+      ...[...history_].reverse().slice(0, 30).map(h => line(h.name, h.ok ? '완료' : h.why, h.ok ? 'ok' : 'bad')),
+      ...(waiting > 0 ? [line(`대기 ${waiting}개`, '', 'wait')] : []));
+    $('up-stop').textContent = queue.length ? '중지' : '닫기';
+  }
+  let upHide;
   async function run() {
     if (uploading) return;
-    uploading = true; stopping = false;
-    let lock = null, done = 0, failed = 0, last = '';
+    uploading = true; stopping = false; history_ = [];
+    clearTimeout(upHide);
+    let lock = null;
     try { lock = await navigator.wakeLock?.request('screen'); } catch (_) {}
     $('up').hidden = false;
     while (queue.length && !stopping) {
       const q = queue[0], name = nameOf(q.path);
-      const show = r => { $('up-name').textContent = `${done + 1}/${done + queue.length + failed} ${name}`; $('up-pct').textContent = Math.round(r * 100) + '%'; $('up-fill').style.width = (r * 100) + '%'; };
-      show(0);
+      upPanel(q, 0);
       try {
-        const key = 'files/' + q.path, id = q.s + '\n' + key;
-        await S3.put(need(q.s), key, q.file, q.file.type || mimeOf(name), show);
-        done++;
-        used[q.s] += q.file.size; files.set(id, { id, s: q.s, key, path: q.path, size: q.file.size, time: Date.now() });
+        await locked(async () => {
+          // 올리기 직전에 다시 확인한다. 그사이 다른 기기·탭이 채웠을 수 있다.
+          if (stale() || q.file.size > 100e6) await sync();
+          let s = need(q.s);
+          if (q.file.size > free(s)) {
+            s = roomiest();
+            if (!s || q.file.size > free(s)) throw new FullError('가득 차서 막았어요');
+          }
+          const key = 'files/' + q.path, id = s.provider + '\n' + key;
+          await S3.put(s, key, q.file, q.file.type || mimeOf(name), r => upPanel(q, r));
+          wrote(); listed = Date.now();
+          used[s.provider] += q.file.size; files.set(id, { id, s: s.provider, key, path: q.path, size: q.file.size, time: Date.now() });
+        });
+        history_.push({ name, ok: true });
         render();
-      } catch (e) { failed++; last = e.message; }
+      } catch (e) { history_.push({ name, ok: false, why: e.message }); }
       queue.shift();
     }
     queue = []; uploading = false;
-    $('up').hidden = true;
+    const done = history_.filter(h => h.ok).length, failed = history_.filter(h => !h.ok);
+    upPanel(null, 0);
     lock?.release().catch(() => {});
     await refresh().catch(() => {});
-    toast(failed ? `${done}개 올림, ${failed}개 실패: ${last}` : `${done}개 올렸어요`);
+    toast(failed.length ? `${done}개 올림, ${failed.length}개 실패: ${failed.at(-1).why}` : `${done}개 올렸어요`);
+    if (!failed.length) upHide = setTimeout(() => { if (!uploading) $('up').hidden = true; }, 4000);
   }
   async function walk(entry, prefix, out) {
     if (entry.isFile) { out.push({ file: await new Promise((res, rej) => entry.file(res, rej)), rel: prefix + entry.name }); return; }
@@ -600,11 +715,20 @@
 
   function settings() {
     $('set-stores').replaceChildren(...S3.stores.map(s => el('li', {},
-      el('div', { className: 'who' }, el('strong', { textContent: S3.info(s).name }), el('small', { textContent: `${s.bucket} · ${fmtSize(used[s.provider] || 0)} / ${fmtSize(s.limit).replace('.00', '')}` })),
+      el('div', { className: 'who' }, el('strong', { textContent: S3.info(s).name }), el('small', { textContent: `${s.bucket} · ${fmtSize(used[s.provider] || 0)} / ${gb(s.limit)} · ${gb(capOf(s))}에서 차단` })),
+      el('button', { type: 'button', textContent: '한도', onclick: () => editLimit(s) }),
       el('button', { type: 'button', className: 'danger', textContent: '연결 끊기', onclick: () => disconnect(s) }))));
     $('set-old').hidden = !oldBytes;
     $('set-old').textContent = `숨은 옛 버전 지우기 (${fmtSize(oldBytes)})`;
     $('settings').showModal();
+  }
+  async function editLimit(s) {
+    $('settings').close();
+    const max = S3.info(s).limit / 1e9;
+    const v = await sheet({ title: `${S3.info(s).name} 한도 (GB)`, text: `최대 ${max}GB. 이보다 0.2GB 앞에서 업로드를 막아요. 같은 계정을 다른 앱도 쓰면 낮춰 주세요.`, input: String(s.limit / 1e9), options: [{ label: '저장', primary: true }, CANCEL] });
+    if (v === null) return;
+    if (!(Number(v) >= 0.3)) return toast('0.3 이상의 숫자를 넣어 주세요');
+    S3.setLimit(s.provider, Number(v)); render(); toast('한도를 바꿨어요');
   }
   async function disconnect(s) {
     $('settings').close();
@@ -651,8 +775,8 @@
     $('select-mode').onclick = () => { if (picking || selected.size) { picking = false; selected.clear(); } else picking = true; render(); };
     $('tab-gear').onclick = () => settings();
     $('tab-add').onclick = () => sheet({ title: cwd ? nameOf(cwd) + '에 추가' : '내 파일에 추가', options: [
-      { label: '사진·파일 올리기', run: () => { if (view === 'trash') go(cwd); $('pick').click(); } },
-      { label: '새 폴더', value: 'dir' }, CANCEL] }).then(v => { if (v === 'dir') { if (view === 'trash') go(cwd); newFolder(); } });
+      { label: '사진·파일 올리기', run: () => { if (view !== 'files') go(cwd); allFull() ? setTimeout(refuseFull) : $('pick').click(); } },
+      { label: '새 폴더', value: 'dir' }, CANCEL] }).then(v => { if (v === 'dir') { if (view !== 'files') go(cwd); newFolder(); } });
 
     // 왼쪽 끝에서 밀면 뒤로, 맨 위에서 당기면 새로 고침
     const main = $('main'), ptr = $('ptr');
@@ -678,25 +802,33 @@
     // PC 단축키
     addEventListener('keydown', e => {
       if ($('app').hidden || document.querySelector('dialog[open]') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && view === 'files') { e.preventDefault(); shown.forEach(i => selected.add(i.id)); render(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && view !== 'trash') { e.preventDefault(); shown.forEach(i => selected.add(i.id)); render(); }
       else if (e.key === 'Escape') { selected.clear(); picking = false; render(); }
       else if (e.key === 'Backspace') { e.preventDefault(); up(); }
-      else if (e.key === 'Delete' && view === 'files' && selected.size) remove(pick());
+      else if (e.key === 'Delete' && view !== 'trash' && selected.size) remove(pick());
       else if (e.key === 'F2' && view === 'files' && selected.size === 1) rename(pick()[0]);
     });
     $('search').oninput = e => { query = e.target.value.trim().normalize('NFC').toLowerCase(); view = 'files'; selected.clear(); render(); };
-    $('sort').onchange = e => { sort = e.target.value; render(); };
+    $('sort').onchange = e => { sort = e.target.value; reverse = false; render(); };
     $('sync').onclick = () => refresh().then(() => toast('새로 고쳤어요')).catch(e => toast(e.message));
     $('mkdir').onclick = newFolder;
-    $('add').onclick = () => $('pick').click();
-    $('add-dir').onclick = () => $('pick-dir').click();
+    $('add').onclick = () => allFull() ? refuseFull() : $('pick').click();
+    $('add-dir').onclick = () => allFull() ? refuseFull() : $('pick-dir').click();
+    $('manage').onclick = () => settings();
+    $('as-list').onclick = () => setLayout('list');
+    $('as-grid').onclick = () => setLayout('grid');
+    document.querySelectorAll('[data-sort]').forEach(b => { b.onclick = () => {
+      if (view !== 'files') return;
+      reverse = sort === b.dataset.sort && !reverse; sort = b.dataset.sort; $('sort').value = sort; render();
+    }; });
+    $('check-all').onchange = e => { shown.forEach(i => e.target.checked ? selected.add(i.id) : selected.delete(i.id)); render(); };
     if (!('webkitdirectory' in $('pick-dir')) || matchMedia('(pointer: coarse)').matches) $('add-dir').hidden = true;
     for (const id of ['pick', 'pick-dir']) $(id).onchange = e => {
       const list = [...e.target.files].map(file => ({ file, rel: file.webkitRelativePath || file.name }));
       e.target.value = '';
       addUploads(list);
     };
-    $('up-stop').onclick = () => { stopping = true; toast('지금 파일까지만 올리고 멈출게요', true); };
+    $('up-stop').onclick = () => { if (!uploading) return ($('up').hidden = true); stopping = true; toast('지금 파일까지만 올리고 멈출게요', true); };
     $('sel-down').onclick = () => download(pick());
     $('sel-move').onclick = () => pickDir(pick());
     $('sel-del').onclick = () => remove(pick());
@@ -711,7 +843,7 @@
     addEventListener('drop', async e => {
       if (!fromOutside(e)) return;
       e.preventDefault(); depth = 0; $('drop').hidden = true;
-      if (view === 'trash' || query) go(cwd);
+      if (view !== 'files' || query) go(cwd);
       const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
       const files_ = [...e.dataTransfer.files], out = [];
       try {

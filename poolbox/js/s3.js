@@ -30,12 +30,12 @@ const S3 = (() => {
     if (!bucket) bucket = u.pathname.replace(/^\/+|\/+$/g, '');
     if (!bucket || !keyId || !appKey) throw new Error('빈 칸을 모두 채워 주세요');
     const gb = Number(input.limitGB);
-    return { provider, endpoint: u.origin, region: p.region(u.hostname.match(p.re)), bucket, keyId, appKey, limit: gb > 0 ? gb * 1e9 : p.limit };
+    return { provider, endpoint: u.origin, region: p.region(u.hostname.match(p.re)), bucket, keyId, appKey, limit: gb > 0 ? Math.min(gb * 1e9, p.limit) : p.limit }; // 무료 용량보다 크게는 못 잡는다
   }
   const info = s => PROVIDERS[s.provider];
 
   let stores = [];
-  try { stores = (JSON.parse(localStorage.getItem(KEY)) || []).filter(s => PROVIDERS[s.provider]); } catch (_) {}
+  try { stores = (JSON.parse(localStorage.getItem(KEY)) || []).filter(s => PROVIDERS[s.provider]).map(s => ({ ...s, limit: Math.min(s.limit || Infinity, PROVIDERS[s.provider].limit) })); } catch (_) {}
   const persist = () => localStorage.setItem(KEY, JSON.stringify(stores));
 
   const b64 = s => btoa(String.fromCharCode(...enc.encode(s)));
@@ -138,11 +138,11 @@ const S3 = (() => {
     if ((await res.text()).includes('<Error>')) throw new Error(`${info(s).short}: 복사에 실패했어요`);
   }
 
-  const url = (s, key, { download, type, expires = 12 * 3600 } = {}) => {
+  const url = (s, key, { download, type, expires = 12 * 3600, now } = {}) => {
     const query = {};
     if (download) query['response-content-disposition'] = `attachment; filename*=UTF-8''${esc(download)}`;
     if (type) query['response-content-type'] = type;
-    return presign(s, 'GET', key, { query, expires });
+    return presign(s, 'GET', key, { query, expires, now });
   };
 
   // 화면 없이(PowerShell) 접속 허용을 거는 명령. 키는 들어가지 않고 1시간 뒤 못 쓴다.
@@ -164,6 +164,12 @@ Invoke-WebRequest -UseBasicParsing -Method Put -Uri '${signed}' -ContentType 'ap
       await list(s);
       const i = stores.findIndex(x => x.provider === s.provider);
       if (i < 0) stores.push(s); else stores[i] = s;
+      persist();
+    },
+    setLimit(provider, gb) {
+      const s = stores.find(x => x.provider === provider);
+      if (!s) return;
+      s.limit = gb > 0 ? Math.min(gb * 1e9, PROVIDERS[provider].limit) : PROVIDERS[provider].limit;
       persist();
     },
     remove(provider) { stores = stores.filter(s => s.provider !== provider); persist(); },
