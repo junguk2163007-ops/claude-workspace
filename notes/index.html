@@ -329,6 +329,12 @@ body.reord #reBar{display:flex}body.reord #reBar span{flex:1}
 .tgrow select{height:36px;font-size:13px;max-width:110px}
 .tggrp{min-height:8px}
 .fsrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fsrow input[type=range]{flex:1;min-width:120px;accent-color:var(--acc);height:28px}.fsrow .v{width:44px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}.fsrow .ib{width:40px;height:40px;font-weight:700}
+.tg,.fd{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tagghost{position:fixed;z-index:80;pointer-events:none;padding:8px 14px;border-radius:12px;background:var(--accbg);color:var(--accink);font-weight:700;font-size:14px;box-shadow:0 12px 30px -8px rgb(0 0 0/.45);transform:translate(-50%,-130%);white-space:nowrap}
+.fd.dropin{background:var(--sel);box-shadow:inset 0 0 0 2px var(--acc)}
+.tg.dropbefore{box-shadow:inset 0 3px 0 -1px var(--acc)}.tg.dropafter{box-shadow:inset 0 -3px 0 -1px var(--acc)}
+.nvh.dropin{color:var(--acc)}
+body.tagdrag #tagList .tg.drag{opacity:.35}
 #edTools{display:flex;flex:none;align-items:center;gap:2px}
 @media(max-width:760px){#notes{padding-inline:6px}#edit .tb{gap:0;padding:0 2px}#edit .tb .ib{width:41px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -800,8 +806,37 @@ $('menu').onclick=()=>setDrawer(!document.body.classList.contains('dr'));
 $('scrim').onclick=()=>setDrawer(false);
 function go(view,tag=null){LIMIT=200;document.body.classList.remove('reord');$('notes').scrollTop=0;S.view=view;S.tag=tag;S.sel=null;document.body.classList.remove('open');if(innerWidth<1100)setDrawer(false);renderList();renderEditor()}
 $('nvAll').onclick=()=>go('all');$('nvTrash').onclick=()=>go('trash');
-$('tagList').onclick=e=>{const f=e.target.closest('[data-fold]');if(f){const id=f.dataset.fold,op=!f.classList.contains('open');LS.set('fopen:'+id,op);f.classList.toggle('open',op);f.setAttribute('aria-expanded',op);f.nextElementSibling.classList.toggle('open',op);return}
+$('tagList').onclick=e=>{if(TD.suppress){e.preventDefault();return}const f=e.target.closest('[data-fold]');if(f){const id=f.dataset.fold,op=!f.classList.contains('open');LS.set('fopen:'+id,op);f.classList.toggle('open',op);f.setAttribute('aria-expanded',op);f.nextElementSibling.classList.toggle('open',op);return}
  const b=e.target.closest('[data-tag]');if(b)go('tag',b.dataset.tag)};
+const TD={suppress:false};
+(()=>{const box=$('tagList');let timer=null,st=null,drag=null,ghost=null,tgt=null;
+ const clearMarks=()=>{document.querySelectorAll('#tagList .dropin,#tagList .dropbefore,#tagList .dropafter,.nvh.dropin').forEach(x=>x.classList.remove('dropin','dropbefore','dropafter'))};
+ const stop=()=>{clearTimeout(timer);st=null;if(drag){drag.b.classList.remove('drag');drag=null}if(ghost){ghost.remove();ghost=null}clearMarks();tgt=null;document.body.classList.remove('tagdrag')};
+ box.addEventListener('contextmenu',e=>{if(e.target.closest('.tg'))e.preventDefault()});
+ box.addEventListener('pointerdown',e=>{const b=e.target.closest('.tg');if(!b||e.button>0)return;stop();st={x:e.clientX,y:e.clientY,b};
+  timer=setTimeout(()=>{if(!st)return;drag={tag:b.dataset.tag,b};b.classList.add('drag');document.body.classList.add('tagdrag');
+   ghost=document.createElement('div');ghost.className='tagghost';ghost.textContent='#'+drag.tag;ghost.style.left=st.x+'px';ghost.style.top=st.y+'px';document.body.append(ghost);
+   try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},450)});
+ const where=(x,y)=>{const el=document.elementFromPoint(x,y);if(!el||!box.closest('#drawer').contains(el))return null;
+  const fd=el.closest('#tagList .fd');if(fd)return {k:'fold',el:fd,id:fd.dataset.fold};
+  const tg=el.closest('#tagList .tg');if(tg){if(tg===drag.b)return null;const r=tg.getBoundingClientRect();const fin=tg.closest('.fdin');return {k:'tag',el:tg,t:tg.dataset.tag,after:y>r.top+r.height/2,fid:fin?fin.previousElementSibling.dataset.fold:''}}
+  const h=el.closest('.nvh');if(h)return {k:'top',el:h};
+  if(el.closest('#tagList')&&!el.closest('.fdin'))return {k:'top',el:null};return null};
+ document.addEventListener('pointermove',e=>{
+  if(st&&!drag){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)>8){clearTimeout(timer);st=null}return}
+  if(!drag)return;e.preventDefault();ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';clearMarks();tgt=where(e.clientX,e.clientY);
+  if(tgt&&tgt.el)tgt.el.classList.add(tgt.k==='tag'?(tgt.after?'dropafter':'dropbefore'):'dropin');
+  const nav=box.closest('.nav');const r=nav.getBoundingClientRect();if(e.clientY<r.top+30)nav.scrollTop-=8;else if(e.clientY>r.bottom-30)nav.scrollTop+=8},{passive:false});
+ document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+ document.addEventListener('pointercancel',()=>{if(!drag)stop()});
+ document.addEventListener('pointerup',e=>{clearTimeout(timer);if(!drag){st=null;return}
+  const t=drag.tag,w=tgt;stop();TD.suppress=true;setTimeout(()=>TD.suppress=false,200);if(!w)return;
+  const T=tagTree();const outOf=()=>{for(const f of LAY.folders)f.tags=f.tags.filter(x=>x!==t)};let msg='';
+  if(w.k==='fold'){const f=LAY.folders.find(x=>x.id===w.id);if(!f)return;outOf();f.tags.push(t);LS.set('fopen:'+f.id,true);msg='"'+f.name+'" 폴더로 옮겼어요'}
+  else if(w.k==='tag'&&w.fid){const f=LAY.folders.find(x=>x.id===w.fid);if(!f)return;outOf();let i=f.tags.indexOf(w.t);if(i<0)i=f.tags.length;else if(w.after)i++;f.tags.splice(i,0,t);msg='"'+f.name+'" 폴더로 옮겼어요'}
+  else{const wasIn=LAY.folders.some(f=>f.tags.includes(t));outOf();let top=T.top.filter(x=>x!==t);if(w.k==='tag'){let i=top.indexOf(w.t);if(i<0)i=top.length;else if(w.after)i++;top.splice(i,0,t)}else top.push(t);LAY.tagOrder=top;msg=wasIn?'폴더 밖으로 꺼냈어요':'순서를 바꿨어요'}
+  saveLayout();renderList();toast(msg,1400)});
+})();
 $('bReord').onclick=()=>{document.body.classList.add('reord');LIMIT=200;renderList()};
 $('reDone').onclick=()=>{document.body.classList.remove('reord');renderList()};
 $('reReset').onclick=()=>{delete LAY.noteOrder[S.tag];saveLayout();document.body.classList.remove('reord');renderList();toast('이 태그는 다시 정렬 기준(설정)대로 보여요')};
