@@ -126,7 +126,7 @@ nav > button.on svg { color:var(--main); }
 #list.grid li > span:first-child:not(.ico) { display:none; }
 #list.grid .ico { width:100%; height:128px; background:var(--side); border-radius:8px; }
 #list.grid .ico > .svg svg { width:60px; height:60px; }
-#list.grid .ico em { bottom:36px; font-size:10px; }
+#list.grid .ico em { bottom:47px; font-size:10px; }
 #list.grid .who { padding-right:28px; } #list.grid .who small { display:block; font-size:12px; }
 #list.grid .col, #list.grid .get { display:none; }
 #list.grid .acts { position:absolute; right:6px; bottom:12px; }
