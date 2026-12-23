@@ -95,12 +95,13 @@ body.wide .it .x{-webkit-line-clamp:4}
 .txt{font:var(--fs,17px)/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",Roboto,sans-serif;
 padding:26px max(22px,calc((100% - 760px)/2)) 80px;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;tab-size:4;letter-spacing:0}
 body.full .txt{padding-inline:max(22px,4%)}
-#ed{position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;resize:none;outline:none;background:transparent;color:var(--ink);overflow:auto}
+#edsc{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#ed{position:relative;display:block;width:100%;min-height:100%;height:100%;border:0;margin:0;resize:none;outline:none;background:transparent;color:var(--ink);overflow:hidden}
 #ed:focus-visible{outline:none}
 #ed[readonly]{color:var(--mute)}
 #mir{position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;margin:0}
 #mir span{display:inline}
-#cks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#cks{position:absolute;left:0;top:0;width:100%;height:0;pointer-events:none;overflow:visible}
 #cksIn{position:absolute;left:0;top:0;width:100%}
 .cb{position:absolute;pointer-events:auto;background:var(--bg);display:flex;align-items:center;justify-content:flex-start;padding:0;border-radius:0}
 .cb span{width:19px;height:19px;border:1.8px solid var(--mute);border-radius:5px;display:grid;place-items:center;margin-left:1px}
@@ -109,7 +110,7 @@ body.full .txt{padding-inline:max(22px,4%)}
 .cb:hover span{border-color:var(--acc)}
 #pv{position:absolute;inset:0;overflow:auto;display:none;contain:paint}
 body.histmode .tags,body.histmode #bDate,body.histmode #bCheck,body.histmode #bPin,body.histmode #bDel,body.histmode #bPrev,body.histmode #bInfo{display:none!important}
-body.preview #pv{display:block}body.preview #ed,body.preview #cks{display:none}
+body.preview #pv{display:block}body.preview #edsc{display:none}
 .tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px max(16px,calc((100% - 772px)/2));border-top:1px solid var(--line);min-height:52px;flex:none}
 .chipt{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 4px 0 12px;background:var(--chip);border-radius:15px;font-size:14px}
 .chipt button{width:26px;height:26px;display:grid;place-items:center;color:var(--mute);border-radius:13px}
@@ -420,8 +421,8 @@ body.tagdrag #tagList .tg.drag{opacity:.35}
  <div class="bar" id="trashBar"><span>휴지통에 있는 노트예요.</span><button class="sec" id="bRestore">복원</button><button class="sec dng" id="bKill">영구 삭제</button></div>
  <div class="bar" id="bigBar"><span>이 노트는 너무 커서 다른 기기로 동기화되지 않고 이 기기에만 저장돼요.</span></div>
  <div class="edwrap" id="edwrap">
-  <textarea id="ed" class="txt" spellcheck="false" autocapitalize="sentences" aria-label="노트 내용"></textarea>
-  <div id="cks"><div id="cksIn"></div></div>
+  <div id="edsc"><textarea id="ed" class="txt" spellcheck="false" autocapitalize="sentences" aria-label="노트 내용"></textarea>
+  <div id="cks"><div id="cksIn"></div></div></div>
   <div id="mir" class="txt" aria-hidden="true"></div>
   <div id="pv"></div>
   <div id="ph"><div><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg><b id="phT">노트를 고르거나 새로 만드세요</b><span id="phS">왼쪽 목록에서 노트를 열면 여기서 바로 편집돼요.</span><div class="row" id="phBtns"></div></div></div>
@@ -470,6 +471,7 @@ body.tagdrag #tagList .tg.drag{opacity:.35}
   <div class="row"><span style="width:84px;font-size:14px">정렬</span><select id="sort"><option value="m">수정한 날짜</option><option value="cr">만든 날짜</option><option value="a">가나다순</option></select><label class="row" style="gap:6px;font-size:14px"><input type="checkbox" id="rev" style="width:20px;height:20px;accent-color:var(--acc)">거꾸로</label></div>
 
   <h3>저장 방식</h3>
+  <p class="disc" id="verLine" style="margin-top:18px"></p><div class="row" style="margin-bottom:6px"><button class="sec" id="verChk">업데이트 확인</button></div>
   <p id="syncInfo">노트는 먼저 이 기기에 저장되고, 연결되면 내 계정의 비공개 공간에 동기화돼서 아이폰과 PC에서 같이 보여요. 이 공간은 나만 읽을 수 있어요.</p>
  </div>
 </dialog>
@@ -581,9 +583,14 @@ function mk(c){const now=Date.now();return {id:newId(),c,tags:[],pin:false,md:fa
 function ask(t,s,yes='확인',danger=false){return new Promise(res=>{const d=$('dCfm');$('cfmT').textContent=t;$('cfmS').textContent=s;const y=$('cfmYes');y.textContent=yes;y.style.background=danger?'var(--red)':'';const done=v=>{res(v);d.onclose=null;y.onclick=$('cfmNo').onclick=null;d.close()};y.onclick=()=>done(true);$('cfmNo').onclick=()=>done(false);d.onclose=()=>res(false);try{d.showModal()}catch(e){res(false)}})}
 
 /* ---------- saving ---------- */
-let persistQ=new Set(),persistT=null,lastType=0,reloading=false,importing=0;
-async function safeReload(){if(reloading)return;reloading=true;const go=async()=>{
- if(document.visibilityState==='visible'&&(Date.now()-lastType<4000||importing||document.querySelector('dialog[open]'))){setTimeout(go,1500);return}
+let persistQ=new Set(),persistT=null,lastType=0,reloading=false,importing=0,verT=0;
+async function newestVer(){const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ver');const j=await r.json();return j&&j.v?String(j.v):''}
+async function checkVer(){if(!STANDALONE||APP_VER==='dev'||Date.now()-verT<20000)return;verT=Date.now();try{const v=await newestVer();if(v&&v!==APP_VER)safeReload()}catch(e){}}
+const APP_VER='14';
+let lastKey=0;document.addEventListener('keydown',()=>{lastKey=Date.now()},true);document.addEventListener('input',()=>{lastKey=Date.now()},true);
+function dlgBusy(){const d=document.querySelector('dialog[open]');if(!d)return false;if(d.id==='dCfm')return true;const a=document.activeElement;return !!(a&&d.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='range'&&Date.now()-lastKey<15000)}
+async function safeReload(force){if(reloading)return;reloading=true;const go=async()=>{
+ if(!force&&document.visibilityState==='visible'&&(Date.now()-lastType<4000||importing||dlgBusy())){setTimeout(go,1500);return}
  try{$('updBar').style.display='block'}catch(e){}
  try{clearTimeout(persistT);await flush();if(S.sel)await histRecord(S.sel)}catch(e){}
  setTimeout(()=>location.reload(),250)};go()}
@@ -738,7 +745,7 @@ function select(id,{focus=false}={}){
  renderEditor();
  const row=id&&ROWS.get(id);const rowIn=row&&row.parentNode===$('notes');
  if(full||(id&&!rowIn))renderList();else{for(const el of $('notes').querySelectorAll('.it.on'))el.classList.remove('on');if(rowIn)row.classList.add('on')}
- const ed=$('ed');ed.scrollTop=0;
+ const ed=$('ed');$('edsc').scrollTop=0;
  if(focus&&id){ed.focus();const L=ed.value.length;ed.setSelectionRange(L,L)}
 }
 function newNote(text=''){const n=mk(text);if(S.view==='tag')n.tags=[S.tag];if(S.view==='trash')S.view='all';S.notes.set(n.id,n);persist(n,true);S.q='';$('q').value='';$('qx').hidden=true;select(n.id,{focus:true});pushSoon()}
@@ -749,7 +756,6 @@ $('ed').addEventListener('input',()=>{lastType=Date.now();
  pushSoon(1500);
  renderListSoon();drawChecksSoon();
 });
-$('ed').addEventListener('scroll',()=>{$('cksIn').style.transform='translateY('+(-$('ed').scrollTop)+'px)'});
 $('ed').addEventListener('keydown',e=>{
  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
   const ed=e.target,s=ed.selectionStart;if(s!==ed.selectionEnd)return;
@@ -785,29 +791,37 @@ function toggleChecklistLines(){
 /* ---------- checkbox overlay ---------- */
 let ckT=null,ckKey='';function drawChecksSoon(){cancelAnimationFrame(ckT);ckT=requestAnimationFrame(drawChecks)}
 function drawChecks(){
+ try{fitEd()}catch(e){}
  const n=cur(),ed=$('ed'),mir=$('mir'),box=$('cksIn');
  if(!n||S.preview||!/- \[[ xX]\]/.test(ed.value)){if(ckKey){box.innerHTML='';mir.textContent='';ckKey=''}return}
  const v=ed.value;let le=0,m0;CB.lastIndex=0;while((m0=CB.exec(v)))le=m0.index+m0[0].length;CB.lastIndex=0;{const nl=v.indexOf('\n',le);le=nl<0?v.length:nl}
  const cs=getComputedStyle(ed),key=ed.clientWidth+'|'+cs.font+'|'+cs.lineHeight+'|'+cs.letterSpacing+'|'+(n.del?1:0)+'|'+v.slice(0,le);
- if(key===ckKey){box.style.transform='translateY('+(-ed.scrollTop)+'px)';return}
+ if(key===ckKey)return;
  ckKey=key;mir.style.width=ed.clientWidth+'px';
  const frag=document.createDocumentFragment();let last=0,mm;const spans=[];CB.lastIndex=0;
  while((mm=CB.exec(v))){const st=mm.index+mm[1].length;frag.append(v.slice(last,st));const sp=document.createElement('span');sp.textContent='- ['+mm[2]+']';sp.dataset.i=st;sp.dataset.on=mm[2]===' '?'':'1';frag.append(sp);spans.push(sp);last=st+5}
  frag.append(v.slice(last,le)+'\n');mir.replaceChildren(frag);
  const lh=parseFloat(getComputedStyle(ed).lineHeight)||28;
  box.innerHTML=spans.map(sp=>{const w=Math.max(sp.offsetWidth+2,24);return '<button class="cb'+(sp.dataset.on?' on':'')+'" data-i="'+sp.dataset.i+'" style="left:'+(sp.offsetLeft-1)+'px;top:'+sp.offsetTop+'px;--bx:'+(1-sp.offsetLeft)+'px;--by:'+(-sp.offsetTop)+'px;width:'+w+'px;height:'+lh+'px" aria-label="체크 '+(sp.dataset.on?'해제':'하기')+'" tabindex="-1"'+(n.del?' disabled':'')+'><span></span></button>'}).join('');
- $('cksIn').style.transform='translateY('+(-ed.scrollTop)+'px)';
 }
 $('cksIn').addEventListener('click',e=>{
  const b=e.target.closest('.cb');if(!b)return;e.preventDefault();toggleBox(+b.dataset.i);
 });
 function toggleBox(i){
  const n=cur(),ed=$('ed');if(!n||n.del||S.hist)return;const v=ed.value;if(v.slice(i,i+3)!=='- [')return;
- const ch=v[i+3]===' '?'x':' ';const a=ed.selectionStart,b=ed.selectionEnd,top=ed.scrollTop;
- ed.value=v.slice(0,i+3)+ch+v.slice(i+4);ed.setSelectionRange(a,b);ed.scrollTop=top;
+ const ch=v[i+3]===' '?'x':' ';const a=ed.selectionStart,b=ed.selectionEnd,sc=$('edsc'),top=sc.scrollTop;
+ ed.value=v.slice(0,i+3)+ch+v.slice(i+4);ed.setSelectionRange(a,b);sc.scrollTop=top;
  n.c=ed.value;touch(n);renderListSoon();drawChecks();
 }
-new ResizeObserver(()=>drawChecksSoon()).observe($('edwrap'));
+/* the note text grows to its full height and scrolls inside #edsc together with the checkboxes */
+let fitLen=0,fitT=0;
+function fitEd(full){const ed=$('ed'),sc=$('edsc');if(!ed)return;const L=ed.value.length;
+ if(full||L<fitLen){const top=sc.scrollTop;ed.style.height='auto';ed.style.height=Math.max(ed.scrollHeight,sc.clientHeight)+'px';sc.scrollTop=top}
+ else if(ed.scrollHeight>ed.clientHeight)ed.style.height=ed.scrollHeight+'px';
+ fitLen=L}
+const _renderEditor=renderEditor;renderEditor=function(){const r=_renderEditor.apply(this,arguments);fitEd(true);return r};
+$('ed').addEventListener('input',()=>{const L=$('ed').value.length;if(L<fitLen){clearTimeout(fitT);fitT=setTimeout(()=>fitEd(true),250);fitLen=L}else fitEd()});
+let fitW=0;new ResizeObserver(()=>{const w=$('edwrap').clientWidth;if(w!==fitW){fitW=w;fitEd(true)}else fitEd();drawChecksSoon()}).observe($('edwrap'));
 
 /* ---------- markdown preview ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error(src));document.head.append(s)})}
@@ -943,7 +957,9 @@ document.addEventListener('keydown',e=>{
 document.querySelectorAll('dialog [data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 /* ---------- settings ---------- */
-function openSet(){try{renderWps()}catch(e){}updateSyncLabel();try{$('dSet').showModal()}catch(e){}}
+function verText(){const el=$('verLine');if(el)el.textContent='앱 버전 '+(APP_VER==='dev'?'개발판':APP_VER)}
+$('verChk').onclick=async()=>{const b=$('verChk');b.disabled=true;b.textContent='확인 중…';try{const v=await newestVer();if(v&&v!==APP_VER){b.textContent='새 버전 '+v+'으로 바꾸는 중…';toast('새 버전으로 바꿀게요');safeReload(true);return}toast('최신 버전이에요')}catch(e){toast('확인하지 못했어요. 인터넷 연결을 확인해 주세요.')}b.disabled=false;b.textContent='업데이트 확인'};
+function openSet(){verText();try{renderWps()}catch(e){}updateSyncLabel();try{$('dSet').showModal()}catch(e){}}
 $('nvSet').onclick=openSet;
 for(const [id,key] of [['segTheme','theme'],['segDens','dens'],['segLine','line']])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;LS.set(key,S[key]);applyLook()};
 function setFs(v){S.fs=Math.min(30,Math.max(12,Math.round(v)));LS.set('fs',S.fs);applyLook();renderEditor(true);toast('글자 크기 '+S.fs+'px',1200)}
@@ -1201,7 +1217,7 @@ function onRemote(snap,k){
  if(put.length||dels.length){
   renderListSoon();
   if(dels.includes(S.sel)){S.sel=null;document.body.classList.remove('open');renderEditor()}
-  else if(selChanged){const ed=$('ed'),a=ed.selectionStart,b=ed.selectionEnd,top=ed.scrollTop;renderEditor();if(document.activeElement===ed){ed.setSelectionRange(Math.min(a,ed.value.length),Math.min(b,ed.value.length));ed.scrollTop=top}}
+  else if(selChanged){const ed=$('ed'),sc=$('edsc'),a=ed.selectionStart,b=ed.selectionEnd,top=sc.scrollTop;renderEditor();if(document.activeElement===ed){ed.setSelectionRange(Math.min(a,ed.value.length),Math.min(b,ed.value.length))}sc.scrollTop=top}
  }
  updateSyncLabel();
 }
@@ -1378,7 +1394,7 @@ async function histOpen(){
 }
 function histShow(){
  const h=S.hist;if(!h)return;const x=h.v[h.i],ed=$('ed');
- ed.readOnly=true;ed.value=x?x.c:h.cur;drawChecks();
+ ed.readOnly=true;ed.value=x?x.c:h.cur;fitEd(true);drawChecks();
  const last=h.i===h.v.length-1;
  $('histLbl').textContent=h.v.length<2?'아직 이전 버전이 없어요. 편집하면 잠시 뒤부터 쌓여요.':('버전 '+(h.i+1)+' / '+h.v.length+' · '+fmtVer(x.t)+(last?' (지금 내용)':''));
  $('histRestore').disabled=last||!x||x.c===h.cur;
@@ -1420,6 +1436,8 @@ async function boot(d){
    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});addEventListener('focus',chk);addEventListener('online',chk)}).catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)safeReload()});
   navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='reload')safeReload()});
+  setInterval(()=>checkVer(),5*60e3);setTimeout(()=>checkVer(),3000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});addEventListener('focus',()=>checkVer());addEventListener('pageshow',()=>checkVer());
  }
 }
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
