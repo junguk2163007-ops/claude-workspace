@@ -1,11 +1,12 @@
 {
- "name": "내 노트",
- "short_name": "내 노트",
+ "name": "Simplenote",
+ "short_name": "Simplenote",
+ "description": "개인용 노트 앱 (공식 Simplenote 아님)",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#ffffff",
- "theme_color": "#3361cc",
+ "theme_color": "#ffffff",
  "lang": "ko",
  "icons": [
   {
