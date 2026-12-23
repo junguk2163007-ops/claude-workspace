@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 6;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 7;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -915,8 +915,23 @@
   function renderTabs() {
     $('tabs').replaceChildren(
       h('button', { class: current === 'lib' ? 'on' : '', onclick: () => show('lib') }, '서재'),
-      ...tabs.map(t => h('button', { class: current === t.id ? 'on' : '', onclick: () => { if (outside(t)) openOutside(t); show(t.id); } }, t.name + (outside(t) ? ' ↗' : ''))),
+      // 지금 보고 있는 탭에는 지우는 ×가 붙는다.
+      ...tabs.map(t => {
+        const on = current === t.id;
+        const open = h('button', { class: on ? 'on' : '', onclick: () => { if (outside(t)) openOutside(t); show(t.id); } }, t.name + (outside(t) ? ' ↗' : ''));
+        return on ? h('span', { class: 'tab' }, open, h('button', { class: 'x', 'aria-label': t.name + ' 탭 삭제', onclick: () => removeTab(t) }, '×')) : open;
+      }),
       h('button', { class: 'add', 'aria-label': '사이트 탭 추가', onclick: () => editTab(null) }, '＋'));
+    $('tabs').querySelector('.tab')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function removeTab(t) {
+    if (!t || !confirm(`'${t.name}' 탭을 지울까요? (${new URL(t.url).host})`)) return;
+    tabs = tabs.filter(x => x.id !== t.id);
+    saveTabs();
+    dropFrame(t.id);
+    if ($('tabdlg').open) $('tabdlg').close();
+    show('lib');
   }
 
   function show(id) {
@@ -1029,12 +1044,9 @@
     $('s-copy').onclick = () => navigator.clipboard.writeText(corsJson()).then(() => { $('s-copy').textContent = '복사했어요'; }, () => { $('s-copy').textContent = '길게 눌러 복사하세요'; });
     $('t-form').onsubmit = submitTab;
     $('t-cancel').onclick = () => $('tabdlg').close();
-    $('t-del').onclick = () => {
-      if (!confirm(`'${editing.name}' 탭을 지울까요?`)) return;
-      tabs = tabs.filter(x => x.id !== editing.id);
-      saveTabs(); dropFrame(editing.id); $('tabdlg').close(); show('lib');
-    };
+    $('t-del').onclick = () => removeTab(editing);
     const tab = () => tabs.find(x => x.id === current);
+    $('site-del').onclick = () => removeTab(tab());
     $('site-open').onclick = () => openOutside(tab());
     $('site-open2').onclick = () => openOutside(tab());
     $('site-edit').onclick = () => editTab(tab());
