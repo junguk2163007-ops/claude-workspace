@@ -480,6 +480,12 @@ body.tagdrag #tagList .tg.drag{opacity:.35}
  <div class="db"><p>이름을 바꾸면 그 태그가 붙은 모든 노트에 반영돼요. ≡ 손잡이를 끌면 순서가 바뀌고, 오른쪽 칸에서 폴더로 옮길 수 있어요. 순서와 폴더는 다른 기기와도 맞춰져요.</p><div class="row" style="margin:8px 0 4px"><button class="sec" id="fdNew">새 폴더</button><button class="sec" id="tgAuto" title="최근 30일 동안 고친 노트가 많은 태그부터">많이 쓴 순으로 되돌리기</button></div><div id="tagRows"></div></div>
 </dialog>
 
+<dialog id="dLogin">
+ <div class="dh"><h2>로그인</h2><button class="ib" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="db"><p>로그인하면 다른 기기의 노트가 전부 들어오고, 이 기기에서 쓴 노트도 함께 맞춰져요.</p>
+  <form id="lgForm" style="display:grid;gap:8px"><input id="lgEmail" type="email" autocomplete="username" placeholder="이메일" style="height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 12px"><input id="lgPw" type="password" autocomplete="current-password" placeholder="비밀번호" style="height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 12px"><div class="row"><button class="pri" type="submit">로그인</button><button class="sec" type="button" id="lgLater">나중에</button></div></form>
+  <div class="msg" id="lgMsg"></div><p class="disc">나중에 설정 → 동기화에서도 로그인할 수 있어요.</p></div>
+</dialog>
 <dialog id="dCfm" class="cfm">
  <div class="db"><h3 id="cfmT" style="margin-top:6px"></h3><p id="cfmS"></p><div class="row"><button class="sec" id="cfmNo">취소</button><button class="pri" id="cfmYes">확인</button></div></div>
 </dialog>
@@ -1223,7 +1229,7 @@ async function pushRun(){
 
 /* ---------- Firebase sync (standalone app only) ---------- */
 const FB={auth:null,fs:null,user:null,edit:false};
-function fbCfg(){const w=window.FIREBASE_CONFIG;if(w&&w.apiKey)return w;return LS.get('fbcfg',null)}
+function fbCfg(){const l=LS.get('fbcfg',null);if(l&&l.apiKey)return l;const w=window.FIREBASE_CONFIG;return w&&w.apiKey?w:null}
 function parseCfg(t){const m=String(t).match(/\{[\s\S]*\}/);if(!m)return null;const o={};
  for(const k of ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']){const r=new RegExp('["\']?'+k+'["\']?\\s*:\\s*["\']([^"\']+)["\']').exec(m[0]);if(r)o[k]=r[1]}
  return o.apiKey&&o.projectId&&o.appId?o:null}
@@ -1238,7 +1244,7 @@ async function initFirebase(){
  renderFbUI();const cfg=fbCfg();if(!cfg){setSync('local');return}
  let fb;try{fb=await loadFirebase();const app=fb.apps.length?fb.app():fb.initializeApp(cfg);FB.auth=app.auth();FB.fs=app.firestore()}
  catch(e){fbMsg('Firebase를 불러오지 못했어요. 설정값과 인터넷 연결을 확인해 주세요.');setSync('local');return}
- FB.auth.onAuthStateChanged(u=>{FB.user=u;renderFbUI();stopSync();if(u)startFb(u.uid);else setSync('local')});
+ FB.auth.onAuthStateChanged(u=>{FB.user=u;renderFbUI();stopSync();if(u)startFb(u.uid);else{setSync('local');setTimeout(maybeLogin,300)}});
 }
 function stopSync(){Sync.unsubs.forEach(f=>{try{f()}catch(e){}});Sync.unsubs=[];Sync.cols=[];Sync.ready=false;Sync.mode=''}
 function startFb(uid){
@@ -1254,6 +1260,8 @@ function startFb(uid){
  },e=>{clearTimeout(timer);setSync('error',e&&e.code);fbMsg('동기화가 멈췄어요 ('+(e&&e.code||'오류')+'). Firebase 보안 규칙과 로그인을 확인해 주세요.')}));
 }
 const authErr=c=>({'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요.','auth/wrong-password':'비밀번호가 맞지 않아요.','auth/user-not-found':'이 이메일로 만든 계정이 없어요.','auth/email-already-in-use':'이미 있는 계정이에요. 로그인을 눌러 주세요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/invalid-email':'이메일 형식을 확인해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/operation-not-allowed':'Firebase 콘솔에서 이메일/비밀번호 로그인을 켜 주세요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤 다시 해 주세요.'}[c]||('로그인하지 못했어요 ('+(c||'오류')+')'));
+let lgShown=false;
+function maybeLogin(){if(lgShown||FB.user||!fbCfg()||!STANDALONE)return;if(document.querySelector('dialog[open]')){setTimeout(maybeLogin,1500);return}lgShown=true;try{$('dLogin').showModal();setTimeout(()=>{try{$('lgEmail').focus()}catch(e){}},100)}catch(e){}}
 async function fbAuth(kind){
  const e=$('fbEmail').value.trim(),p=$('fbPw').value;if(!e||!p){fbMsg('이메일과 비밀번호를 넣어 주세요.');return}
  if(!FB.auth){fbMsg('Firebase를 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');return}
@@ -1270,6 +1278,11 @@ if(STANDALONE){
  $('fbReset').onclick=async()=>{const e=$('fbEmail').value.trim();if(!e){fbMsg('위에 이메일을 먼저 적어 주세요.');return}if(!FB.auth)return;try{await FB.auth.sendPasswordResetEmail(e);fbMsg('비밀번호 재설정 메일을 보냈어요.')}catch(err){fbMsg(authErr(err&&err.code))}};
  $('fbOut').onclick=async()=>{if(!await ask('로그아웃할까요?','이 기기의 노트는 그대로 남고 동기화만 멈춰요.','로그아웃'))return;await FB.auth.signOut();fbMsg('로그아웃했어요.')};
  $('fbUidCopy').onclick=async()=>{try{await navigator.clipboard.writeText(FB.user.uid);toast('UID를 복사했어요')}catch(e){toast('복사가 막혔어요. 글자를 길게 눌러 복사해 주세요.')}};
+ const lgMsg=t=>{const m=$('lgMsg');m.textContent=t||'';m.classList.toggle('show',!!t)};
+ $('lgLater').onclick=()=>$('dLogin').close();
+ $('lgForm').onsubmit=async e=>{e.preventDefault();const em=$('lgEmail').value.trim(),pw=$('lgPw').value;if(!em||!pw){lgMsg('이메일과 비밀번호를 넣어 주세요.');return}
+  if(!FB.auth){lgMsg('연결 준비 중이에요. 잠시 뒤 다시 눌러 주세요.');return}lgMsg('로그인 중…');
+  try{await FB.auth.signInWithEmailAndPassword(em,pw);$('lgPw').value='';$('dLogin').close();toast('로그인했어요. 노트를 맞추는 중이에요.')}catch(err){lgMsg(authErr(err&&err.code))}};
  $('fbCfgEdit').onclick=()=>{FB.edit=true;$('fbCfgIn').value=JSON.stringify(fbCfg()||{},null,1);renderFbUI()};
 }
 
