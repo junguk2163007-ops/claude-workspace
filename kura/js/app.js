@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 11;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 12;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -101,15 +101,21 @@
         !picking && h('button', { class: 'more', 'aria-label': it.name + ' 메뉴', onclick: () => itemMenu(it.id) }, '⋯')));
   }
 
+  // 폴더의 대표 그림: 폴더 바로 안의 것 중 이름이 가장 앞선 것, 없으면 하위 폴더에서. 그림이 있는 것만 쓴다.
+  const coverOf = list => list.filter(x => x.thumb).sort((a, b) => a.path.length - b.path.length || coll.compare(a.path.join('/'), b.path.join('/')) || byName(a, b))[0];
+
   function folderCard(f) {
+    const cover = coverOf(f.items);
     const picking = !!state.picked, on = picking && f.ids.every(id => state.picked.has(id));
     const enter = () => { state.path = [...state.path, f.name]; render(); $('library').scrollTop = 0; };
     const tap = picking ? () => pick(f.ids) : enter;
     return h('div', { class: 'card folder' + (asList ? ' line' : '') + (on ? ' sel' : '') },
       picking && h('span', { class: 'tick', 'aria-hidden': 'true' }),
-      h('button', { class: 'cover', 'aria-label': f.name + (picking ? ' 폴더 선택' : ' 폴더 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap }, h('span', { class: 'ph' }, '📁')),
+      h('button', { class: 'cover', 'aria-label': f.name + (picking ? ' 폴더 선택' : ' 폴더 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
+        cover ? h('img', { src: cover.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, '📁'),
+        cover && !asList && h('span', { class: 'badge' }, '📁 폴더')),
       h('div', { class: 'info' },
-        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, `${f.ids.length}개 · ${fmt(f.size)}`)),
+        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: f.name }, f.name), h('div', { class: 'meta' }, (asList && cover ? '📁 ' : '') + `${f.ids.length}개 · ${fmt(f.size)}`)),
         asList && !picking && h('button', { class: 'trash', 'aria-label': f.name + ' 폴더 삭제', onclick: () => askDelete(f.ids).catch(fail) }, '🗑'),
         !picking && h('button', { class: 'more', 'aria-label': f.name + ' 폴더 메뉴', onclick: () => folderMenu([...state.path, f.name]) }, '⋯')));
   }
@@ -125,9 +131,10 @@
       const names = new Map();
       scope.filter(it => it.path.length > state.path.length).forEach(it => {
         const n = it.path[state.path.length];
-        const f = names.get(n) || names.set(n, { name: n, size: 0, ids: [] }).get(n);
+        const f = names.get(n) || names.set(n, { name: n, size: 0, ids: [], items: [] }).get(n);
         f.size += it.size;
         f.ids.push(it.id);
+        f.items.push(it);
       });
       folders = [...names.values()].sort(order());
     }
