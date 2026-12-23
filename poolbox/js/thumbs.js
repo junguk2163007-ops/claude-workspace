@@ -1,7 +1,7 @@
 // 영상의 장면 한 컷(썸네일). 저장소에는 아무것도 올리지 않고 이 기기에만 담아 둔다.
 // 그래서 저장 용량을 쓰지 않고, 이미 올린 영상은 기기마다 처음 볼 때 한 번만 읽는다.
 const Thumbs = (() => {
-  const SIZE = 320, WAIT = 25000, RETRY = 24 * 3600e3;
+  const SIZE = 640, WAIT = 25000, RETRY = 24 * 3600e3;
   const mem = new Map();      // key → 그림 주소(data:) 또는 '' (못 만듦)
   const boxes = new Map();    // key → 그림을 기다리는 칸들
   const queue = [], busy = new Set();

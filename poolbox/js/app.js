@@ -137,7 +137,7 @@
   // 사진 미리보기: 내려받기가 무료인 저장소만. B2는 내려받기 한도가 있어 아이콘으로 둔다.
   const thumbs = new Map();
   const thumbOk = it => it.type === 'file' && it.s && !['b2'].includes(it.s) && !down.has(it.s) && it.size <= 4e6 && kindOf(it.name) === 'image';
-  const thumbKey = (s, key, size) => `${s}|${store(s)?.bucket}|${key}|${size}`;
+  const thumbKey = (s, key, size) => `2|${s}|${store(s)?.bucket}|${key}|${size}`;
   function icon(it) {
     const kind = it.type === 'dir' ? 'dir' : kindOf(it.name);
     const box = el('span', { className: 'ico k-' + kind });
@@ -670,9 +670,11 @@
     function media(it, src) {
       const video = kindOf(it.name) === 'video';
       // 아이폰은 playsInline을 끄면 영상이 기본 전체화면 재생기로 열린다.
-      const node = video ? el('video', { src, controls: true, autoplay: true, playsInline: !!stage.requestFullscreen }) : el('img', { src, alt: it.name });
-      const poster = video && Thumbs.get(thumbKey(it.s, it.key, it.size));
-      if (poster) node.poster = poster;
+      // 작은 썸네일을 늘려 보여 주지 않고, 원본의 첫 장면을 그대로 띄운다(#t는 아이폰이 첫 장면을 그리게 한다).
+      const node = video ? el('video', { src: src + '#t=0.001', preload: 'auto', controls: true, autoplay: true, playsInline: !!stage.requestFullscreen }) : el('img', { src, alt: it.name });
+      const size = (w, h) => { if (item === it && w) $('pv-res').textContent = `${w}×${h} · ${fmtSize(it.size)}`; };
+      if (video) node.onloadedmetadata = () => size(node.videoWidth, node.videoHeight);
+      else node.onload = () => size(node.naturalWidth, node.naturalHeight);
       node.onerror = () => say('이 기기에서는 열 수 없는 형식이에요. 내려받아서 열어 주세요');
       box().replaceChildren(node);
       if (video) node.play().catch(() => {});
@@ -686,7 +688,7 @@
       dlg.classList.toggle('media', big); dlg.classList.remove('bare');
       // 전체화면은 누른 직후에만 허락되니 기다리기 전에 청한다. 이 기능이 없는 아이폰은 화면을 꽉 채운다.
       if (big && !document.fullscreenElement) stage.requestFullscreen?.().catch(() => {});
-      $('pv-name').textContent = it.name;
+      $('pv-name').textContent = it.name; $('pv-res').textContent = '';
       $('pv-share').hidden = !navigator.canShare || it.size > 300e6;
       $('pv-share').textContent = '공유';
       $('pv-share').onclick = () => prepare(it);
@@ -827,7 +829,8 @@
     $('back').onclick = up;
     $('select-mode').onclick = () => { if (picking || selected.size) { picking = false; selected.clear(); } else picking = true; render(); };
     $('tab-gear').onclick = () => settings();
-    $('tab-add').onclick = () => sheet({ title: cwd ? nameOf(cwd) + '에 추가' : '내 파일에 추가', options: [
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    $('tab-add').onclick = () => sheet({ title: cwd ? nameOf(cwd) + '에 추가' : '내 파일에 추가', text: ios ? "영상 원본을 지키려면 사진 앱에서 '파일에 저장'한 뒤 '파일 선택'으로 올려 주세요. 사진 보관함에서 바로 고르면 아이폰이 압축할 수 있어요." : undefined, options: [
       { label: '사진·파일 올리기', run: () => { if (view !== 'files') go(cwd); allFull() ? setTimeout(refuseFull) : $('pick').click(); } },
       { label: '새 폴더', value: 'dir' }, CANCEL] }).then(v => { if (v === 'dir') { if (view !== 'files') go(cwd); newFolder(); } });
 

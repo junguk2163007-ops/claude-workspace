@@ -178,7 +178,10 @@ dialog p { margin:6px 0; }
 #pv-stage { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; background:var(--card); color:var(--ink); }
 .pv-head { display:flex; gap:6px; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom:1px solid var(--line); }
 .pv-head button { padding:6px 12px; white-space:nowrap; }
-#pv-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.pv-title { flex:1; min-width:0; }
+#pv-name, #pv-res { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#pv-name { font-weight:600; }
+#pv-res { font-size:11px; opacity:.72; }
 #pv-body { flex:1; min-height:0; overflow:auto; display:flex; align-items:center; justify-content:center; padding:12px; background:var(--side); }
 #pv-body img, #pv-body video { max-width:100%; max-height:100%; }
 #preview.media #pv-stage, #preview.media #pv-body { background:#000; color:#fff; }
