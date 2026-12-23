@@ -77,7 +77,7 @@ body.dr #drawer{display:flex}
 .it .t{display:flex;gap:6px;align-items:baseline;font-weight:600;font-size:15px}
 .it .t b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it .t time{font-size:12px;color:var(--mute);font-weight:400;flex:none}
-.it .x{color:var(--mute);font-size:14px;line-height:1.45;margin-top:2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.it .x{color:var(--mute);font-size:calc(var(--fs,17px) * .82);line-height:1.45;margin-top:2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .it .pin{position:absolute;left:5px;top:16px;width:12px;height:12px;color:var(--acc);stroke-width:2.4}
 .it .t .flag{font-size:11px;font-weight:600;color:var(--warn)}
 body.cozy .it .x{-webkit-line-clamp:1}
@@ -92,7 +92,7 @@ body.wide .it .x{-webkit-line-clamp:4}
 #edit .tb .sp{flex:1}
 #back{display:none}
 .edwrap{flex:1;position:relative;overflow:hidden}
-.txt{font:17px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+.txt{font:var(--fs,17px)/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",Roboto,sans-serif;
 padding:26px max(22px,calc((100% - 760px)/2)) 80px;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;tab-size:4;letter-spacing:0}
 body.full .txt{padding-inline:max(22px,4%)}
 #ed{position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;resize:none;outline:none;background:transparent;color:var(--ink);overflow:auto}
@@ -249,7 +249,7 @@ body{background:var(--wall);letter-spacing:-.003em}
 .it:hover::before,.it:hover+.it::before,.it.on::before,.it.on+.it::before{border-color:transparent}
 .it.on{background:var(--sel)}
 .it.on .t b{color:var(--acc)}
-.it .t{font-size:15.5px;letter-spacing:-.01em}
+.it .t{font-size:calc(var(--fs,17px) * .91);letter-spacing:-.01em}
 .it .pin{left:6px}
 .txt{font-family:var(--edfont)}
 #ed{caret-color:var(--acc)}
@@ -287,7 +287,7 @@ select{border-radius:10px}
 .sk small{display:block;font-weight:400;color:var(--mute);font-size:11px}
 #updBar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;background:var(--accbg);color:var(--accink);padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;display:none;box-shadow:0 8px 24px -8px rgb(0 0 0/.4)}
 /* ---- note wallpapers ---- */
-:root{--pt:26px;--lh:calc(17px * 1.7)}
+:root{--pt:26px;--lh:calc(var(--fs,17px) * 1.7)}
 @media(max-width:760px){:root{--pt:18px}}
 [data-bg]{--wb:var(--bg);--wpl:none;--wpo:none;--pto:0px}
 [data-bg=dawn]{--wb:color-mix(in srgb,var(--bg) 97%,#ff8a5c);--wpo:radial-gradient(48% 38% at 100% 0,color-mix(in srgb,#ff8a5c 24%,transparent),transparent 72%),radial-gradient(52% 42% at 0 100%,color-mix(in srgb,#a98bff 22%,transparent),transparent 72%),radial-gradient(30% 22% at 92% 96%,color-mix(in srgb,#ffd166 16%,transparent),transparent 70%)}
@@ -328,6 +328,7 @@ body.reord #reBar{display:flex}body.reord #reBar span{flex:1}
 .tgsec b{flex:1;font-size:13px;color:var(--mute);letter-spacing:.04em}
 .tgrow select{height:36px;font-size:13px;max-width:110px}
 .tggrp{min-height:8px}
+.fsrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fsrow input[type=range]{flex:1;min-width:120px;accent-color:var(--acc);height:28px}.fsrow .v{width:44px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}.fsrow .ib{width:40px;height:40px;font-weight:700}
 #edTools{display:flex;flex:none;align-items:center;gap:2px}
 @media(max-width:760px){#notes{padding-inline:6px}#edit .tb{gap:0;padding:0 2px}#edit .tb .ib{width:41px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -423,6 +424,7 @@ body.reord #reBar{display:flex}body.reord #reBar span{flex:1}
 
   <h3>화면</h3>
   <div id="skins" role="radiogroup" aria-label="배경 테마"></div>
+  <div class="row" style="margin-bottom:10px"><span style="width:84px;font-size:14px">글자 크기</span><div class="fsrow" style="flex:1"><button class="ib" id="fsDn" aria-label="글자 작게" style="font-size:13px">가</button><input type="range" id="fsR" min="12" max="30" step="1" aria-label="글자 크기"><button class="ib" id="fsUp" aria-label="글자 크게" style="font-size:19px">가</button><span class="v" id="fsV"></span></div></div>
   <div class="row" style="margin-bottom:10px"><span style="width:84px;font-size:14px">밝기</span><div class="seg" id="segTheme"><button data-v="auto">자동</button><button data-v="light">밝게</button><button data-v="dark">어둡게</button></div></div>
   <div class="row" style="margin-bottom:10px"><span style="width:84px;font-size:14px">목록 표시</span><div class="seg" id="segDens"><button data-v="wide">넓게</button><button data-v="comfy">보통</button><button data-v="cozy">좁게</button><button data-v="tight">제목만</button></div></div>
   <div class="row" style="margin-bottom:10px"><span style="width:84px;font-size:14px">줄 길이</span><div class="seg" id="segLine"><button data-v="narrow">좁게</button><button data-v="full">꽉 차게</button></div></div>
@@ -457,7 +459,7 @@ const LIB=STANDALONE?{zip:'vendor/jszip.min.js',marked:'vendor/marked.min.js',pu
 
 /* ---------- state ---------- */
 const S={notes:new Map(),view:'all',tag:null,q:'',sel:null,
- sort:LS.get('sort','m'),rev:LS.get('rev',false),dens:LS.get('dens','comfy'),line:LS.get('line','narrow'),theme:LS.get('theme','auto'),skin:LS.get('skin','noir'),preview:false};
+ sort:LS.get('sort','m'),rev:LS.get('rev',false),dens:LS.get('dens','comfy'),line:LS.get('line','narrow'),theme:LS.get('theme','auto'),fs:LS.get('fs',17),skin:LS.get('skin','noir'),preview:false};
 
 /* ---------- local store: IndexedDB, else localStorage ---------- */
 const store={idb:null,mode:'mem',
@@ -566,7 +568,7 @@ function renderSkins(){const g=$('skins');if(!g)return;if(!g.childElementCount){
  const k=curSkin();$('segTheme').classList.toggle('off',!!k.fix);$('segTheme').title=k.fix?(k.fix==='dark'?'이 테마는 어두운 화면 고정이에요':'이 테마는 밝은 화면 고정이에요'):''}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{try{setThemeColor()}catch(e){}})}catch(e){}
 function applyLook(){
- const r=document.documentElement;r.dataset.skin=curSkin().id;if(S.theme==='auto'||curSkin().fix)delete r.dataset.ui;else r.dataset.ui=S.theme;renderSkins();
+ const r=document.documentElement;S.fs=Math.min(30,Math.max(12,+S.fs||17));r.style.setProperty('--fs',S.fs+'px');try{$('fsR').value=S.fs;$('fsV').textContent=S.fs+'px'}catch(e){}r.dataset.skin=curSkin().id;if(S.theme==='auto'||curSkin().fix)delete r.dataset.ui;else r.dataset.ui=S.theme;renderSkins();
  document.body.classList.remove('wide','comfy','cozy','tight');document.body.classList.add(S.dens);
  document.body.classList.toggle('full',S.line==='full');
  setThemeColor();
@@ -737,7 +739,7 @@ let pvRoot=null;
 async function renderPreview(){
  const n=cur();if(!n)return;const host=$('pv');
  if(!pvRoot){pvRoot=host.attachShadow({mode:'open'})}
- const css='<style>:host{all:initial}.md{font:17px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);padding:26px max(22px,calc((100% - 760px)/2)) 80px;overflow-wrap:anywhere}.md a{color:var(--acc)}.md pre{background:var(--hov);padding:12px;border-radius:8px;overflow:auto}.md code{background:var(--hov);padding:1px 5px;border-radius:4px;font-size:.92em}.md pre code{background:none;padding:0}.md blockquote{margin:0;padding-left:14px;border-left:3px solid var(--line);color:var(--mute)}.md table{border-collapse:collapse}.md td,.md th{border:1px solid var(--line);padding:6px 10px}.md img{max-width:100%}.md li:has(>input){list-style:none;margin-left:-1.3em}.md input{width:18px;height:18px;vertical-align:-3px;margin-right:8px;accent-color:var(--acc);cursor:pointer}.md hr{border:0;border-top:1px solid var(--line)}</style>';
+ const css='<style>:host{all:initial}.md{font:var(--fs,17px)/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--ink);padding:26px max(22px,calc((100% - 760px)/2)) 80px;overflow-wrap:anywhere}.md a{color:var(--acc)}.md pre{background:var(--hov);padding:12px;border-radius:8px;overflow:auto}.md code{background:var(--hov);padding:1px 5px;border-radius:4px;font-size:.92em}.md pre code{background:none;padding:0}.md blockquote{margin:0;padding-left:14px;border-left:3px solid var(--line);color:var(--mute)}.md table{border-collapse:collapse}.md td,.md th{border:1px solid var(--line);padding:6px 10px}.md img{max-width:100%}.md li:has(>input){list-style:none;margin-left:-1.3em}.md input{width:18px;height:18px;vertical-align:-3px;margin-right:8px;accent-color:var(--acc);cursor:pointer}.md hr{border:0;border-top:1px solid var(--line)}</style>';
  try{
   const {marked,purify}=await getMd();
   const html=purify.sanitize(marked.parse(n.c.replace(/^(\s*)\u2022(\s)/gm,'$1-$2'),{gfm:true,breaks:true}),{FORBID_TAGS:['style','form','button','select','textarea','iframe'],FORBID_ATTR:['style','color','bgcolor']});
@@ -823,6 +825,11 @@ document.querySelectorAll('dialog [data-close]').forEach(b=>b.onclick=()=>b.clos
 function openSet(){updateSyncLabel();try{$('dSet').showModal()}catch(e){}}
 $('nvSet').onclick=openSet;
 for(const [id,key] of [['segTheme','theme'],['segDens','dens'],['segLine','line']])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;LS.set(key,S[key]);applyLook()};
+function setFs(v){S.fs=Math.min(30,Math.max(12,Math.round(v)));LS.set('fs',S.fs);applyLook();renderEditor(true);toast('글자 크기 '+S.fs+'px',1200)}
+$('fsR').oninput=e=>setFs(+e.target.value);$('fsDn').onclick=()=>setFs(S.fs-1);$('fsUp').onclick=()=>setFs(S.fs+1);
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=e.key;
+ if(k==='='||k==='+'){e.preventDefault();setFs(S.fs+1)}else if(k==='-'||k==='_'){e.preventDefault();setFs(S.fs-1)}else if(k==='0'){e.preventDefault();setFs(17)}},true);
+addEventListener('wheel',e=>{if(e.ctrlKey&&!e.altKey&&e.target.closest&&e.target.closest('.edwrap,#notes')){e.preventDefault();const t=Date.now();if(t-(setFs.w||0)<90)return;setFs.w=t;setFs(S.fs+(e.deltaY<0?1:-1))}},{passive:false});
 $('sort').onchange=e=>{S.sort=e.target.value;LS.set('sort',S.sort);renderList()};
 $('rev').onchange=e=>{S.rev=e.target.checked;LS.set('rev',S.rev);renderList()};
 
