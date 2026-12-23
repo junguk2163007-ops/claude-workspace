@@ -33,6 +33,7 @@
     </div>
     <button id="refresh" class="icon" aria-label="클라우드 새로 읽기">↻</button>
     <button id="view" aria-label="목록으로 보기">목록</button>
+    <button id="random" aria-label="랜덤으로 하나 열기">🎲 랜덤</button>
   </div>
   <div class="gauges"><span id="g-device"></span><span id="g-cloud"></span></div>
   <section id="recent" hidden><h2>이어보기</h2><div id="recent-list" class="grid row"></div></section>
@@ -190,7 +191,7 @@
 <dialog id="dup">
   <h2 id="dup-title"></h2>
   <ul id="dup-list"></ul>
-  <div class="buttons"><button type="button" id="dup-ok" class="primary">확인</button></div>
+  <div class="buttons"><button type="button" id="dup-all" hidden>모두 바꾸기</button><button type="button" id="dup-ok" class="primary" autofocus>확인</button></div>
 </dialog>
 
 <dialog id="full">

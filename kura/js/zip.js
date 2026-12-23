@@ -39,7 +39,7 @@ const Zip = (() => {
     let o = 0;
     for (let i = 0; i < count && o + 46 <= cd.length; i++) {
       if (u32(cd, o) !== 0x02014b50) break;
-      const e = { flags: u16(cd, o + 8), method: u16(cd, o + 10), csize: u32(cd, o + 20), size: u32(cd, o + 24), offset: u32(cd, o + 42) };
+      const e = { flags: u16(cd, o + 8), method: u16(cd, o + 10), crc: u32(cd, o + 16), csize: u32(cd, o + 20), size: u32(cd, o + 24), offset: u32(cd, o + 42) };
       const nl = u16(cd, o + 28), xl = u16(cd, o + 30), cl = u16(cd, o + 32);
       e.raw = cd.slice(o + 46, o + 46 + nl);
       let x = o + 46 + nl;
@@ -118,6 +118,6 @@ const Zip = (() => {
     return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
   }
 
-  return { blobSource, entries, extract, build };
+  return { blobSource, entries, extract, build, crc32 };
 })();
 if (typeof module !== 'undefined') module.exports = Zip;

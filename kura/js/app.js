@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 10;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 11;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -25,6 +25,7 @@
   }
 
   const state = { local: new Map(), cloud: [], progress: {}, path: [], filter: 'all', q: '', used: null, dirty: new Set(), locked: new Map(), autoError: '', picked: null };
+  const holding = new Set();   // 바꿔치기 중이라 기존 것을 지울 때까지 올리지 않는 새 항목
 
   let toastTimer;
   function toast(text, ms = 3500) {
@@ -155,6 +156,7 @@
     $('sort').value = bySize ? 'size' : 'name';
     $('select').textContent = picking ? '선택 끝내기' : '선택';
     $('wipe').hidden = picking;
+    $('random').disabled = picking || !shownIds.length;
     $('selbar').hidden = !picking;
     $('library').classList.toggle('picking', picking);
     if (picking) {
@@ -181,7 +183,7 @@
   // 아직 클라우드에 없고 자동으로 올릴 것. 직접 지운 것, 중복이던 것, 이미 올렸던 것은 뺀다.
   function waiting() {
     const there = new Set(state.cloud.map(x => x.id)), here = bucketId();
-    return [...state.local.values()].filter(l => !there.has(l.id) && !l.noAuto && l.synced !== here).sort((a, b) => a.addedAt - b.addedAt);
+    return [...state.local.values()].filter(l => !there.has(l.id) && !l.noAuto && !holding.has(l.id) && l.synced !== here).sort((a, b) => a.addedAt - b.addedAt);
   }
 
   // 먼저 넣은 것부터 10GB 안에 들어가는 만큼 올리고, 넘치는 것은 잠근다.
@@ -373,7 +375,7 @@
     d.showModal();
   }
 
-  async function erase(targets, where) {
+  async function erase(targets, where, quiet) {
     deleting = true;
     const cloud = where === 'device' ? [] : targets.filter(x => x.cloud);
     let local = where === 'cloud' ? [] : targets.filter(x => x.local);
@@ -407,9 +409,12 @@
         state.locked.delete(x.id);
       }
       const done = targets.length - failed.size;
-      if (failed.size) toast((done ? `${done}개 지웠고 ${failed.size}개는` : `${failed.size}개를`) + ' 클라우드에서 지우지 못했어요. 다시 해 주세요', 8000);
-      else toast(`${done}개 지웠어요`);
-      state.picked = null;
+      if (!quiet) {
+        if (failed.size) toast((done ? `${done}개 지웠고 ${failed.size}개는` : `${failed.size}개를`) + ' 클라우드에서 지우지 못했어요. 다시 해 주세요', 8000);
+        else toast(`${done}개 지웠어요`);
+        state.picked = null;
+      }
+      return failed;
     } finally {
       deleting = false;
       for (const x of targets) if (state.local.has(x.id) || failed.has(x.id)) gone.delete(x.id);
@@ -470,18 +475,145 @@
     return { other: null, missed };
   }
 
-  // 겹친 것을 알려주는 팝업. 열려 있으면 줄을 더한다.
-  function showDuplicate(title, name, thumb, other, hit) {
+  // 겹친 것을 알려주는 팝업. 열려 있으면 줄을 더한다. pending이 있으면 기존 것을 바꿀 수 있다.
+  function showDuplicate(title, name, thumb, other, hit, pending) {
     const d = $('dup');
     if (!d.open) $('dup-list').replaceChildren();
     $('dup-title').textContent = title;
     const cover = (src, kind) => src ? h('img', { src, alt: '' }) : h('span', { class: 'ph' }, kind === 'video' ? '▶' : '📖');
     const place = [other.local ? '기기' : null, other.cloud ? '클라우드' : null].filter(Boolean).join('+');
-    $('dup-list').append(h('li', {},
-      h('figure', {}, cover(thumb, other.kind), h('figcaption', {}, '넣으려던 것', h('b', {}, name))),
-      h('figure', {}, cover(other.thumb, other.kind), h('figcaption', {}, `이미 있는 것 (${place})`, h('b', {}, [...other.path, other.name].join(' / ')))),
-      h('p', {}, other.kind === 'video' ? (hit.exact ? '같은 영상 파일이에요' : '장면과 길이가 같은 영상이에요') : hit.matched != null ? `비교한 ${hit.total}쪽 중 ${hit.matched}쪽이 같아요` : '이름과 크기가 같아요')));
+    const li = h('li', {},
+      h('figure', {}, cover(thumb, other.kind), h('figcaption', {}, '넣으려던 것', h('b', {}, [...(pending ? pending.rec.path : []), name].join(' / ')), pending ? h('span', {}, fmt(pending.rec.size)) : null)),
+      h('figure', {}, cover(other.thumb, other.kind), h('figcaption', {}, `이미 있는 것 (${place})`, h('b', {}, [...other.path, other.name].join(' / ')), pending ? h('span', {}, fmt(other.size)) : null)),
+      h('p', {}, other.kind === 'video' ? (hit.exact ? '같은 영상 파일이에요' : '장면과 길이가 같은 영상이에요') : hit.matched != null ? `비교한 ${hit.total}쪽 중 ${hit.matched}쪽이 같아요` : '이름과 크기가 같아요'));
+    if (pending) li.append(swapChoice(pending, hit));
+    $('dup-list').append(li);
+    swapButtons();
+    dupTitle();
     if (!d.open) d.showModal();
+  }
+
+  // ---------- 같은 파일은 자리만 옮기기 ----------
+  // 만화는 쪽마다 크기와 CRC가 순서대로 같아야 완전히 같은 것으로 본다. ZIP인지 폴더인지는 따지지 않는다.
+  const fileSums = async blobs => {
+    const out = [];
+    for (const b of blobs) out.push(b.size + ':' + Zip.crc32(new Uint8Array(await b.arrayBuffer())));
+    return out.join();
+  };
+  const zipSums = async src => (await zipImages(src)).map(e => e.size + ':' + e.crc).join();
+
+  async function sameContent(rec, blobs, other, hit) {
+    if (rec.kind === 'video') return !!hit.exact;
+    if (rec.pages !== other.pages) return false;
+    try {
+      const mine = rec.format === 'files' ? await fileSums(blobs) : await zipSums(Zip.blobSource(blobs[0]));
+      if (other.local?.format === 'files') {
+        const list = [];
+        for (let n = 0; n < other.local.names.length; n++) list.push(await Store.blob(other.id, n));
+        return mine === await fileSums(list);
+      }
+      return mine === await zipSums(other.local ? Zip.blobSource(await Store.blob(other.id, 0)) : Cloud.source(other.cloud.key, other.cloud.size));
+    } catch (_) { return false; }
+  }
+
+  // 파일은 그대로 두고 자리만 바꾼다. 다시 올리거나 지우지 않으니 읽던 위치가 남는다.
+  async function moveItem(id, path) {
+    const it = find(id);
+    if (!it) throw new Error('그 항목이 이미 없어요');
+    if (it.cloud) {
+      if (!Cloud.on || !navigator.onLine) throw new Error('클라우드에 있는 것이라 인터넷이 연결돼야 옮길 수 있어요');
+      state.cloud = (await Cloud.updateIndex(list => list.map(x => x.id === id ? { ...x, path } : x))).items;
+      await Store.set('cloudIndex', state.cloud);
+    }
+    await patch(id, { path });
+    render();
+  }
+
+  const place = path => ['서재', ...path].join(' / ');
+  function showMoved(item, from, to) {
+    const d = $('dup');
+    if (!d.open) $('dup-list').replaceChildren();
+    const undo = h('button', { type: 'button', onclick: async () => {
+      undo.disabled = true;
+      try {
+        await moveItem(item.id, from);
+        undo.replaceWith(h('span', {}, '되돌렸어요'));
+      } catch (e) { undo.disabled = false; li.querySelector('.note').textContent = e.message; }
+    } }, '되돌리기');
+    const li = h('li', { class: 'moved' },
+      item.thumb ? h('img', { src: item.thumb, alt: '' }) : h('span', { class: 'ph' }, item.kind === 'video' ? '▶' : '📖'),
+      h('div', {}, h('b', {}, item.name), h('span', { class: 'note' }, `${place(from)} → ${place(to)}`)),
+      undo);
+    $('dup-list').append(li);
+    dupTitle();
+    if (!d.open) d.showModal();
+  }
+  function dupTitle() {
+    const rows = [...$('dup-list').children], moved = rows.filter(x => x.classList.contains('moved')).length;
+    if (moved) $('dup-title').textContent = moved === rows.length ? '같은 파일이라 자리만 옮겼어요' : '중복 파일';
+  }
+
+  // ---------- 중복을 새로 넣은 것으로 바꾸기 ----------
+  let swapping = Promise.resolve();
+  const swapButtons = () => { $('dup-all').hidden = $('dup-list').querySelectorAll('.swap').length < 2; };
+
+  function swapChoice(pending, hit) {
+    const box = h('div', { class: 'choice' });
+    const done = text => { box.replaceChildren(h('span', {}, text)); swapButtons(); };
+    const run = () => {
+      done('바꾸는 중…');
+      // 팝업을 먼저 닫았으면 결과를 아래 알림으로 알려준다.
+      const tell = text => { done(text); hideToast(); if (!$('dup').open) toast(`${pending.rec.name} · ${text}`, 6000); };
+      swapping = swapping.then(() => swap(pending)).then(() => tell('여기에 새로 넣었어요'), e => tell(e.message || '바꾸지 못했어요'));
+    };
+    // 완전히 같지 않으면 지우기 전에 한 번 더 묻는다.
+    const differs = pending.rec.kind === 'video' ? !hit.exact : hit.matched !== hit.total || pending.rec.pages !== pending.other.pages;
+    const swapButton = h('button', { type: 'button', class: 'swap danger', onclick: () => {
+      if (!box.sure && differs && !confirm(`내용이 완전히 같지는 않아요. 기존 '${pending.other.name}'을(를) 지우고 바꿀까요?`)) return;
+      run();
+    } }, '기존 것 지우고 여기에 넣기');
+    swapButton.sure = () => { box.sure = true; };
+    box.append(swapButton, h('button', { type: 'button', onclick: () => done('그대로 뒀어요') }, '그대로 두기'));
+    return box;
+  }
+
+  // 새 것을 먼저 기기에 저장한 뒤에 기존 것(기기·클라우드)을 지운다. 중간에 실패해도 잃지 않는다.
+  async function swap({ rec, blobs, print, other }) {
+    const online = Cloud.on && navigator.onLine;
+    if (online) {
+      state.cloud = (await Cloud.readIndex()).items;
+      await Store.set('cloudIndex', state.cloud);
+      await refreshUsage();
+    }
+    const old = find(other.id);
+    if (!old) throw new Error('기존 것이 이미 바뀌어서 그대로 뒀어요');
+    if (old.cloud && !online) throw new Error('클라우드에 있는 것이라 인터넷이 연결돼야 바꿀 수 있어요');
+    if (Cloud.on && state.used != null) {
+      // 지워질 기존 것의 자리는 빼고 계산한다.
+      const now = plan();
+      const freed = old.cloud ? old.cloud.size : now.queue.some(x => x.id === old.id) ? old.size : 0;
+      if (rec.size > ONE || now.total - freed + rec.size > CAP) throw new Error('10GB를 넘어서 바꾸지 못했어요. 기존 것은 그대로예요');
+    }
+    const seen = state.progress[old.id];
+    holding.add(rec.id);
+    try {
+      await save(rec, blobs);
+      await Store.set('fp:' + rec.id, print);
+      let failed;
+      try { failed = await erase([old], 'both', true); }
+      catch (_) { throw new Error('새 것은 넣었는데 기존 것을 다 지우지 못했어요. 목록에서 확인해 주세요'); }
+      if (failed.size) {
+        await Store.remove(rec.id);
+        state.local.delete(rec.id);
+        throw new Error('클라우드에서 지우지 못해 바꾸지 않았어요. 기존 것은 그대로예요');
+      }
+      // 읽던 자리를 이어 준다.
+      if (seen) setProgress(rec.id, rec.pages ? { ...seen, page: Math.min(seen.page || 0, rec.pages - 1), total: rec.pages } : { ...seen });
+    } finally {
+      holding.delete(rec.id);
+      render();
+      autoUpload();
+    }
   }
 
   // ---------- 올리기·내려받기 (한 번에 하나씩) ----------
@@ -555,7 +687,8 @@
       if (gone.has(id)) return Cloud.remove(key);
       await Cloud.writePrint(id, print).catch(() => {});
       const entry = { id, name: l.name, kind: l.kind, path: l.path, size: blob.size, pages: l.pages, thumb: l.thumb, addedAt: l.addedAt, ext: e, key };
-      state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), entry])).items;
+      // 올리는 동안 옮기거나 이름을 바꿨을 수 있으니 쓰는 순간의 값을 쓴다.
+      state.cloud = (await Cloud.updateIndex(list => [...list.filter(x => x.id !== id), { ...entry, name: state.local.get(id)?.name ?? entry.name, path: state.local.get(id)?.path ?? entry.path }])).items;
       await Store.set('cloudIndex', state.cloud);
       await patch(id, { synced: bucketId(), noAuto: undefined });
       state.locked.delete(id);
@@ -575,7 +708,8 @@
       const data = await Cloud.download(c.key, c.size, progress);
       if (gone.has(id)) return;
       const blob = new Blob([data], { type: MIME[c.ext] });
-      const rec = { id, name: c.name, kind: c.kind, path: c.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video', synced: bucketId() };
+      const now = state.cloud.find(x => x.id === id) || c;
+      const rec = { id, name: now.name, kind: c.kind, path: now.path, size: blob.size, pages: c.pages, thumb: c.thumb, addedAt: c.addedAt, ext: c.ext, format: c.kind === 'book' ? 'zip' : 'video', synced: bucketId() };
       await save(rec, [blob]);
     });
   }
@@ -665,7 +799,7 @@
       try { state.cloud = (await Cloud.readIndex()).items; await Store.set('cloudIndex', state.cloud); } catch (_) {}
       try { await refreshUsage(); } catch (_) {}
     }
-    const over = [];
+    const over = [], dups = [], moves = [], touched = new Set();   // touched: 이번에 넣었거나 옮긴 것
     for (const [i, t] of tasks.entries()) {
       const name = t.name || t.file.name.replace(/\.[^.]+$/, '');
       const path = [...base, ...t.path];
@@ -674,12 +808,7 @@
         const size = t.files ? t.files.reduce((s, f) => s + f.size, 0) : t.file.size;
         const kind = t.type === 'video' ? 'video' : 'book';
         const twin = items().find(x => x.kind === kind && x.name === name && x.size === size && x.path.join('/') === path.join('/'));
-        if (twin) { skipped++; showDuplicate('중복이라 넣지 않았어요', name, twin.thumb, twin, {}); continue; }
-        // 클라우드 사용량 + 올라갈 차례를 기다리는 것 + 이것이 10GB를 넘으면 잠근다.
-        if (Cloud.on && state.used != null) {
-          const why = size > ONE ? 'big' : plan().total + size > CAP ? 'full' : '';
-          if (why) { over.push([name, size, why]); continue; }
-        }
+        if (twin) { skipped++; dups.push([name, twin.thumb, twin, {}]); continue; }
         const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, kind, path, size, addedAt: Date.now(), format: t.type };
         let blobs, loaders;
         if (t.type === 'files') {
@@ -711,21 +840,46 @@
           const url = URL.createObjectURL(blobs[0]);
           try { print = await Dup.video(Zip.blobSource(blobs[0]), url); } finally { URL.revokeObjectURL(url); }
         } else print = await Dup.book(loaders, (n, total) => say(`중복 확인 중 ${n}/${total}`));
-        const found = await findDuplicate(print, kind, rec.pages, items(), say);
-        if (found.other) { skipped++; showDuplicate('중복이라 넣지 않았어요', name, rec.thumb, found.other, found.hit); continue; }
+        // 크기·이름이 같은 것부터 비교해서 똑같은 파일을 먼저 찾는다.
+        const likely = x => (x.size === size ? 2 : 0) + (x.name === name ? 1 : 0);
+        const found = await findDuplicate(print, kind, rec.pages, items().sort((a, b) => likely(b) - likely(a)), say);
+        if (found.other) {
+          const other = found.other;
+          if (await sameContent(rec, blobs, other, found.hit)) {
+            // 이번에 함께 넣은 것끼리 겹치면 처음 자리에 그대로 둔다.
+            if (other.path.join('/') === path.join('/') || touched.has(other.id)) { skipped++; dups.push([name, rec.thumb, other, found.hit]); continue; }
+            try {
+              await moveItem(other.id, path);
+              touched.add(other.id);
+              moves.push([other, other.path, path]);
+            } catch (e) { errors.push(`${name}: ${e.message}`); }
+            continue;
+          }
+          skipped++;
+          dups.push([name, rec.thumb, other, found.hit, { rec, blobs, print, other }]);
+          continue;
+        }
+        // 클라우드 사용량 + 올라갈 차례를 기다리는 것 + 이것이 10GB를 넘으면 잠근다.
+        if (Cloud.on && state.used != null) {
+          const why = size > ONE ? 'big' : plan().total + size > CAP ? 'full' : '';
+          if (why) { over.push([name, size, why]); continue; }
+        }
         unchecked = Math.max(unchecked, found.missed);
         await save(rec, blobs);
         await Store.set('fp:' + rec.id, print);
         added++;
         ids.push(rec.id);
+        touched.add(rec.id);
         if (Cloud.on) autoUpload();
         render();
       } catch (e) { errors.push(`${name}: ${e.message}`); }
     }
     render();
+    dups.forEach(args => showDuplicate('중복이라 넣지 않았어요', ...args));
+    moves.forEach(args => showMoved(...args));
     if (over.length) warnFull(over);
-    if (over.length && !added && !errors.length) return hideToast();
-    if (errors.length) return toast(`${added}개 넣었고 ${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
+    if (over.length && !added && !moves.length && !errors.length) return hideToast();
+    if (errors.length) return toast(`${added}개 넣었고 ` + (moves.length ? `${moves.length}개 옮겼고 ` : '') + `${errors.length}개는 못 넣었어요. ${errors[0]}`, 8000);
     let cloud = '';
     if (Cloud.on && ids.length) {
       if (!navigator.onLine) cloud = '. 인터넷이 연결되면 클라우드에 올라가요';
@@ -735,7 +889,7 @@
         else if (ids.some(id => busy.has('up' + id) || state.local.get(id)?.synced)) cloud = ' · 클라우드에 올리는 중';
       }
     }
-    toast(`${added}개 넣었어요` + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + cloud + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked || state.autoError ? 8000 : 3500);
+    toast((moves.length ? (added ? `${added}개 넣고 ` : '') + `${moves.length}개는 새 자리로 옮겼어요` : `${added}개 넣었어요`) + (skipped ? ` (중복 ${skipped}개는 안 넣음)` : '') + cloud + (unchecked ? `. 클라우드의 ${unchecked}개와는 비교하지 못했어요` : ''), unchecked || state.autoError ? 8000 : 3500);
   }
 
   const fromInput = input => [...input.files].map(f => ({ file: f, rel: f.webkitRelativePath || f.name }));
@@ -767,10 +921,20 @@
     return same[same.findIndex(x => x.id === it.id) + step];
   }
 
-  let opening = 0;
+  let opening = 0, lastOpened = null;
+  // 지금 보이는 범위(폴더 안 포함, 검색·필터 결과)에서 아무거나 하나. 방금 연 것은 연달아 안 고른다.
+  function openRandom() {
+    const reach = Cloud.on && navigator.onLine, seen = new Set(shownIds);
+    const pool = items().filter(x => seen.has(x.id) && (x.local || reach));
+    if (!pool.length) return toast('지금 열 수 있는 것이 없어요');
+    const others = pool.filter(x => x.id !== lastOpened);
+    const from = others.length ? others : pool;
+    openItem(from[Math.floor(Math.random() * from.length)].id);
+  }
   async function openItem(id) {
     const it = find(id);
     if (!it) return;
+    lastOpened = id;
     const ticket = ++opening;
     try {
       if (!it.local && !Cloud.on) throw new Error('클라우드를 연결해야 볼 수 있어요');
@@ -1034,6 +1198,11 @@
     $('update-go').onclick = () => location.reload();
     addEventListener('online', () => sync(false));
     $('dup-ok').onclick = () => $('dup').close();
+    $('dup-all').onclick = () => {
+      const all = [...$('dup-list').querySelectorAll('.swap')];
+      if (!confirm(`기존 것 ${all.length}개를 지우고 새로 넣은 것으로 바꿀까요?`)) return;
+      all.forEach(b => { b.sure(); b.click(); });
+    };
     $('add').onclick = () => full() ? lockedWarning() : sheet('넣기', [
       ['파일 고르기 (ZIP · 동영상 · 이미지)', () => $('pick-files').click()],
       'webkitdirectory' in document.createElement('input') && ['폴더 고르기', () => $('pick-folder').click()]
@@ -1077,6 +1246,7 @@
     };
     $('sel-delete').onclick = () => askDelete([...state.picked]).catch(fail);
     $('wipe').onclick = () => askDelete(null).catch(fail);
+    $('random').onclick = openRandom;
     $('view').onclick = () => {
       asList = !asList;
       try { localStorage.setItem('kura:list', asList ? '1' : '0'); } catch (_) {}
