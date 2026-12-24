@@ -71,7 +71,7 @@
       return e;
     };
     // 쓰는 중에도 수식을 세로 분수로 그린다(끝난 글은 now=true)
-    const put = (node, t, now) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(node, t, { now: !!now }) : (node.textContent = t));
+    const put = (node, t, now) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(node, t, { now: !!now, follow: !now }) : (node.textContent = t));
     const rounds = o.state && Array.isArray(o.state.rounds) ? o.state.rounds : []; // 화면이 다시 그려져도 받은 설명이 남도록 밖의 상태를 쓸 수 있음
     let ctl = null;
     let busy = false;

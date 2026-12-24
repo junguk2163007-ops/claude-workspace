@@ -3233,6 +3233,52 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await B.ctx.close();
   }
 
+  // ── 2-20. AI 답이 써지면 화면이 천천히 따라 내려감, 기본 속도는 천천히 ──
+  for (const width of [1280, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 700 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+      const full = Array.from({ length: 60 }, (_, i) => (i + 1) + '번째 줄이야. 천천히 읽어 봐.').join('\n');
+      const fake = async (input, opts) => {
+        for (let n = 1; n <= 20; n++) {
+          opts.onText({ text: full.slice(0, Math.ceil((full.length * n) / 20)), delta: '' });
+          await new Promise((r) => setTimeout(r, 60));
+        }
+        return { text: full, truncated: false };
+      };
+      window.claude = { use: async (n) => (n === 'sample' ? fake : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#tool-ai');
+    check((await page.evaluate(() => GISA.aiTutor.getSpeed())) === 'slow', width + 'px: AI 답 속도 기본값은 "천천히"');
+    await page.evaluate(() => GISA.aiTutor.setSpeed('fast'));
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    if (width < 940) await page.evaluate(() => (document.querySelector('.ai-box').open = true));
+    const chip = width < 940 ? '.ai-box .ai-chip' : '#side .ai-chip';
+    const msg = width < 940 ? '.ai-box .ai-msg.ai' : '#side .ai-msg.ai';
+    const pos = () => page.evaluate((sel) => { const m = document.querySelector(sel); const box = m.closest('.ai-thread'); return { win: window.scrollY, box: box ? box.scrollTop : 0, bottom: m.getBoundingClientRect().bottom, h: window.innerHeight }; }, msg);
+    await page.click(chip);
+    await page.waitForFunction((sel) => { const m = document.querySelector(sel); return m && m.textContent.includes('60번째 줄'); }, msg, { timeout: 15000 });
+    await page.waitForTimeout(600);
+    const p = await pos();
+    check(p.win + p.box > 100 && p.bottom <= p.h + 2, width + 'px: 답이 써지는 만큼 화면이 따라 내려가 마지막 줄이 보임: ' + JSON.stringify(p));
+    // 도중에 직접 스크롤하면 더 따라가지 않음
+    await page.evaluate(() => { const t = document.querySelector('.ai-thread'); if (t) t.scrollTop = 0; window.scrollTo(0, 0); });
+    await page.click(chip);
+    await page.waitForTimeout(250);
+    await page.mouse.wheel(0, -50);
+    const before = await page.evaluate(() => window.scrollY + [...document.querySelectorAll('.ai-thread')].reduce((s, t) => s + t.scrollTop, 0));
+    await page.waitForTimeout(1600);
+    const after = await page.evaluate(() => window.scrollY + [...document.querySelectorAll('.ai-thread')].reduce((s, t) => s + t.scrollTop, 0));
+    check(after - before < 60, width + 'px: 답이 써지는 중에 직접 스크롤하면 그 답은 더 끌고 내려가지 않음: ' + before + ' → ' + after);
+    check(errors.length === 0, '답 따라 내려가기 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

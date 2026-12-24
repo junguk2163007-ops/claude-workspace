@@ -2378,7 +2378,7 @@
       else toast('AI가 다시 돼.');
     });
   }
-  const putText = (el, t, o) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(el, t, o) : el && (el.textContent = t));
+  const putText = (el, t, o) => (G.mathUi && G.mathUi.setText ? G.mathUi.setText(el, t, Object.assign({ follow: !(o && o.now) }, o)) : el && (el.textContent = t)); // 쓰는 중에는 화면도 따라 내려감
   // 기출 해설을 AI에게 자동으로 묻지 않는다. 예전에 받아 둔 해설만 꺼내 오고, 새로 받는 건 "AI 해설 받기" 를 눌렀을 때만.
   function kgxPeek(q) {
     const k = view.kg;

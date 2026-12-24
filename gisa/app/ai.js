@@ -419,7 +419,7 @@
     } catch (e) {
       /* 저장소를 못 쓰면 기본값 */
     }
-    if (!SPEEDS.hasOwnProperty(v)) v = typeof navigator !== 'undefined' && navigator.webdriver ? 'fast' : 'normal'; // 자동 시험은 기다리지 않게
+    if (!SPEEDS.hasOwnProperty(v)) v = typeof navigator !== 'undefined' && navigator.webdriver ? 'fast' : 'slow'; // 기본은 천천히(자동 시험은 기다리지 않게)
     return v;
   }
   // emit(보여 줄 글)을 일정한 속도로 부른다. set(전체 글) → finish() 로 끝까지 보여 준 뒤 이어서, flush() 는 즉시 전부 보여 줌, cancel() 은 멈춤
@@ -641,7 +641,7 @@
     }
     // AI 말풍선에 글 넣기: 쓰는 중에도 수식을 세로 분수로 그린다(끝난 글은 now=true)
     function put(node, t, now) {
-      if (G.mathUi && G.mathUi.setText) G.mathUi.setText(node, t, { now: !!now });
+      if (G.mathUi && G.mathUi.setText) G.mathUi.setText(node, t, { now: !!now, follow: !now }); // 쓰는 중에는 화면도 같이 따라 내려감
       else node.textContent = t;
     }
     function bubble(role, text, quote, kind) {

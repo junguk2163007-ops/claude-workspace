@@ -150,17 +150,45 @@
   // 글이 한 글자씩 써지는 중에도 수식을 바로 분수로 보여 주려고, 글을 넣을 때마다 다시 바꿔 그린다(0.08초에 한 번만).
   // 쓰다 만 수식(E/(ω …)은 글 그대로 두었다가 다 써지는 순간 분수로 바뀐다. now:true 는 끝난 글을 즉시 그린다.
   const pending = new WeakMap();
+  // 답이 써지는 동안 화면(또는 옆 창·팝업)이 글을 따라 천천히 내려간다. 도중에 직접 스크롤하거나 누르면 그 답은 더 따라가지 않는다.
+  let userAt = 0;
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => (userAt = Date.now()), { passive: true, capture: true }));
+  const FOLLOW_MARGIN = 28; // 마지막 줄 아래에 남겨 두는 여백
+  const FOLLOW_STEP = 48; // 한 번에 내려가는 최대 px(0.08초마다)
+  const followStart = new WeakMap();
+  function scroller(el) {
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p;
+    }
+    return null;
+  }
+  function follow(el) {
+    if (!el.isConnected) return;
+    if (!followStart.has(el)) followStart.set(el, Date.now());
+    if (userAt > followStart.get(el)) return;
+    const box = scroller(el);
+    const bottom = box ? Math.min(box.getBoundingClientRect().bottom, window.innerHeight) : window.innerHeight;
+    const r = el.getBoundingClientRect();
+    const over = r.bottom - (bottom - FOLLOW_MARGIN);
+    if (over <= 0 || r.top > bottom + 120) return; // 아직 화면 안에 있거나, 한참 아래에 있으면(다른 곳을 보는 중) 그대로
+    const step = Math.min(over, FOLLOW_STEP);
+    if (box) box.scrollTop += step;
+    else window.scrollBy(0, step);
+  }
   function setText(el, text, opts) {
     if (!el) return;
     const o = opts || {};
-    const st = pending.get(el) || { t: 0, timer: 0, text: '' };
+    const st = pending.get(el) || { t: 0, timer: 0, text: '', follow: false };
     pending.set(el, st);
     st.text = String(text);
+    st.follow = !!o.follow;
     const paint = () => {
       st.timer = 0;
       st.t = Date.now();
       el.textContent = st.text;
       typeset(el, { force: true });
+      if (st.follow) follow(el);
     };
     if (o.now) {
       clearTimeout(st.timer);
