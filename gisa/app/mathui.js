@@ -163,18 +163,32 @@
     }
     return null;
   }
-  function follow(el) {
-    if (!el.isConnected) return;
-    if (!followStart.has(el)) followStart.set(el, Date.now());
-    if (userAt > followStart.get(el)) return;
+  // 한 번 따라가기를 시작하면 글이 다 써진 뒤에도 마지막 줄이 보일 때까지 0.08초마다 조금씩 더 내려간다
+  const following = new WeakMap(); // el → 타이머
+  function followStep(el) {
+    if (!el.isConnected || userAt > followStart.get(el)) return false;
     const box = scroller(el);
     const bottom = box ? Math.min(box.getBoundingClientRect().bottom, window.innerHeight) : window.innerHeight;
     const r = el.getBoundingClientRect();
     const over = r.bottom - (bottom - FOLLOW_MARGIN);
-    if (over <= 0 || r.top > bottom + 120) return; // 아직 화면 안에 있거나, 한참 아래에 있으면(다른 곳을 보는 중) 그대로
+    if (over <= 1 || r.top > bottom + 120) return false; // 다 보이거나, 한참 아래에 있으면(다른 곳을 보는 중) 그만
     const step = Math.min(over, FOLLOW_STEP);
+    const was = box ? box.scrollTop : window.scrollY;
     if (box) box.scrollTop += step;
     else window.scrollBy(0, step);
+    return (box ? box.scrollTop : window.scrollY) > was; // 더 못 내려가면 그만
+  }
+  function follow(el) {
+    if (!el.isConnected) return;
+    if (!followStart.has(el)) followStart.set(el, Date.now());
+    if (following.has(el) || userAt > followStart.get(el)) return;
+    const tick = () => {
+      if (followStep(el)) return;
+      clearInterval(following.get(el));
+      following.delete(el);
+    };
+    following.set(el, setInterval(tick, 80));
+    tick();
   }
   function setText(el, text, opts) {
     if (!el) return;

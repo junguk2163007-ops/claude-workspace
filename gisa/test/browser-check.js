@@ -1534,10 +1534,11 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForTimeout(150);
     const s0 = await page.evaluate(() => document.querySelector('#side .ai-thread').scrollTop);
     await page.waitForSelector('#side .ai-reply-btn', { timeout: 20000 });
+    await page.waitForTimeout(2500); // 글이 다 써진 뒤에도 마지막 줄까지 마저 내려갈 시간
     const m = await page.evaluate(() => { const t = document.querySelector('#side .ai-thread'); return { top: t.scrollTop, max: t.scrollHeight - t.clientHeight }; });
     const clipped = await page.evaluate(() => [...document.querySelectorAll('#side .ai-thread .ai-msg')].filter((e) => e.scrollHeight > e.clientHeight + 2).length);
     check(clipped === 0, '긴 AI 답변이 칸 안에 다 들어가서 다음 글과 겹치지 않음 (잘린 칸 ' + clipped + '개)');
-    check(m.max > 200 && Math.abs(m.top - s0) <= 2 && m.top < m.max - 100, 'AI 답변이 길어도 화면이 따라 내려가지 않음 (처음 ' + s0 + ' → 끝 ' + m.top + ', 맨 아래 ' + m.max + ')');
+    check(m.max > 200 && m.top > s0 + 100 && m.top > m.max - 80, 'AI 답변이 길어지면 화면이 따라 내려가 끝까지 보임 (처음 ' + s0 + ' → 끝 ' + m.top + ', 맨 아래 ' + m.max + ')');
     check(errors.length === 0, '자동 스크롤 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
   }
@@ -3263,7 +3264,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const pos = () => page.evaluate((sel) => { const m = document.querySelector(sel); const box = m.closest('.ai-thread'); return { win: window.scrollY, box: box ? box.scrollTop : 0, bottom: m.getBoundingClientRect().bottom, h: window.innerHeight }; }, msg);
     await page.click(chip);
     await page.waitForFunction((sel) => { const m = document.querySelector(sel); return m && m.textContent.includes('60번째 줄'); }, msg, { timeout: 15000 });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(3000);
     const p = await pos();
     check(p.win + p.box > 100 && p.bottom <= p.h + 2, width + 'px: 답이 써지는 만큼 화면이 따라 내려가 마지막 줄이 보임: ' + JSON.stringify(p));
     // 도중에 직접 스크롤하면 더 따라가지 않음
