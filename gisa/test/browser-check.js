@@ -1899,7 +1899,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.evaluate(() => localStorage.getItem('gisa-ai-speed'))) === 'fast', '속도 선택이 기억됨');
     // 글자 크기: 기본은 예전과 똑같이 16px, 설정에서 키우면 계정 설정으로 저장됨
     check((await page.evaluate(() => getComputedStyle(document.body).fontSize)) === '16px', '글자 크기 기본은 그대로 16px');
-    check((await page.$$('#font-select option')).length === 4 && (await page.inputValue('#font-select')) === '1', '설정에 글자 크기(작게/기본/크게/아주 크게)가 있고 기본이 선택됨');
+    check((await page.$$('#font-select option')).length === 7 && (await page.inputValue('#font-select')) === '1', '설정에 글자 크기 7단계(머리글 버튼과 같은 단계)가 있고 기본이 선택됨');
     await page.selectOption('#font-select', '1.25');
     check((await page.evaluate(() => getComputedStyle(document.body).fontSize)) === '20px', '글자 크기를 아주 크게 하면 본문이 20px');
     check((await page.evaluate(() => GISA.progress.syncView(GISA.ui._state()).settings.fontScale)) === 1.25, '글자 크기는 계정에 올라가는 설정에 들어감');
