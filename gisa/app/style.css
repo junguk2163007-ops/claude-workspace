@@ -4968,3 +4968,74 @@ details.point-card:not([open]) {
   width: 12px;
   min-width: 12px;
 }
+
+/* 머리글 글자 크기 버튼(돋보기 왼쪽)과 조절 창 */
+.font-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: 8px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.font-btn small {
+  font-size: 9px;
+}
+.font-btn[aria-expanded='true'] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+.font-pop {
+  position: fixed;
+  z-index: 30;
+  width: min(300px, calc(100vw - 16px));
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-md);
+}
+.font-pop-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.font-pop-step {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.font-pop-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.font-pop .chip[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+@media (max-width: 430px) {
+  /* 버튼이 하나 늘어서 폰에서는 "연속" 글자를 접고 숫자만 보여 줌 */
+  .brand .font-btn {
+    width: 26px;
+    height: 26px;
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .streak-label {
+    display: none;
+  }
+}

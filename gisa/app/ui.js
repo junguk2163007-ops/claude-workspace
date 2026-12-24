@@ -106,7 +106,7 @@
     if (t === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
-    document.documentElement.style.setProperty('--fs', String(fs >= 0.8 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(계정별 저장)
+    document.documentElement.style.setProperty('--fs', String(fs >= 0.7 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(계정별 저장)
     if (G.kigeum && G.kigeum.setRecent) G.kigeum.setRecent(!!S.settings.recentOnly, S.settings.recentYears); // "최신 기출만"(계정별 저장)
   }
 
@@ -1171,6 +1171,80 @@
       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"/><path d="m12 7.6.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z" fill="currentColor" stroke="none"/></svg>',
     },
   };
+  // 머리글의 글자 크기 버튼(돋보기 왼쪽): 누르면 작은 창에서 바로 조절. 설정 탭의 "글자 크기"와 같은 값(계정에 저장).
+  const FONT_STEPS = [0.75, 0.85, 0.92, 1, 1.12, 1.25, 1.4];
+  const FONT_NAMES = { 0.75: '아주 작게', 0.85: '더 작게', 0.92: '작게', 1: '기본', 1.12: '크게', 1.25: '더 크게', 1.4: '아주 크게' };
+  const fontScaleNow = () => {
+    const v = Number(S.settings.fontScale);
+    return v >= 0.7 && v <= 1.5 ? v : 1;
+  };
+  function setFontScale(v) {
+    S.settings.fontScale = v;
+    save();
+    applyTheme();
+    paintFontPop();
+    if (view.tab === 'settings') render();
+  }
+  // 지금 값에서 한 단계 작게(-1) / 크게(+1)
+  function stepFontScale(dir) {
+    const cur = fontScaleNow();
+    const next = dir > 0 ? FONT_STEPS.find((x) => x > cur + 0.001) : FONT_STEPS.slice().reverse().find((x) => x < cur - 0.001);
+    if (next) setFontScale(next);
+  }
+  function closeFontPop(focusBack) {
+    const p = document.getElementById('font-pop');
+    if (!p) return;
+    p.remove();
+    document.removeEventListener('pointerdown', onFontOutside, true);
+    document.removeEventListener('keydown', onFontKey, true);
+    const b = document.getElementById('font-btn');
+    if (b) {
+      b.setAttribute('aria-expanded', 'false');
+      if (focusBack) b.focus();
+    }
+  }
+  function onFontOutside(e) {
+    const p = document.getElementById('font-pop');
+    if (p && !p.contains(e.target) && !(e.target.closest && e.target.closest('#font-btn'))) closeFontPop();
+  }
+  function onFontKey(e) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeFontPop(true);
+    }
+  }
+  function paintFontPop() {
+    const p = document.getElementById('font-pop');
+    if (!p) return;
+    const cur = fontScaleNow();
+    p.querySelector('#font-now').textContent = (FONT_NAMES[cur] ? FONT_NAMES[cur] + ' · ' : '') + Math.round(cur * 100) + '%';
+    p.querySelector('#font-minus').disabled = cur <= FONT_STEPS[0] + 0.001;
+    p.querySelector('#font-plus').disabled = cur >= FONT_STEPS[FONT_STEPS.length - 1] - 0.001;
+    p.querySelectorAll('[data-fs]').forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(Number(b.dataset.fs) - cur) < 0.001)));
+  }
+  function toggleFontPop() {
+    if (document.getElementById('font-pop')) return closeFontPop();
+    const pop = h(
+      'div',
+      { class: 'font-pop', id: 'font-pop', role: 'dialog', 'aria-label': '글자 크기' },
+      h('div', { class: 'font-pop-head' }, h('strong', null, '글자 크기'), h('span', { class: 'muted small', id: 'font-now' }, '')),
+      h('div', { class: 'font-pop-step' }, h('button', { class: 'btn', type: 'button', id: 'font-minus', onclick: () => stepFontScale(-1) }, '가 −'), h('button', { class: 'btn', type: 'button', id: 'font-plus', onclick: () => stepFontScale(1) }, '가 +')),
+      h('div', { class: 'font-pop-list' }, FONT_STEPS.map((v) => h('button', { class: 'chip', type: 'button', 'data-fs': String(v), onclick: () => setFontScale(v) }, FONT_NAMES[v]))),
+      h('p', { class: 'muted small' }, '문제와 해설 글자가 같이 바뀌어. 계정에 저장돼 다른 기기에도 같게 보여.')
+    );
+    document.body.appendChild(pop);
+    const btn = document.getElementById('font-btn');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'true');
+      const r = btn.getBoundingClientRect();
+      const w = pop.offsetWidth;
+      pop.style.top = Math.round(r.bottom + 6) + 'px';
+      pop.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))) + 'px';
+    }
+    document.addEventListener('pointerdown', onFontOutside, true);
+    document.addEventListener('keydown', onFontKey, true);
+    paintFontPop();
+  }
   function toolBtn(name) {
     if (!G.tools) return null;
     if (name === 'ai' && !(G.aiTutor && G.aiTutor.supported && G.aiTutor.supported())) return null;
@@ -1247,7 +1321,18 @@
             html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.2L5 21V4.5a1 1 0 0 1 1-1z"/><path d="m10.2 8.2 4 2.3-4 2.3z" fill="currentColor"/></svg>',
           }),
           buildStamp(),
-          h('span', { class: 'streak', title: '현재 연속 정답' }, '연속 ' + S.streak.cur, h('span', { class: 'syncdot', id: 'sync-dot' })),
+          h('span', { class: 'streak', title: '현재 연속 정답' }, h('span', { class: 'streak-label' }, '연속 '), S.streak.cur, h('span', { class: 'syncdot', id: 'sync-dot' })),
+          h('button', {
+            class: 'font-btn',
+            id: 'font-btn',
+            type: 'button',
+            title: '글자 크기',
+            'aria-label': '글자 크기 조절',
+            'aria-haspopup': 'dialog',
+            'aria-expanded': String(!!document.getElementById('font-pop')),
+            onclick: toggleFontPop,
+            html: '<span aria-hidden="true">가<small>가</small></span>',
+          }),
           h('button', {
             class: 'wiki-open',
             id: 'wiki-open',
@@ -4140,12 +4225,9 @@
           applyTheme();
         },
       },
-      h('option', { value: '0.92' }, '작게'),
-      h('option', { value: '1' }, '기본'),
-      h('option', { value: '1.12' }, '크게'),
-      h('option', { value: '1.25' }, '아주 크게')
+      FONT_STEPS.map((v) => h('option', { value: String(v) }, FONT_NAMES[v]))
     );
-    fontSel.value = String([0.92, 1, 1.12, 1.25].indexOf(Number(S.settings.fontScale)) >= 0 ? Number(S.settings.fontScale) : 1);
+    fontSel.value = String(FONT_STEPS.indexOf(fontScaleNow()) >= 0 ? fontScaleNow() : 1);
 
     root.appendChild(h('h2', null, '설정'));
     if (!G.store.isAvailable())

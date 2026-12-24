@@ -3080,6 +3080,49 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-19. 머리글 글자 크기 버튼(돋보기 왼쪽) ──
+  for (const width of [390, 1280]) {
+    const { ctx, page, errors } = await newPage(browser, { viewport: { width, height: 844 }, colorScheme: 'light' });
+    const fsVar = () => page.evaluate(() => Number(getComputedStyle(document.documentElement).getPropertyValue('--fs')));
+    const box = (sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().toJSON(), sel);
+    const fb = await box('#font-btn');
+    const wb = await box('#wiki-open');
+    check(fb.right <= wb.left + 1 && wb.left - fb.right < 24 && Math.abs(fb.top - wb.top) < 6, width + 'px: 글자 크기 버튼이 돋보기 바로 왼쪽');
+    check(!(await page.$('#font-pop')), width + 'px: 처음에는 창이 닫혀 있음');
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
+    const q0 = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.qtext')).fontSize));
+    await page.click('#font-btn');
+    const pop = await box('#font-pop');
+    check(pop.left >= 0 && pop.right <= width && (await page.getAttribute('#font-btn', 'aria-expanded')) === 'true', width + 'px: 누르면 화면 안에 조절 창이 열림');
+    check((await page.$$('#font-pop [data-fs]')).length === 7, width + 'px: 크기 7단계');
+    await page.click('#font-minus');
+    check((await fsVar()) === 0.92 && (await page.textContent('#font-now')).includes('92%'), width + 'px: "가 −"로 한 단계 작게');
+    const q1 = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.qtext')).fontSize));
+    check(q1 < q0, width + 'px: 문제 글자가 실제로 작아짐: ' + q0 + ' → ' + q1);
+    await page.click('#font-pop [data-fs="0.75"]');
+    check((await fsVar()) === 0.75 && (await page.isDisabled('#font-minus')), width + 'px: 가장 작은 단계에서는 "가 −"가 꺼짐');
+    await page.click('#font-plus');
+    await page.click('#font-plus');
+    check((await fsVar()) === 0.92, width + 'px: "가 +"로 키움');
+    check(await noOverflow(page), width + 'px: 창이 열려도 가로 넘침 없음');
+    await page.keyboard.press('Escape');
+    check(!(await page.$('#font-pop')), width + 'px: Esc 로 닫힘');
+    await page.click('#font-btn');
+    await page.mouse.click(10, 500);
+    check(!(await page.$('#font-pop')), width + 'px: 바깥을 누르면 닫힘');
+    await page.click('#font-btn');
+    await page.click('#font-btn');
+    check(!(await page.$('#font-pop')), width + 'px: 버튼을 다시 누르면 닫힘');
+    await page.reload();
+    await page.waitForSelector('#font-btn');
+    check((await fsVar()) === 0.92, width + 'px: 새로고침해도 글자 크기 유지');
+    await page.click('#tab-settings');
+    check((await page.inputValue('#font-select')) === '0.92', width + 'px: 설정 탭의 글자 크기와 같은 값');
+    check(await noOverflow(page), width + 'px: 머리글 가로 넘침 없음');
+    check(errors.length === 0, '글자 크기 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

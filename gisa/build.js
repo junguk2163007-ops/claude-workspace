@@ -67,10 +67,14 @@ const index =
   '<meta name="theme-color" content="#161d24" media="(prefers-color-scheme: dark)">\n' +
   '<title>' + TITLE + '</title>\n' + FONTS + '\n<style>\n' + css + '\n</style>\n</head>\n<body>\n' + body + '</body>\n</html>\n';
 
+const SEARCH_DESC = '전기기사 필기 시험을 연습하는 사이트. 개념 설명과 무한 문제풀이, 모의고사, 계산기, 공부 시간 기록과 계획을 한 화면에서 쓰는 학습 앱이다. 아이보리 배경에 금색 포인트의 단정한 모양이다.';
+const SKELETON_RESET = ':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
 const artifact =
+  '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + SKELETON_RESET + '</style></head><body>\n' +
   '<title>' + TITLE + '</title>\n' +
+  '<meta name="claude:search" content="' + SEARCH_DESC + '">\n' +
   '<meta name="claude:viewport-fit-sides" content="cover">\n' +
-  FONTS + '\n<style>\n' + css + '\n</style>\n' + body;
+  FONTS + '\n<style>\n' + css + '\n</style>\n' + body + '</body></html>\n';
 
 fs.mkdirSync(path.join(ROOT, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'dist/index.html'), index);
