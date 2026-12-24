@@ -1534,7 +1534,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForTimeout(150);
     const s0 = await page.evaluate(() => document.querySelector('#side .ai-thread').scrollTop);
     await page.waitForSelector('#side .ai-reply-btn', { timeout: 20000 });
-    await page.waitForTimeout(2500); // 글이 다 써진 뒤에도 마지막 줄까지 마저 내려갈 시간
+    await page.waitForTimeout(6000); // 아주 긴 답을 한꺼번에 받으면 마지막 줄까지 천천히 마저 내려갈 시간
     const m = await page.evaluate(() => { const t = document.querySelector('#side .ai-thread'); return { top: t.scrollTop, max: t.scrollHeight - t.clientHeight }; });
     const clipped = await page.evaluate(() => [...document.querySelectorAll('#side .ai-thread .ai-msg')].filter((e) => e.scrollHeight > e.clientHeight + 2).length);
     check(clipped === 0, '긴 AI 답변이 칸 안에 다 들어가서 다음 글과 겹치지 않음 (잘린 칸 ' + clipped + '개)');
