@@ -2753,6 +2753,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('김채연한테') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '김채연에게 질문', '이름을 직접 적으면 입력칸도 그 이름으로');
     await page.fill('#tutor-name-4', '');
     await page.keyboard.press('Tab');
+    await page.evaluate(() => GISA.aiTutor._setDay(2));
+    await page.click('#tab-stats');
+    await page.click('#tab-settings');
     check((await page.$$('.tutor-row .state.open')).length === 1 && (await page.textContent('.tutor-row[data-day="2"] .state')).includes('오늘'), '오늘 요일에 "오늘" 표시');
     const def = await page.evaluate(() => GISA.aiTutor.defaultPhoto);
     check((await page.evaluate(() => [0, 1, 2, 3, 4, 5, 6].every((i) => GISA.aiTutor.photoFor(i) === GISA.aiTutor.defaultPhoto))), '사진을 안 넣은 요일은 모두 기본 사진');
