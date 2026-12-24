@@ -106,7 +106,7 @@
     if (t === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
-    document.documentElement.style.setProperty('--fs', String(fs >= 0.7 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(계정별 저장)
+    document.documentElement.style.setProperty('--fs', String(fs >= 0.7 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(기기별 저장)
     if (G.kigeum && G.kigeum.setRecent) G.kigeum.setRecent(!!S.settings.recentOnly, S.settings.recentYears); // "최신 기출만"(계정별 저장)
   }
 
@@ -1211,7 +1211,7 @@
       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"/><path d="m12 7.6.9 1.9 1.9.9-1.9.9-.9 1.9-.9-1.9-1.9-.9 1.9-.9z" fill="currentColor" stroke="none"/></svg>',
     },
   };
-  // 머리글의 글자 크기 버튼(돋보기 왼쪽): 누르면 작은 창에서 바로 조절. 설정 탭의 "글자 크기"와 같은 값(계정에 저장).
+  // 머리글의 글자 크기 버튼(돋보기 왼쪽): 누르면 작은 창에서 바로 조절. 설정 탭의 "글자 크기"와 같은 값(이 기기에만 저장).
   const FONT_STEPS = [0.75, 0.85, 0.92, 1, 1.12, 1.25, 1.4];
   const FONT_NAMES = { 0.75: '아주 작게', 0.85: '더 작게', 0.92: '작게', 1: '기본', 1.12: '크게', 1.25: '더 크게', 1.4: '아주 크게' };
   const fontScaleNow = () => {
@@ -1270,7 +1270,7 @@
       h('div', { class: 'font-pop-head' }, h('strong', null, '글자 크기'), h('span', { class: 'muted small', id: 'font-now' }, '')),
       h('div', { class: 'font-pop-step' }, h('button', { class: 'btn', type: 'button', id: 'font-minus', onclick: () => stepFontScale(-1) }, '가 −'), h('button', { class: 'btn', type: 'button', id: 'font-plus', onclick: () => stepFontScale(1) }, '가 +')),
       h('div', { class: 'font-pop-list' }, FONT_STEPS.map((v) => h('button', { class: 'chip', type: 'button', 'data-fs': String(v), onclick: () => setFontScale(v) }, FONT_NAMES[v]))),
-      h('p', { class: 'muted small' }, '문제와 해설 글자가 같이 바뀌어. 계정에 저장돼 다른 기기에도 같게 보여.')
+      h('p', { class: 'muted small' }, '문제와 해설 글자가 같이 바뀌어. 이 기기에만 저장돼서 폰과 PC를 따로 정할 수 있어.')
     );
     document.body.appendChild(pop);
     const btn = document.getElementById('font-btn');
@@ -4290,7 +4290,7 @@
         sw('skip-order', 'skipOrder', '순서 건너뛰기 (전부 열기)', '선행 개념 조건 없이 모든 개념을 열어.'),
         sw('mix-static', 'mixStatic', '이론형 문제 섞기', '숫자 계산이 아닌 개념 문제도 가끔(약 20%) 섞어서 내.'),
         h('div', { class: 'field' }, h('label', { for: 'theme-select' }, h('strong', null, '화면 테마')), themeSel),
-        h('div', { class: 'field' }, h('label', { for: 'font-select' }, h('strong', null, '글자 크기'), h('br'), h('span', { class: 'muted small' }, '계정에 저장돼서 다른 기기에서도 같게 보여.')), fontSel),
+        h('div', { class: 'field' }, h('label', { for: 'font-select' }, h('strong', null, '글자 크기'), h('br'), h('span', { class: 'muted small' }, '이 기기에만 저장돼서 폰과 PC를 따로 정할 수 있어.')), fontSel),
         aiSpeedField()
       )
     );

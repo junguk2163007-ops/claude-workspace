@@ -1902,7 +1902,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.$$('#font-select option')).length === 7 && (await page.inputValue('#font-select')) === '1', '설정에 글자 크기 7단계(머리글 버튼과 같은 단계)가 있고 기본이 선택됨');
     await page.selectOption('#font-select', '1.25');
     check((await page.evaluate(() => getComputedStyle(document.body).fontSize)) === '20px', '글자 크기를 아주 크게 하면 본문이 20px');
-    check((await page.evaluate(() => GISA.progress.syncView(GISA.ui._state()).settings.fontScale)) === 1.25, '글자 크기는 계정에 올라가는 설정에 들어감');
+    check((await page.evaluate(() => !('fontScale' in GISA.progress.syncView(GISA.ui._state()).settings) && GISA.ui._state().settings.fontScale === 1.25)), '글자 크기는 이 기기에만 저장되고 계정에는 올라가지 않음');
+    check(await page.evaluate(() => { const P = GISA.progress; const local = JSON.parse(JSON.stringify(GISA.ui._state())); const remote = JSON.parse(JSON.stringify(local)); remote.settings.fontScale = 0.75; remote.updatedAt = local.updatedAt + 1000; return P.merge(local, remote).settings.fontScale === 1.25; }), '다른 기기 기록을 합쳐도 이 기기 글자 크기는 안 바뀜');
     await page.selectOption('#font-select', '1');
     check((await page.$$('#bg-art svg path')).length >= 5 && (await page.evaluate(() => getComputedStyle(document.querySelector('#bg-art .bg-wave')).animationName)) === 'wave-flow', '배경에 천천히 흐르는 3상 파형이 있음');
     check(errors.length === 0, 'AI 속도 콘솔 오류: ' + errors.join(' | '));
@@ -2417,6 +2418,11 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(!(await page.isVisible('#tool-calc')), '폰 폭에서는 계산기 토글을 숨김');
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     check((await page.$$('.ai-box')).length === 1, '폰: AI 켜짐이면 질문 상자 있음');
+    await page.evaluate(() => { document.querySelector('.ai-box').open = true; GISA.aiTutor._setDay(4); });
+    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')) === '수아한테 이 문제에서 궁금한 걸 물어봐' && (await page.textContent('.ai-box summary')) === '수아에게 묻기', '폰: 문제 아래 상자의 입력칸·제목도 그날 선생님 이름으로');
+    await page.evaluate(() => GISA.aiTutor.setName(4, '김채연'));
+    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')).startsWith('김채연한테') && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
+    await page.evaluate(() => GISA.aiTutor.setName(4, ''));
     await page.click('#tool-ai');
     check((await page.$$('.ai-box')).length === 0, '폰: AI 끄면 질문 상자 사라짐');
     check(await noOverflow(page), '폰 머리글 가로 넘침 없음');
@@ -2738,6 +2744,15 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.fill('#tutor-name-2', '');
     await page.keyboard.press('Tab');
     check((await page.evaluate(() => GISA.aiTutor.nameFor(2))) === '지우', '이름을 비우면 기본 이름으로 돌아감');
+    // 선생님이 바뀌면 입력칸 안내·접근성 이름도 그 이름으로(PC 옆 창)
+    await page.evaluate(() => GISA.aiTutor._setDay(4));
+    const nm4 = await page.evaluate(() => GISA.aiTutor.name());
+    check(nm4 === '수아' && (await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('수아한테') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '수아에게 질문', '요일이 바뀌면 옆 창 입력칸도 "수아한테…"로');
+    await page.fill('#tutor-name-4', '김채연');
+    await page.keyboard.press('Tab');
+    check((await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('김채연한테') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '김채연에게 질문', '이름을 직접 적으면 입력칸도 그 이름으로');
+    await page.fill('#tutor-name-4', '');
+    await page.keyboard.press('Tab');
     check((await page.$$('.tutor-row .state.open')).length === 1 && (await page.textContent('.tutor-row[data-day="2"] .state')).includes('오늘'), '오늘 요일에 "오늘" 표시');
     const def = await page.evaluate(() => GISA.aiTutor.defaultPhoto);
     check((await page.evaluate(() => [0, 1, 2, 3, 4, 5, 6].every((i) => GISA.aiTutor.photoFor(i) === GISA.aiTutor.defaultPhoto))), '사진을 안 넣은 요일은 모두 기본 사진');

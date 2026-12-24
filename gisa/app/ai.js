@@ -287,6 +287,16 @@
       return null;
     }
   }
+  // 화면에 이미 만들어진 AI 입력칸·제목의 이름을 지금 선생님 이름으로 맞춘다(요일이 바뀌거나 설정에서 이름을 고친 뒤)
+  function paintTutorText(root) {
+    const r = root || document;
+    const n = tutor();
+    r.querySelectorAll('[data-tutor-input]').forEach((i) => {
+      i.placeholder = i.dataset.tutorInput === 'side' ? n + '한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : n + '한테 이 문제에서 궁금한 걸 물어봐';
+      i.setAttribute('aria-label', n + '에게 질문');
+    });
+    r.querySelectorAll('[data-tutor-summary]').forEach((e) => (e.textContent = n + '에게 묻기'));
+  }
   function applyAvatar() {
     const src = dayPhoto(dayIdx()) || customAvatar() || DEFAULT_AVATAR;
     document.documentElement.style.setProperty('--ai-avatar', 'url("' + src + '")');
@@ -294,6 +304,7 @@
     document.querySelectorAll('.ai-avatar-reset').forEach((b) => (b.hidden = !(dayPhoto(dayIdx()) || customAvatar())));
     document.querySelectorAll('img.side-avatar').forEach((i) => (i.alt = tutor() + ' 사진'));
     document.querySelectorAll('.side-name strong').forEach((n) => (n.textContent = tutor()));
+    paintTutorText();
   }
   if (typeof document !== 'undefined') applyAvatar();
 
@@ -523,7 +534,8 @@
     const input = o.multiline ? el('textarea') : el('input');
     if (!o.multiline) input.type = 'text';
     else input.rows = 2;
-    input.placeholder = o.multiline ? tutor() + '한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : '서연한테 이 문제에서 궁금한 걸 물어봐';
+    input.dataset.tutorInput = o.multiline ? 'side' : 'inline';
+    input.placeholder = o.multiline ? tutor() + '한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : tutor() + '한테 이 문제에서 궁금한 걸 물어봐';
     input.setAttribute('aria-label', tutor() + '에게 질문');
     input.id = o.side ? 'ai-side-input' : 'ai-input';
     const send = el('button', 'btn small primary', '보내기');
@@ -794,6 +806,7 @@
     let p = panels.get(q);
     if (p) {
       p.chat.refresh();
+      paintTutorText(p.node); // 저장해 둔 상자도 지금 선생님 이름으로
       return p.node;
     }
     const ctxOf = () => {
@@ -802,7 +815,9 @@
     };
     const chat = buildChat({ getCtx: ctxOf });
     const node = el('details', 'ai-box');
-    node.append(el('summary', null, tutor() + '에게 묻기'), chat.el);
+    const sum = el('summary', null, tutor() + '에게 묻기');
+    sum.dataset.tutorSummary = '1';
+    node.append(sum, chat.el);
     p = { node, chat };
     panels.set(q, p);
     return node;
