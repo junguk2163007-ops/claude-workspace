@@ -3280,6 +3280,50 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-21. 위 메뉴 골라서 숨기기 ──
+  for (const width of [390, 1280]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#tabs-edit');
+    const ids = () => page.$$eval('#bar .tab', (els) => els.map((e) => e.id.slice(4)));
+    check((await ids()).length === 9 && (await page.isVisible('#tabs-edit')), width + 'px: 처음에는 메뉴가 모두 보이고 "편집" 버튼이 있음');
+    await page.click('#tabs-edit');
+    check(await page.isVisible('#tabs-pop'), width + 'px: "편집"을 누르면 메뉴 고르기 창');
+    check(await page.evaluate(() => { const r = document.getElementById('tabs-pop').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight; }), width + 'px: 창이 화면 안에 다 들어옴');
+    check((await page.$$('#tabs-pop input[type=checkbox]')).length === 8 && !(await page.$('#tabshow-settings')), width + 'px: 설정을 뺀 8개를 고를 수 있음');
+    await page.click('#tabshow-units');
+    await page.click('#tabshow-today');
+    check((await ids()).join() === 'learn,practice,exam,review,stats,plan,settings', width + 'px: 끈 메뉴는 위에서 바로 사라짐');
+    await page.click('#tabshow-learn'); // 지금 보는 메뉴를 끔
+    check((await page.evaluate(() => GISA.ui._view.tab)) === 'practice' && !(await page.$('#tab-learn')), width + 'px: 지금 보는 메뉴를 끄면 남은 첫 메뉴로 옮김');
+    await page.keyboard.press('Escape');
+    check(!(await page.$('#tabs-pop')), width + 'px: Esc 로 창이 닫힘');
+    await page.reload();
+    await page.waitForSelector('#tabs-edit');
+    check((await ids()).join() === 'practice,exam,review,stats,plan,settings', width + 'px: 새로고침해도 고른 대로');
+    await page.click('#tab-settings');
+    check((await page.isChecked('#set-tabshow-units')) === false && (await page.isChecked('#set-tabshow-exam')), width + 'px: 설정 화면에도 같은 고르기가 있음');
+    await page.click('#set-tabshow-exam');
+    check(!(await page.$('#tab-exam')), width + 'px: 설정에서 꺼도 위에서 사라짐');
+    await page.evaluate(() => { document.getElementById('tab-practice').click(); });
+    await page.click('#exam-start');
+    check((await ids()).includes('exam') && (await page.getAttribute('#tab-exam', 'aria-selected')) === 'true', width + 'px: 숨긴 메뉴의 화면으로 넘어가면 있는 동안만 보임');
+    await page.click('#tab-stats');
+    check(!(await page.$('#tab-exam')), width + 'px: 다른 메뉴로 가면 다시 숨음');
+    await page.click('#tabs-edit');
+    await page.click('#tabs-all');
+    check((await ids()).length === 9 && (await page.isChecked('#tabshow-units')), width + 'px: "모두 보이기"로 전부 되돌림');
+    await page.mouse.click(5, 700);
+    check(!(await page.$('#tabs-pop')), width + 'px: 바깥을 누르면 닫힘');
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), width + 'px: 가로로 넘치지 않음');
+    check(errors.length === 0, '메뉴 고르기 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

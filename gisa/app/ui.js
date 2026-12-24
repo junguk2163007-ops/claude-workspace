@@ -1308,19 +1308,98 @@
     });
   }
 
+  // ───────── 위 메뉴 고르기: 안 쓰는 메뉴는 숨김(이 기기에만 저장) ─────────
+  const TABS = [
+    ['learn', '배우기'],
+    ['units', '과목별'],
+    ['today', '오늘의 전기'],
+    ['practice', '∞ 문제풀이'],
+    ['exam', '모의고사'],
+    ['review', '복습'],
+    ['stats', '기록'],
+    ['plan', '공부 시간'],
+    ['settings', '설정'],
+  ];
+  const TABS_OFF_KEY = 'gisa-tabs-off';
+  const tabsOff = () => {
+    const a = lsGet(TABS_OFF_KEY);
+    return Array.isArray(a) ? a.filter((id) => id !== 'settings') : []; // 설정은 되돌릴 수 있게 항상 보임
+  };
+  function setTabShown(id, shown) {
+    const off = tabsOff().filter((x) => x !== id);
+    if (!shown) off.push(id);
+    lsSet(TABS_OFF_KEY, off);
+    // 지금 보고 있는 메뉴를 숨기면 남아 있는 첫 메뉴로 옮김
+    if (!shown && view.tab === id) goTab((TABS.find(([t]) => off.indexOf(t) === -1) || ['settings'])[0]);
+    else render();
+    paintTabsPop();
+  }
+  function showAllTabs() {
+    lsSet(TABS_OFF_KEY, []);
+    render();
+    paintTabsPop();
+  }
+  const tabChecks = (prefix) =>
+    TABS.filter(([id]) => id !== 'settings').map(([id, label]) =>
+      h(
+        'label',
+        { class: 'tab-check' },
+        h('input', { type: 'checkbox', id: prefix + id, 'data-tabshow': id, checked: tabsOff().indexOf(id) === -1, onchange: (e) => setTabShown(id, e.target.checked) }),
+        h('span', null, label)
+      )
+    );
+  function paintTabsPop() {
+    const p = document.getElementById('tabs-pop');
+    if (p) p.querySelectorAll('[data-tabshow]').forEach((c) => (c.checked = tabsOff().indexOf(c.dataset.tabshow) === -1));
+  }
+  function closeTabsPop(focusBack) {
+    const p = document.getElementById('tabs-pop');
+    if (!p) return;
+    p.remove();
+    document.removeEventListener('pointerdown', onTabsOutside, true);
+    document.removeEventListener('keydown', onTabsKey, true);
+    const b = document.getElementById('tabs-edit');
+    if (b) {
+      b.setAttribute('aria-expanded', 'false');
+      if (focusBack) b.focus();
+    }
+  }
+  function onTabsOutside(e) {
+    const p = document.getElementById('tabs-pop');
+    if (p && !p.contains(e.target) && !(e.target.closest && e.target.closest('#tabs-edit'))) closeTabsPop();
+  }
+  function onTabsKey(e) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeTabsPop(true);
+    }
+  }
+  function toggleTabsPop() {
+    if (document.getElementById('tabs-pop')) return closeTabsPop();
+    const pop = h(
+      'div',
+      { class: 'font-pop tabs-pop', id: 'tabs-pop', role: 'dialog', 'aria-label': '위 메뉴 고르기' },
+      h('div', { class: 'font-pop-head' }, h('strong', null, '위 메뉴 고르기'), h('button', { class: 'btn small', type: 'button', id: 'tabs-all', onclick: showAllTabs }, '모두 보이기')),
+      h('div', { class: 'tab-checks' }, tabChecks('tabshow-')),
+      h('p', { class: 'muted small' }, '체크를 끄면 위에서 숨겨. 설정은 항상 보여. 이 기기에만 저장돼.')
+    );
+    document.body.appendChild(pop);
+    const btn = document.getElementById('tabs-edit');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'true');
+      const r = btn.getBoundingClientRect();
+      const w = pop.offsetWidth;
+      pop.style.top = Math.round(r.bottom + 6) + 'px';
+      pop.style.left = Math.round(Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w))) + 'px';
+    }
+    document.addEventListener('pointerdown', onTabsOutside, true);
+    document.addEventListener('keydown', onTabsKey, true);
+  }
+
   function renderBar() {
     const due = P.dueReviews(S).length;
-    const tabs = [
-      ['learn', '배우기'],
-      ['units', '과목별'],
-      ['today', '오늘의 전기'],
-      ['practice', '∞ 문제풀이'],
-      ['exam', '모의고사'],
-      ['review', '복습'],
-      ['stats', '기록'],
-      ['plan', '공부 시간'],
-      ['settings', '설정'],
-    ];
+    const off = tabsOff();
+    const tabs = TABS.filter(([id]) => id === view.tab || off.indexOf(id) === -1); // 숨긴 메뉴도 지금 그 화면에 있으면 보여 줌
     const bar = document.getElementById('bar');
     bar.textContent = '';
     bar.appendChild(
@@ -1386,16 +1465,21 @@
           toolBtn('ai')
         ),
         h(
-          'nav',
-          { class: 'tabs', role: 'tablist' },
-          tabs.map(([id, label]) =>
-            h(
-              'button',
-              { class: 'tab', role: 'tab', 'aria-selected': String(view.tab === id), onclick: () => goTab(id), id: 'tab-' + id },
-              label,
-              id === 'review' && due ? h('span', { class: 'badge' }, due) : null
+          'div',
+          { class: 'tabs-row' },
+          h(
+            'nav',
+            { class: 'tabs', role: 'tablist' },
+            tabs.map(([id, label]) =>
+              h(
+                'button',
+                { class: 'tab', role: 'tab', 'aria-selected': String(view.tab === id), onclick: () => goTab(id), id: 'tab-' + id },
+                label,
+                id === 'review' && due ? h('span', { class: 'badge' }, due) : null
+              )
             )
-          )
+          ),
+          h('button', { class: 'tabs-edit', id: 'tabs-edit', type: 'button', title: '위 메뉴 고르기', 'aria-label': '위 메뉴 고르기', 'aria-haspopup': 'dialog', 'aria-expanded': String(!!document.getElementById('tabs-pop')), onclick: toggleTabsPop }, '편집')
         )
       )
     );
@@ -4292,6 +4376,15 @@
         h('div', { class: 'field' }, h('label', { for: 'theme-select' }, h('strong', null, '화면 테마')), themeSel),
         h('div', { class: 'field' }, h('label', { for: 'font-select' }, h('strong', null, '글자 크기'), h('br'), h('span', { class: 'muted small' }, '이 기기에만 저장돼서 폰과 PC를 따로 정할 수 있어.')), fontSel),
         aiSpeedField()
+      )
+    );
+    root.appendChild(h('h3', { class: 'group-title eyebrow' }, '위 메뉴'));
+    root.appendChild(
+      h(
+        'div',
+        { class: 'rows', id: 'tabs-settings' },
+        h('p', { class: 'muted small' }, '체크를 끄면 위에서 숨겨. 설정은 항상 보이고, 이 기기에만 저장돼. 위 메뉴 줄 끝의 "편집"으로도 바꿀 수 있어.'),
+        h('div', { class: 'tab-checks' }, tabChecks('set-tabshow-'))
       )
     );
     renderAiqaSettings(root);
