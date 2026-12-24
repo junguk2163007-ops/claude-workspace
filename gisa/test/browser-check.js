@@ -3309,11 +3309,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.isChecked('#set-tabshow-units')) === false && (await page.isChecked('#set-tabshow-exam')), width + 'px: 설정 화면에도 같은 고르기가 있음');
     await page.click('#set-tabshow-exam');
     check(!(await page.$('#tab-exam')), width + 'px: 설정에서 꺼도 위에서 사라짐');
-    await page.evaluate(() => { document.getElementById('tab-practice').click(); });
-    await page.click('#exam-start');
-    check((await ids()).includes('exam') && (await page.getAttribute('#tab-exam', 'aria-selected')) === 'true', width + 'px: 숨긴 메뉴의 화면으로 넘어가면 있는 동안만 보임');
+    await page.click('#home-btn'); // 🏠 는 배우기(지금 숨겨 둔 메뉴)로 감
+    check((await ids()).includes('learn') && (await page.getAttribute('#tab-learn', 'aria-selected')) === 'true', width + 'px: 숨긴 메뉴의 화면으로 넘어가면 있는 동안만 보임');
     await page.click('#tab-stats');
-    check(!(await page.$('#tab-exam')), width + 'px: 다른 메뉴로 가면 다시 숨음');
+    check(!(await page.$('#tab-learn')) && !(await page.$('#tab-exam')), width + 'px: 다른 메뉴로 가면 다시 숨음');
     await page.click('#tabs-edit');
     await page.click('#tabs-all');
     check((await ids()).length === 9 && (await page.isChecked('#tabshow-units')), width + 'px: "모두 보이기"로 전부 되돌림');
