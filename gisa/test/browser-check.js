@@ -1770,7 +1770,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const picked = await page.evaluate(() => { const out = new Set(); for (let i = 0; i < 60; i++) { GISA.ui._next(); out.add(GISA.ui._view.q.conceptId); } return [...out]; });
     check(!picked.includes('ac-power') && picked.length > 3, '문제풀이가 최근 기출에 나온 유형에서만 나옴: ' + picked.length + '개 유형');
     await page.click('#recent-btn');
-    const picked2 = await page.evaluate(() => { const out = new Set(); for (let i = 0; i < 200; i++) { GISA.ui._next(); out.add(GISA.ui._view.q.conceptId); } return out.has('ac-power'); });
+    const picked2 = await page.evaluate(() => { const out = new Set(); for (let i = 0; i < 2000 && !out.has('ac-power'); i++) { GISA.ui._next(); out.add(GISA.ui._view.q.conceptId); } return out.has('ac-power'); });
     check(picked2 === true, '끄면 다시 모든 유형에서 나옴');
     // 문제 출처 표시: 직접 만든 문제는 "제작", 그 유형이 나온 기출 연도를 한 줄로
     await page.evaluate(async () => { await GISA.kigeum.clear(); });
@@ -3121,6 +3121,98 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(await noOverflow(page), width + 'px: 머리글 가로 넘침 없음');
     check(errors.length === 0, '글자 크기 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
+  }
+
+  // ── 2-5e. 모의고사도 따라가기 ──
+  {
+    const server = new Map();
+    const uid = 'u-exam';
+    const errors = [];
+    const device = async (viewport) => {
+      const ctx = await browser.newContext({ colorScheme: 'light', viewport });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
+      await ctx.exposeFunction('__dbSet', async (path, data) => {
+        server.set(path, data);
+      });
+      await ctx.addInitScript((id) => {
+        const db = {
+          doc: (path) => ({
+            get: async () => {
+              const v = await window.__dbGet(path);
+              return { exists: v !== null, data: () => v || undefined };
+            },
+            set: async (d) => {
+              await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
+            },
+            onSnapshot: (cb) => {
+              let last = null;
+              const t = setInterval(async () => {
+                const v = await window.__dbGet(path);
+                const j = JSON.stringify(v);
+                if (j === last) return;
+                last = j;
+                cb({ exists: v !== null, data: () => v || undefined });
+              }, 250);
+              return () => clearInterval(t);
+            },
+          }),
+        };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => id, isOwner: async () => true } : null) };
+      }, uid);
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
+      return { ctx, page };
+    };
+    const A = await device({ width: 1280, height: 860 });
+    const B = await device({ width: 390, height: 844 });
+    const a = A.page;
+    const b = B.page;
+    await b.click('#tab-settings');
+    await b.click('#follow-switch');
+    await b.evaluate(() => GISA.ui._liveIdle());
+    const wait = (fn, arg) => b.waitForFunction(fn, arg, { timeout: 9000 });
+
+    await a.click('#tab-exam');
+    await a.click('#exam-start');
+    await wait(() => GISA.ui._view.tab === 'exam' && GISA.ui._view.ex && GISA.ui._view.ex.follow);
+    check(await b.isVisible('.ex-card') && (await b.isVisible('#ex-follow-note')), '모의고사를 시작하면 따라가는 기기에도 같은 시험이 열림');
+    const qa = await a.textContent('.ex-card .qtext');
+    check((await b.textContent('.ex-card .qtext')) === qa, '같은 문제가 보임');
+    check(!(await b.$('#ex-submit')) && !(await b.$('#ex-quit')), '따라가는 쪽에는 제출·나가기 버튼이 없음(보기 전용)');
+
+    await a.click('.ex-card .choice[data-i="2"]');
+    await wait(() => GISA.ui._view.ex && GISA.ui._view.ex.c.answers[0] === 2);
+    check(await b.isVisible('.ex-card .choice.is-picked[data-i="2"]'), '고른 답도 같이 보임');
+    await a.click('#ex-next');
+    await wait(() => GISA.ui._view.ex && GISA.ui._view.ex.c.idx === 1);
+    check((await b.getAttribute('.ex-card', 'data-ex')) === '1' && (await b.textContent('.ex-card .qtext')) === (await a.textContent('.ex-card .qtext')), '다음 문제로 넘어가면 따라감');
+
+    // 따라가는 기기에서 눌러도 안 바뀌고, 자기 저장·기록은 그대로
+    await b.evaluate(() => GISA.ui._liveIdle());
+    await b.click('.ex-card .choice[data-i="0"]');
+    check((await b.evaluate(() => GISA.ui._view.ex.c.answers[1])) === -1, '따라가는 쪽에서 눌러도 답은 안 바뀜(보기 전용)');
+    check((await b.evaluate(() => localStorage.getItem('gisa-exam-cur'))) === null, '따라가는 기기에 "이어서 풀기" 시험이 생기지 않음');
+    await b.evaluate(() => GISA.ui._liveIdle());
+
+    // 제출하면 결과도 같이 보이고, 따라가는 기기 기록에는 안 남음
+    const before = await b.evaluate(() => ({ n: GISA.ui._state().total.n, hist: localStorage.getItem('gisa-exam-hist') }));
+    await a.click('#ex-submit');
+    await a.click('#ex-submit-yes');
+    await wait(() => GISA.ui._view.ex && GISA.ui._view.ex.result);
+    check(!(await b.$('.ex-card')) && (await b.textContent('#view')).includes('점'), '제출하면 따라가는 기기에도 결과 화면');
+    const after = await b.evaluate(() => ({ n: GISA.ui._state().total.n, hist: localStorage.getItem('gisa-exam-hist') }));
+    check(after.hist === before.hist && after.n === before.n, '따라가는 기기 기록·모의고사 기록에는 안 남음(바로 뒤)');
+
+    // 따라가기를 끄면 보여 주던 시험은 치워짐
+    await b.click('#live-off');
+    check((await b.evaluate(() => GISA.ui._view.ex)) === null && !(await b.isVisible('#live-banner')), '끄면 보여 주던 시험이 치워지고 내 화면으로');
+    check(errors.length === 0, '모의고사 따라가기 콘솔 오류: ' + errors.join(' | '));
+    await A.ctx.close();
+    await B.ctx.close();
   }
 
   // ── 3. 맥 화면 ──

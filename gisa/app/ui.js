@@ -506,6 +506,7 @@
         view.kg = { filter: Object.assign({ s: 0, cid: null, from: 0 }, back.kg.f || {}), q, answered: !!back.kg.a, chosen: typeof back.kg.c === 'number' ? back.kg.c : -1, expl: null };
         if (view.kg.answered) kgxPeek(q);
       } else if (view.tab === 'practice' && !view.q) nextQuestion();
+      if (asLive) liveExam(rec); // 모의고사 화면도 상대와 같게
       if (asLive && view.tab === 'practice' && view.mode !== 'kigeum' && view.q && rec.ans != null) {
         view.answered = true; // 다른 기기가 이미 고른 답을 그대로 보여 줌(여기서 정답으로 세지는 않음)
         view.chosen = rec.ans;
@@ -577,8 +578,8 @@
     if (t === 'dark' || t === 'light') return t;
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   };
-  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '') + '|' + (r.th || '') + '|' + (r.st ? 1 : 0);
-  const LIVE_TABS = ['learn', 'units', 'today', 'practice', 'review', 'stats'];
+  const liveKey = (r) => pageKeyOf(r) + '|' + (r.ans == null ? '' : r.ans) + '|' + (r.kg ? (r.kg.a ? 1 : 0) + ':' + r.kg.c : '') + '|' + (r.why ? r.why.p + (r.whyText ? '+' : '') : '') + '|' + (r.th || '') + '|' + (r.st ? 1 : 0) + '|' + (r.ex ? r.ex.startedAt + ':' + r.ex.idx + ':' + r.ex.answers.join(',') + (r.ex.done ? ':d' : '') + (r.ex.confirm ? ':c' : '') : '');
+  const LIVE_TABS = ['learn', 'units', 'today', 'practice', 'exam', 'review', 'stats'];
 
   let liveTimer = null;
   let liveWritten = '';
@@ -595,6 +596,7 @@
       rq: null,
       y: 0,
       exam: 0,
+      ex: examLive(),
       ans: rec.tab === 'practice' && rec.q && view.answered ? view.chosen : null,
       why: view.why || null,
       whyText: view.why && view.whyText ? view.whyText : null,
@@ -631,6 +633,7 @@
       why: o.why || null,
       whyText: o.whyText || null,
       th: o.th || null,
+      ex: o.ex ? Object.assign({}, o.ex, { done: false, confirm: false }) : null, // 공개 구경에는 채점 결과(점수) 화면은 안 보냄
       lbl: kg ? '기출 CBT 반복' : o.lbl || '',
       dev: o.dev,
       t: Date.now(),
@@ -707,6 +710,39 @@
     const pt = pts.find((x) => ptKey(x) === d.why.p);
     if (pt) openWhy(pt, d.why.c, { text: d.whyText || '' });
   }
+  // 지금 이 기기의 모의고사 진행 상황(내가 직접 푸는 것만). 문제 구성 번호와 고른 답만 올리고, 채점은 받는 쪽에서 한다.
+  function examLive() {
+    const ex = view.tab === 'exam' && view.ex && !view.ex.follow ? view.ex : null;
+    if (!ex) return null;
+    const c = ex.c;
+    return { seed: c.paper.seed, keys: c.paper.keys, sections: c.paper.sections, answers: c.answers.slice(), idx: c.idx, startedAt: c.startedAt, done: !!ex.result, confirm: !!ex.confirm };
+  }
+  // 따라가며 보여 주던 시험은 내 저장(이어서 풀기)·기록과 섞이지 않게 버린다
+  function dropFollowExam() {
+    if (view.ex && view.ex.follow) {
+      stopExamTimer();
+      view.ex = null;
+      return true;
+    }
+    return false;
+  }
+  // 상대의 모의고사 화면에 맞춘다. 바뀌었으면 true
+  function liveExam(d) {
+    const e = d.tab === 'exam' ? d.ex : null;
+    if (!e || !Array.isArray(e.keys) || !Array.isArray(e.answers)) return dropFollowExam();
+    if (!view.ex || !view.ex.follow || view.ex.c.startedAt !== e.startedAt) {
+      stopExamTimer();
+      view.ex = { c: { paper: { seed: e.seed, keys: e.keys, sections: e.sections }, answers: e.answers.slice(), idx: 0, startedAt: e.startedAt, done: false }, q: null, qIdx: -1, grid: false, confirm: false, result: null, follow: true };
+    }
+    const ex = view.ex;
+    ex.c.answers = e.answers.slice();
+    ex.c.idx = Math.max(0, Math.min(e.answers.length - 1, e.idx | 0));
+    ex.confirm = !!e.confirm;
+    ex.result = e.done ? X().grade(ex.c) : null; // 채점만 하고 내 기록·복습에는 넣지 않음
+    if (ex.result) stopExamTimer();
+    else startExamTimer();
+    return true;
+  }
   function liveApply(d, initial) {
     if (!live.on || !d || typeof d !== 'object' || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
     if (d.dev === devInfo().id) return;
@@ -728,6 +764,7 @@
       const same = view.tab === d.tab && pageKeyOf(cur) === pageKeyOf(d);
       let dirty = false;
       if (same) {
+        if (liveExam(d)) dirty = true;
         // 같은 자리에서 정답을 골랐거나 다시 푸는 중: 스크롤은 그대로 두고 상태만 맞춘다
         if (view.tab === 'practice' && view.mode === 'kigeum' && view.kg && view.kg.q && d.kg) {
           const a = !!d.kg.a;
@@ -758,6 +795,7 @@
           if (v && v.scrollIntoView) v.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
       } else {
+        dropFollowExam();
         jumpTo(Object.assign({}, d, { y: 0 }), { live: true });
       }
       liveWhy(d); // Why? 팝업도 같이 열고 닫는다
@@ -823,6 +861,7 @@
     live.from = null;
     live.theme = null;
     applyTheme();
+    if (dropFollowExam()) render();
     if (msg) toast(msg);
     liveStart();
     paintLive();
@@ -910,6 +949,7 @@
     live.seen = '';
     live.theme = null;
     applyTheme(); // 따라가던 밝기를 내 설정으로 되돌림
+    if (!live.on && dropFollowExam()) render();
     liveStart(); // 따라가는 중이 아니어도 자동 따라가기를 켜 두었으면 지켜보기는 계속
     paintLive();
     if (view.tab === 'settings') render();
@@ -1031,7 +1071,7 @@
       kg: view.tab === 'practice' && view.mode === 'kigeum' && view.kg && view.kg.q ? { f: view.kg.filter, id: view.kg.q.id, a: view.kg.answered, c: view.kg.chosen } : null,
       rt: view.tab === 'units' && !view.unitCid ? view.restTopic : null,
       ulog: view.tab === 'settings' ? !!view.ulogOpen : false,
-      exam: view.ex && !view.ex.result ? 1 : 0,
+      exam: view.ex && !view.ex.result && !view.ex.follow ? 1 : 0,
       y: Math.round(window.scrollY || 0),
       t: Date.now(),
     };
@@ -1778,7 +1818,15 @@
   function examSave() {
     X().cur.save(view.ex.c);
   }
+  function examReadOnly() {
+    if (view.ex && view.ex.follow) {
+      toast('다른 기기의 시험을 보여 주는 중이라 여기서는 보기만 돼. 직접 풀려면 띠의 "끄기"를 눌러.');
+      return true;
+    }
+    return false;
+  }
   function examGo(n) {
+    if (examReadOnly()) return;
     resetTools();
     const ex = view.ex;
     ex.c.idx = Math.max(0, Math.min(ex.c.answers.length - 1, n));
@@ -1788,12 +1836,14 @@
     window.scrollTo(0, 0);
   }
   function examPick(i) {
+    if (examReadOnly()) return;
     const ex = view.ex;
     ex.c.answers[ex.c.idx] = ex.c.answers[ex.c.idx] === i ? -1 : i; // 한 번 더 누르면 선택 취소
     examSave();
     render();
   }
   function examIdk() {
+    if (examReadOnly()) return;
     const ex = view.ex;
     ex.c.answers[ex.c.idx] = -2;
     examSave();
@@ -1802,7 +1852,7 @@
   }
   function examSubmit() {
     const ex = view.ex;
-    if (!ex || ex.result) return;
+    if (!ex || ex.result || ex.follow) return; // 따라가며 보는 시험은 제출·기록하지 않음
     stopExamTimer();
     const g = X().grade(ex.c);
     // 푼 기록과 복습에도 반영: 틀리거나 못 푼 문제는 복습 목록으로
@@ -1858,7 +1908,7 @@
     if (ex.result) return renderExamResult(root);
     const c = ex.c;
     const left = X().remaining(c);
-    if (left <= 0) {
+    if (left <= 0 && !ex.follow) {
       examSubmit();
       return;
     }
@@ -1888,9 +1938,10 @@
           'div',
           { class: 'actions' },
           h('button', { class: 'btn small', id: 'ex-grid-btn', 'aria-expanded': String(ex.grid), onclick: () => { ex.grid = !ex.grid; render(); } }, ex.grid ? '번호표 닫기' : '번호표'),
-          h('button', { class: 'btn small primary', id: 'ex-submit', onclick: () => { ex.confirm = true; render(); } }, '제출하기'),
-          h('button', { class: 'btn small soft', id: 'ex-quit', onclick: () => { ex.quit = true; render(); } }, '나가기')
+          ex.follow ? null : h('button', { class: 'btn small primary', id: 'ex-submit', onclick: () => { ex.confirm = true; render(); } }, '제출하기'),
+          ex.follow ? null : h('button', { class: 'btn small soft', id: 'ex-quit', onclick: () => { ex.quit = true; render(); } }, '나가기')
         ),
+        ex.follow ? h('p', { class: 'muted small', id: 'ex-follow-note' }, '다른 기기의 시험을 보여 주는 중이야(보기만 돼). 내 시험 저장과 기록은 그대로야.') : null,
         ex.grid ? examGrid(ex) : null
       )
     );
