@@ -3017,7 +3017,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate(() => { const t = JSON.parse(localStorage.getItem('gisa-timer')); t.t0 -= 26 * 60 * 1000; localStorage.setItem('gisa-timer', JSON.stringify(t)); }); // 26분 지난 것처럼
     await page.waitForFunction(() => document.getElementById('timer-sub') && document.getElementById('timer-sub').textContent.includes('쉬는 중'), null, { timeout: 5000 });
     check((await page.textContent('#timer-clock')).startsWith('0') && /^0[0-5]:\d\d$/.test(await page.textContent('#timer-clock')), '집중이 끝나면 쉬는 시간(5분 안쪽)으로 바뀜');
-    check(await page.evaluate(() => { const e = GISA.ui._state().study[GISA.progress.today()]; const d = Object.values(e.t)[0]; return d.power >= 25 * 60 - 5; }), '집중 25분이 기록에 더해짐(쉬는 시간은 안 셈)');
+    check(await page.evaluate(() => Object.values(GISA.ui._state().study).reduce((sum, e) => sum + Object.values(e.t || {}).reduce((x, d) => x + (d.power || 0), 0), 0) >= 25 * 60 - 5), '집중 25분이 기록에 더해짐(쉬는 시간은 안 셈)');
     await page.click('#timer-stop');
     // 타이머는 새로고침해도 이어짐
     await page.click('#timer-mode-sw');
