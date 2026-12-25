@@ -102,7 +102,9 @@
   }
 
   function applyTheme() {
-    const t = (typeof live !== 'undefined' && live.on && live.theme) || S.settings.theme || 'system'; // 따라가는 동안은 상대 기기의 밝기(내 설정은 그대로 두고 끄면 돌아옴)
+    // 밝게/어둡게를 직접 정해 뒀으면 항상 그대로. "기기 설정 따라가기"일 때만, 따라가는 동안 상대 기기의 밝기를 보여 줌
+    const own = S.settings.theme;
+    const t = own === 'light' || own === 'dark' ? own : (typeof live !== 'undefined' && live.on && live.theme) || 'system';
     if (t === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
@@ -1344,6 +1346,20 @@
     return has ? { off: Array.isArray(off) ? off : [], order: Array.isArray(order) ? order : null, t: Array.isArray(off) && off.length ? 2 : 1 } : null;
   };
   const menuNow = () => S.settings.menu || legacyMenu() || {};
+  // 화면 밝기: 예전에는 이 기기에만 저장해서 브라우저 저장소가 비면 풀렸음 → 고른 값을 계정 설정에도 둔다
+  function setTheme(v) {
+    const cur = S.settings.look || {};
+    S.settings.theme = v;
+    S.settings.look = { theme: v, t: Math.max(Date.now(), (cur.t || 0) + 1) };
+    save();
+    applyTheme();
+  }
+  function adoptLocalTheme() {
+    const v = S.settings.theme;
+    if (S.settings.look || (v !== 'dark' && v !== 'light')) return;
+    S.settings.look = { theme: v, t: v === 'dark' ? 2 : 1 }; // 계정에서 직접 바꾼 것이 우선, 옛 설정끼리는 어둡게가 우선
+    G.store.save(S);
+  }
   function adoptLocalMenu() {
     const old = legacyMenu();
     if (!old) return;
@@ -4306,10 +4322,12 @@
         disabled: true,
         onclick: () => {
           const theme = S.settings.theme;
+          const look = S.settings.look;
           const fs = S.settings.fontScale;
           G.store.clear();
           S = P.emptyState();
           S.settings.theme = theme;
+          if (look) S.settings.look = look;
           if (fs) S.settings.fontScale = fs;
           P.replaceAll(S);
           save();
@@ -4366,9 +4384,7 @@
       {
         id: 'theme-select',
         onchange: (e) => {
-          S.settings.theme = e.target.value;
-          save();
-          applyTheme();
+          setTheme(e.target.value);
         },
       },
       h('option', { value: 'system' }, '기기 설정 따라가기'),
@@ -4715,6 +4731,7 @@
         });
     } else boot(local);
     adoptLocalMenu();
+    adoptLocalTheme();
     if (G.sync) {
       G.sync.init({
         getState: () => S,

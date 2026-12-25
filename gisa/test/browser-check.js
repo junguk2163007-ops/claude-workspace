@@ -2539,6 +2539,15 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await b.waitForFunction(() => !document.getElementById('why-overlay'), null, { timeout: 8000 });
     check(true, 'PC에서 Why? 팝업을 닫으면 폰에서도 닫힘');
     // 테마: PC가 다크면 폰도 다크로 따라가고, 끄면 내 테마로 돌아옴
+    await b.evaluate(() => (GISA.ui._state().settings.theme = 'light'));
+    await a.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await a.click('#tab-stats');
+    await b.waitForFunction(() => GISA.ui._view.tab === 'stats', null, { timeout: 8000 });
+    check(await b.evaluate(() => document.documentElement.getAttribute('data-theme') !== 'dark'), '밝게로 직접 정해 둔 기기는 따라가도 밝기가 그대로');
+    await b.evaluate(() => (GISA.ui._state().settings.theme = 'system'));
+    await a.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+    await a.click('#tab-review');
+    await b.waitForFunction(() => GISA.ui._view.tab === 'review', null, { timeout: 8000 });
     await a.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await a.click('#tab-learn');
     await b.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark', null, { timeout: 8000 });
@@ -3463,6 +3472,16 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await new Promise((r) => setTimeout(r, 4500));
     check(savedBefore() === t1, '받기만 한 기기는 계정에 되쓰지 않음');
     check(!(await A.page.evaluate(() => { const t = document.getElementById('toast'); return !!t && !t.hidden && t.textContent.includes('합쳤어'); })), '조용히 반영(합쳤다는 알림 없음)');
+    // 다크 모드도 계정에 저장: 한 번 고르면 다른 기기에도, 브라우저 저장소가 비워져도 그대로
+    const theme = (p) => p.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    await A.page.click('#tab-settings');
+    await A.page.selectOption('#theme-select', 'dark');
+    await B.page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark', null, { timeout: 15000 });
+    check((await theme(A.page)) === 'dark', 'PC에서 어둡게로 고르면 켜 둔 폰도 어둡게');
+    await B.page.evaluate(() => localStorage.clear());
+    await B.page.reload();
+    await B.page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark', null, { timeout: 15000 });
+    check(true, '브라우저 저장소가 비워져도 계정에 저장한 밝기가 돌아옴');
     check(errors.length === 0, '메뉴 동기화 콘솔 오류: ' + errors.join(' | '));
     await A.ctx.close();
     await B.ctx.close();
