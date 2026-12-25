@@ -3328,6 +3328,55 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-22. 옆 대화창은 한동안 안 쓰면 비워지고, 목록에는 남음 ──
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await ctx.addInitScript(() => {
+      const fake = async (input, opts) => {
+        opts.onText({ text: '옆 창 답이야.', delta: '' });
+        return { text: '옆 창 답이야.', truncated: false };
+      };
+      window.claude = { use: async (n) => (n === 'sample' ? fake : null) };
+    });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(FILE);
+    await page.waitForSelector('#ai-side-input');
+    const msgs = () => page.$$eval('#side .ai-thread .ai-msg', (e) => e.length);
+    await page.fill('#ai-side-input', '저항이 뭐야');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#side .ai-reply-btn');
+    check((await msgs()) === 2, '옆 창에 질문과 답이 보임');
+    await page.click('#tab-stats');
+    await page.evaluate(() => { document.activeElement && document.activeElement.blur(); GISA.aiTutor._ageChat(9 * 60 * 1000); });
+    check((await msgs()) === 2, '10분이 안 됐으면 그대로 있음');
+    await page.reload();
+    await page.waitForSelector('#ai-side-input');
+    check((await msgs()) === 2, '바로 새로고침하면 대화가 이어서 보임');
+    await page.fill('#ai-side-input', '쓰는 중');
+    await page.evaluate(() => { document.activeElement.blur(); GISA.aiTutor._ageChat(11 * 60 * 1000); });
+    check((await msgs()) === 2, '입력칸에 쓰던 글이 있으면 비우지 않음');
+    await page.fill('#ai-side-input', '');
+    await page.evaluate(() => { document.activeElement.blur(); GISA.aiTutor._ageChat(11 * 60 * 1000); });
+    check((await msgs()) === 0 && (await page.isVisible('#side .ai-thread .ai-hint')), '10분 넘게 안 쓰면 옆 창이 비워지고 처음 안내만 남음');
+    check((await page.textContent('.side-list-count')) === '1', '질문 목록 개수는 그대로');
+    await page.click('#ai-history-btn');
+    check((await page.textContent('#ai-history')).includes('저항이 뭐야'), '비워진 질문은 ☰ 목록에서 볼 수 있음');
+    await page.click('#ai-history-back');
+    await page.reload();
+    await page.waitForSelector('#ai-side-input');
+    check((await msgs()) === 0, '새로고침해도 다시 펼쳐지지 않음');
+    // 예전에 저장된(시각 없는) 대화도 펼치지 않음
+    await page.evaluate(() => localStorage.setItem('gisa-ai-thread', JSON.stringify([{ role: 'user', text: '옛날 질문' }, { role: 'assistant', text: '옛날 답' }])));
+    await page.reload();
+    await page.waitForSelector('#ai-side-input');
+    check((await msgs()) === 0, '오래전 대화는 열자마자 펼치지 않음');
+    check(errors.length === 0, '옆 대화 정리 콘솔 오류: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

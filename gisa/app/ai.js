@@ -501,6 +501,10 @@
     // 대화는 이 브라우저(와 계정)에 저장해 두고, 업데이트로 화면이 다시 열려도 이어서 보여 준다
     const log = []; // {role, text, content, quote, kind}
     let cloudT = null;
+    // 옆 창 대화는 한동안 안 쓰면 비운다(지난 질문과 답은 ☰ 목록에 남음)
+    const TIDY_MS = 10 * 60 * 1000;
+    let usedAt = 0; // 이 대화를 마지막으로 쓴 시각(질문·답·대화창을 만진 때)
+    const lastOf = (arr) => arr.reduce((t, m) => Math.max(t, (m && m.ts) || 0), 0);
     function persist() {
       if (!o.persist) return;
       const keep = log.slice(-30);
@@ -666,7 +670,8 @@
           : '[앞선 AI 답변에 대한 질문]\n앞선 답변: "' + String(quote).slice(0, 700) + '"\n질문: ' + text
         : text;
       const asked = bubble('user', text, quote, kind);
-      log.push({ role: 'user', text, content: sendText, quote: quote || null, kind });
+      usedAt = Date.now();
+      log.push({ role: 'user', text, content: sendText, quote: quote || null, kind, ts: usedAt });
       turns.push({ role: 'user', content: sendText });
       setReply(null);
       const out = bubble('assistant', withIga(tutor()) + ' 생각 중이야…');
@@ -692,7 +697,8 @@
         await pacer.finish(); // 느리게 보여 주는 중이면 끝까지 보여 준 다음에 이어간다
         put(out, res.text + (res.truncated ? '\n(답이 길어서 중간에 끊겼어. 더 짧게 물어봐 줘.)' : ''), true);
         turns.push({ role: 'assistant', content: res.text });
-        log.push({ role: 'assistant', text: res.text });
+        usedAt = Date.now();
+        log.push({ role: 'assistant', text: res.text, ts: usedAt });
         persist();
         addReplyButton(out, res.text);
         const cx = o.getCtx ? o.getCtx() : null;
@@ -707,7 +713,8 @@
           put(out, (e.text || '') + (e.text ? '\n' : '') + '(멈췄어)', true);
           if (e.text) {
             turns.push({ role: 'assistant', content: e.text });
-            log.push({ role: 'assistant', text: e.text });
+            usedAt = Date.now();
+            log.push({ role: 'assistant', text: e.text, ts: usedAt });
             persist();
             addReplyButton(out, e.text);
           }
@@ -722,6 +729,7 @@
       } finally {
         ctl = null;
         pacer = null;
+        usedAt = Date.now();
         setBusy(false);
         refresh();
       }
@@ -765,17 +773,42 @@
       thread.textContent = '';
       if (hint) thread.append(hint);
     }
+    // 한동안 안 썼으면 대화창만 깨끗하게. 쓰는 중(답 받는 중·입력 중·답글 고른 상태)이면 그대로 둔다
+    function tidy() {
+      if (!o.persist || busy || replyTo || String(input.value).trim() || document.activeElement === input) return;
+      if (!thread.querySelector('.ai-msg') || Date.now() - usedAt < TIDY_MS) return;
+      turns.length = 0;
+      log.length = 0;
+      try {
+        localStorage.removeItem(o.persist);
+      } catch (e) {
+        /* 무시 */
+      }
+      thread.textContent = '';
+      if (hint) thread.append(hint);
+    }
+    if (o.persist) {
+      const touched = () => {
+        tidy(); // 오래 비워 뒀다가 돌아와서 처음 만진 거면 먼저 정리
+        usedAt = Date.now();
+      };
+      ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach((ev) => body.addEventListener(ev, touched, { passive: true }));
+      setInterval(tidy, 15000);
+      document.addEventListener('visibilitychange', () => !document.hidden && tidy());
+    }
     function restore(arr) {
+      if (o.persist && Date.now() - lastOf(arr) >= TIDY_MS) return; // 오래된 대화는 다시 펼치지 않음(목록에는 있음)
+      usedAt = lastOf(arr);
       arr.forEach((m) => {
         if (!m || typeof m.text !== 'string') return;
         if (m.role === 'user') {
           bubble('user', m.text, m.quote || null, m.kind);
           turns.push({ role: 'user', content: m.content || m.text });
-          log.push({ role: 'user', text: m.text, content: m.content || m.text, quote: m.quote || null, kind: m.kind });
+          log.push({ role: 'user', text: m.text, content: m.content || m.text, quote: m.quote || null, kind: m.kind, ts: m.ts });
         } else if (m.role === 'assistant') {
           const b = bubble('assistant', m.text);
           turns.push({ role: 'assistant', content: m.text });
-          log.push({ role: 'assistant', text: m.text });
+          log.push({ role: 'assistant', text: m.text, ts: m.ts });
           addReplyButton(b, m.text);
         }
       });
@@ -797,7 +830,7 @@
       }
     }
     refresh();
-    return { el: body, refresh, clear };
+    return { el: body, refresh, clear, tidy, _age: (ms) => (usedAt -= ms) };
   }
 
   // ───────── 인라인(폰): 문제 아래 접힌 상자 ─────────
@@ -1005,6 +1038,7 @@
     listBtn.onclick = () => toggleHistory();
     host.append(head, ctxLine, chat.el, hist);
     side = {
+      chat,
       refresh() {
         ctxLine.textContent = '지금 보는 화면: ' + getCtx().label;
         chat.refresh();
@@ -1083,6 +1117,7 @@
     },
     supported: () => !!sample, // 이 환경이 AI를 지원하나(토글 버튼을 보일지)
     enabled,
+    _ageChat: (ms) => side && (side.chat._age(ms), side.chat.tidy()), // 시험용: 옆 대화가 그만큼 오래된 것처럼
     speeds: () => Object.keys(SPEEDS),
     getSpeed: speedName,
     setSpeed(v) {
