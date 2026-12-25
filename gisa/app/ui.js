@@ -1308,7 +1308,7 @@
     });
   }
 
-  // ───────── 위 메뉴: 보이기·숨기기와 순서(설정 화면에서 바꿈, 이 기기에만 저장) ─────────
+  // ───────── 위 메뉴: 보이기·숨기기와 순서(설정 화면에서 바꿈, 계정에 저장돼 모든 기기에 같음) ─────────
   const TABS = [
     ['learn', '배우기'],
     ['units', '과목별'],
@@ -1320,15 +1320,41 @@
     ['plan', '공부 시간'],
     ['settings', '설정'],
   ];
-  const TABS_OFF_KEY = 'gisa-tabs-off';
-  const TABS_ORDER_KEY = 'gisa-tabs-order';
+  // 예전에는 이 기기에만 저장했음(그때 고른 것은 아래 adoptLocalMenu 로 계정 설정에 옮김)
+  const legacyMenu = () => {
+    const off = lsGet('gisa-tabs-off');
+    const order = lsGet('gisa-tabs-order');
+    const has = (Array.isArray(off) && off.length) || Array.isArray(order);
+    return has ? { off: Array.isArray(off) ? off : [], order: Array.isArray(order) ? order : null, t: 1 } : null; // t=1: 계정에 이미 있으면 계정 것이 우선
+  };
+  const menuNow = () => S.settings.menu || legacyMenu() || {};
+  function adoptLocalMenu() {
+    const old = legacyMenu();
+    if (!old) return;
+    if (!S.settings.menu) {
+      S.settings.menu = old;
+      G.store.save(S); // updatedAt 은 올리지 않음(다른 설정의 우선순위를 흔들지 않게)
+    }
+    try {
+      localStorage.removeItem('gisa-tabs-off');
+      localStorage.removeItem('gisa-tabs-order');
+    } catch (e) {
+      /* 무시 */
+    }
+  }
+  function setMenu(patch) {
+    const cur = menuNow();
+    S.settings.menu = Object.assign({ off: tabsOff(), order: cur.order || null }, patch, { t: Math.max(Date.now(), (cur.t || 0) + 1) });
+    save();
+    render();
+  }
   const tabsOff = () => {
-    const a = lsGet(TABS_OFF_KEY);
+    const a = menuNow().off;
     return Array.isArray(a) ? a.filter((id) => id !== 'settings') : []; // 설정은 되돌릴 수 있게 항상 보임
   };
   // 저장한 순서대로. 저장에 없는 메뉴(나중에 새로 생긴 것)는 뒤에 붙인다
   const orderedTabs = () => {
-    const a = lsGet(TABS_ORDER_KEY);
+    const a = menuNow().order;
     if (!Array.isArray(a)) return TABS;
     const seen = a.filter((id, i) => a.indexOf(id) === i && TABS.some(([t]) => t === id));
     return seen.map((id) => TABS.find(([t]) => t === id)).concat(TABS.filter(([t]) => seen.indexOf(t) === -1));
@@ -1336,8 +1362,7 @@
   function setTabShown(id, shown) {
     const off = tabsOff().filter((x) => x !== id);
     if (!shown) off.push(id);
-    lsSet(TABS_OFF_KEY, off);
-    render();
+    setMenu({ off });
   }
   // 한 칸 앞(-1)이나 뒤(+1)로
   function moveTab(id, dir) {
@@ -1347,17 +1372,14 @@
     if (i < 0 || j < 0 || j >= ids.length) return;
     ids[i] = ids[j];
     ids[j] = id;
-    lsSet(TABS_ORDER_KEY, ids);
-    render();
+    setMenu({ order: ids });
     const b = document.getElementById((dir < 0 ? 'tabup-' : 'tabdown-') + id);
     const other = document.getElementById((dir < 0 ? 'tabdown-' : 'tabup-') + id);
     const f = b && !b.disabled ? b : other;
     if (f) f.focus({ preventScroll: true });
   }
   function resetTabs() {
-    lsSet(TABS_OFF_KEY, []);
-    lsSet(TABS_ORDER_KEY, null);
-    render();
+    setMenu({ off: [], order: null });
   }
   function tabMenuSettings() {
     const list = orderedTabs();
@@ -1365,7 +1387,7 @@
     return h(
       'div',
       { class: 'rows', id: 'tabs-settings' },
-      h('p', { class: 'muted small' }, '체크를 끄면 위에서 숨기고, ▲▼로 순서를 바꿔. 설정은 항상 보여. 이 기기에만 저장돼.'),
+      h('p', { class: 'muted small' }, '체크를 끄면 위에서 숨기고, ▲▼로 순서를 바꿔. 설정은 항상 보여. 계정에 저장돼서 다른 기기에도 똑같이 적용돼.'),
       h(
         'ol',
         { class: 'tab-list' },
@@ -4676,6 +4698,7 @@
           boot(r && Date.now() - (r.t || 0) < 7 * 24 * 3600 * 1000 ? r : null);
         });
     } else boot(local);
+    adoptLocalMenu();
     if (G.sync) {
       G.sync.init({
         getState: () => S,

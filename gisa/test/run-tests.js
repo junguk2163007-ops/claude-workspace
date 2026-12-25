@@ -340,7 +340,18 @@ G.concepts.forEach((c) => {
     const legacy = P.normalize({ v: 1, concepts: { ohm: { n: 1, c: 1 } }, total: { n: 1, c: 1 }, history: [{ k: 'x', cid: 'ohm', ok: true, t: 9 }] });
     ok(legacy.updatedAt === 0 && legacy.resetAt === 0 && typeof legacy.reviewDone === 'object', 'merge', '예전 저장본 보충');
     ok(P.merge(legacy, B).concepts.ohm.n === 3, 'merge', '예전 저장본과 합치기');
-    ok(Object.keys(P.syncView(B).settings).sort().join() === 'dailyGoalMin,examDate,kgOnly,minPerPoint,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(최신 기출만·시험일·공부 목표 포함)만 올라감 — 글자 크기는 기기마다 따로');
+    ok(Object.keys(P.syncView(B).settings).sort().join() === 'dailyGoalMin,examDate,kgOnly,menu,minPerPoint,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(최신 기출만·시험일·공부 목표·위 메뉴 포함)만 올라감 — 글자 크기는 기기마다 따로');
+    // 위 메뉴 설정은 문제를 더 최근에 푼 쪽이 아니라 메뉴를 더 최근에 바꾼 쪽을 따름
+    const withMenu = (menu, updatedAt) => {
+      const s = P.normalize({ settings: menu ? { menu } : {} });
+      s.updatedAt = updatedAt;
+      return s;
+    };
+    const changed = withMenu({ off: ['units'], order: null, t: 2000 }, 2000);
+    const solvedLater = withMenu({ off: [], order: null, t: 1000 }, 9000);
+    ok(P.merge(changed, solvedLater).settings.menu.off.join() === 'units' && P.merge(solvedLater, changed).settings.menu.off.join() === 'units', 'merge', '메뉴를 나중에 바꾼 쪽이 이겨야 함');
+    ok(P.merge(withMenu(null, 9000), changed).settings.menu.off.join() === 'units', 'merge', '메뉴를 안 바꾼 기기는 계정의 메뉴 설정을 받아야 함');
+    ok(P.merge(withMenu({ off: ['stats'], t: 1 }, 9000), withMenu({ off: ['plan'], t: 1 }, 100)).settings.menu.off.join() === 'plan', 'merge', '옛 기기별 설정끼리는 계정에 먼저 올라간 것이 기준');
     const big = mk({ history: Array.from({ length: 400 }, (_, i) => ({ k: 'h' + i, cid: 'ohm', ok: true, t: i })) });
     const big2 = mk({ history: Array.from({ length: 400 }, (_, i) => ({ k: 'g' + i, cid: 'ohm', ok: true, t: 1000 + i })) });
     ok(P.merge(big, big2).history.length === 500, 'merge', '풀이 기록은 최근 500개까지만');

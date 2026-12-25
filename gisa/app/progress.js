@@ -8,7 +8,7 @@
   const HISTORY_MAX = 500;
   const MASTER_STREAK = 3; // 한 포인트에서 연속 3문제를 맞히면 "익숙해짐"
   // 기기를 넘나들며 합치는 설정. 나머지(화면 테마, 과목 필터, 동기화 켜기)는 기기마다 따로 둔다.
-  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'recentOnly', 'recentYears', 'kgOnly', 'examDate', 'dailyGoalMin', 'minPerPoint']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
+  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'recentOnly', 'recentYears', 'kgOnly', 'examDate', 'dailyGoalMin', 'minPerPoint', 'menu']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
   const DONE_MAX = 500;
 
   function emptyState() {
@@ -217,6 +217,14 @@
     if (!parts.length) return out;
 
     SYNC_SETTINGS.forEach((k) => {
+      if (k === 'menu') {
+        // 위 메뉴 설정은 "바꾼 시각"이 있어서, 문제를 더 최근에 푼 쪽이 아니라 메뉴를 더 최근에 바꾼 쪽을 따른다(같으면 계정 것)
+        const a = local.settings && local.settings.menu;
+        const b = remote.settings && remote.settings.menu;
+        const pick = !a ? b : !b ? a : (b.t || 0) >= (a.t || 0) ? b : a;
+        if (pick) out.settings.menu = pick;
+        return;
+      }
       if (newest.settings && newest.settings[k] !== undefined) out.settings[k] = newest.settings[k];
     });
     ['concepts', 'points'].forEach((f) => {

@@ -3377,6 +3377,73 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.close();
   }
 
+  // ── 2-23. 위 메뉴 설정은 계정에 저장돼 다른 기기에도 같음 ──
+  {
+    const server = new Map();
+    const errors = [];
+    const device = async (viewport, legacyOff) => {
+      const ctx = await browser.newContext({ colorScheme: 'light', viewport });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
+      await ctx.exposeFunction('__dbSet', async (path, data) => {
+        server.set(path, data);
+      });
+      await ctx.addInitScript((off) => {
+        if (off && !localStorage.getItem('__seeded')) {
+          localStorage.setItem('__seeded', '1');
+          localStorage.setItem('gisa-tabs-off', JSON.stringify(off));
+        }
+        const db = {
+          doc: (path) => ({
+            get: async () => {
+              const v = await window.__dbGet(path);
+              return { exists: v !== null, data: () => v || undefined };
+            },
+            set: async (d) => {
+              await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
+            },
+            onSnapshot: () => () => {},
+          }),
+        };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u-menu', isOwner: async () => true } : null) };
+      }, legacyOff || null);
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      await page.waitForFunction(() => GISA.sync.status().state !== 'starting' && GISA.sync.status().state !== 'syncing');
+      return { ctx, page };
+    };
+    const ids = (p) => p.$$eval('#bar .tab', (els) => els.map((e) => e.id.slice(4)).join());
+    const saved = () => server.get('data/users/u-menu/save');
+    const until = async (fn) => {
+      for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 100));
+    };
+    // 예전에 이 기기에만 저장해 둔 것이 있는 PC
+    const A = await device({ width: 1280, height: 860 }, ['today']);
+    check(!(await ids(A.page)).includes('today') && (await A.page.evaluate(() => localStorage.getItem('gisa-tabs-off'))) === null, '기기별로 골라 뒀던 메뉴는 계정 설정으로 옮겨지고 화면은 그대로');
+    await until(() => saved() && saved().settings.menu);
+    check(!!saved() && saved().settings.menu.off.join() === 'today', '옮긴 설정이 계정에 올라감');
+    const B = await device({ width: 390, height: 844 });
+    check(!(await ids(B.page)).includes('today'), '다른 기기를 처음 열면 같은 메뉴 설정');
+    await A.page.click('#tab-settings');
+    await A.page.click('#tabshow-units');
+    await A.page.click('#tabup-practice');
+    await A.page.click('#tabup-practice');
+    const want = await ids(A.page);
+    await until(() => saved().settings.menu.off.includes('units') && (saved().settings.menu.order || [])[1] === 'practice');
+    // 다른 기기로 돌아오면(화면이 다시 보이면) 받아 옴
+    await B.page.click('#tab-stats');
+    await B.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await B.page.waitForFunction(() => !document.getElementById('tab-units'), null, { timeout: 8000 });
+    check(!(await ids(B.page)).split(',').includes('units'), '숨김이 다른 기기에도 적용');
+    await B.page.click('#tab-settings');
+    check((await ids(B.page)) === want, '순서까지 똑같음: ' + (await ids(B.page)) + ' / ' + want);
+    check(errors.length === 0, '메뉴 동기화 콘솔 오류: ' + errors.join(' | '));
+    await A.ctx.close();
+    await B.ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });
