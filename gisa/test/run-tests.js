@@ -257,7 +257,7 @@ G.concepts.forEach((c) => {
   ok(st2.reviews[k].stage === 0 && st2.reviews[k].due === '2026-04-04', 'review', '복습 중 틀리면 1일로 리셋');
   ok(P.addDays('2026-12-31', 1) === '2027-01-01' && P.addDays('2028-02-28', 1) === '2028-02-29', 'review', '날짜 넘김');
 
-  // 포인트: 연속 3문제를 맞히면 익숙해짐, 틀리면 다시 0
+  // 포인트: 연속 3문제를 맞히면 익숙해짐(한 번 되면 유지). 연속 횟수는 틀리면 0
   (function () {
     const stp = P.emptyState();
     const pq = (id, n) => G.generate(id, n);
@@ -268,13 +268,26 @@ G.concepts.forEach((c) => {
     P.record(fakeSt, pq('ohm-current', 3), true);
     ok(P.pointMastered(fakeSt, 'ohm-current'), 'points', '3연속인데 익숙해짐이 아님');
     P.record(fakeSt, pq('ohm-current', 4), false);
-    ok(!P.pointMastered(fakeSt, 'ohm-current') && P.pointStat(fakeSt, 'ohm-current').streak === 0, 'points', '틀렸는데 연속이 안 끊김');
+    ok(P.pointMastered(fakeSt, 'ohm-current') && P.pointStat(fakeSt, 'ohm-current').streak === 0, 'points', '익숙해진 뒤 틀리면 연속은 0, 익숙해짐은 유지');
+    {
+      // 합쳐도 익숙해짐이 지켜지고(다른 쪽이 더 많이 풀었어도), 표시·되살리기가 동작
+      const more = P.normalize(JSON.parse(JSON.stringify(fakeSt)));
+      more.points['ohm-current'] = { n: 9, c: 3, streak: 0 };
+      ok(P.pointMastered(P.merge(more, fakeSt), 'ohm-current') && P.pointMastered(P.merge(fakeSt, more), 'ohm-current') && P.merge(fakeSt, more).points['ohm-current'].n === 9, 'points', '합칠 때 익숙해짐을 잃지 않음');
+      const marked = P.emptyState();
+      const k = P.markMastered(marked, ['ohm', 'rlc']);
+      ok(k === G.pointsFor('ohm').length + G.pointsFor('rlc').length && P.conceptPoints(marked, 'rlc').mastered === G.pointsFor('rlc').length && marked.total.n === 0, 'points', '고른 개념을 익숙해짐으로 표시(푼 수는 그대로)');
+      ok(P.conceptPoints(marked, 'ac-power').mastered === 0 && P.markMastered(marked, ['ohm']) === 0, 'points', '다른 개념은 그대로, 두 번 표시해도 같음');
+      const old = P.emptyState();
+      old.history = [1, 2, 3].map((i) => ({ k: pq('ohm-current', i).key, cid: 'ohm', ok: true, t: i })).concat([{ k: pq('ohm-current', 4).key, cid: 'ohm', ok: false, t: 4 }]);
+      ok(P.restoreMastered(old) === 1 && P.pointMastered(old, 'ohm-current'), 'points', '기록에 연속 3정답이 있으면 되살림');
+    }
     ok(P.pointStat(fakeSt, 'ohm-current').n === 4 && P.pointStat(fakeSt, 'ohm-current').c === 3, 'points', '포인트 풀이 수/정답 수');
     ok(P.pointStat(fakeSt, 'ohm-voltage').n === 0, 'points', '다른 포인트에 섞여 기록됨');
     for (let i = 1; i <= 3; i++) P.record(stp, G.buildStatic('st-base-ampere', i), true);
     ok(P.pointMastered(stp, 's:st-base-ampere'), 'points', '이론형 포인트 기록');
     const cp = P.conceptPoints(fakeSt, 'ohm');
-    ok(cp.total === G.pointsFor('ohm').length && cp.total >= 3 && cp.mastered === 0, 'points', '개념 포인트 집계: ' + JSON.stringify(cp));
+    ok(cp.total === G.pointsFor('ohm').length && cp.total >= 3 && cp.mastered === 1, 'points', '개념 포인트 집계(익숙해진 것은 틀려도 셈): ' + JSON.stringify(cp));
     for (let i = 5; i <= 7; i++) P.record(fakeSt, pq('ohm-current', i), true);
     ok(P.conceptPoints(fakeSt, 'ohm').mastered === 1, 'points', '익숙한 포인트 집계');
     ok(P.normalize(JSON.parse(JSON.stringify(fakeSt))).points['ohm-current'].streak === 3, 'storage', '포인트 기록이 저장·복원되지 않음');
@@ -340,7 +353,7 @@ G.concepts.forEach((c) => {
     const legacy = P.normalize({ v: 1, concepts: { ohm: { n: 1, c: 1 } }, total: { n: 1, c: 1 }, history: [{ k: 'x', cid: 'ohm', ok: true, t: 9 }] });
     ok(legacy.updatedAt === 0 && legacy.resetAt === 0 && typeof legacy.reviewDone === 'object', 'merge', '예전 저장본 보충');
     ok(P.merge(legacy, B).concepts.ohm.n === 3, 'merge', '예전 저장본과 합치기');
-    ok(Object.keys(P.syncView(B).settings).sort().join() === 'dailyGoalMin,examDate,kgOnly,look,menu,minPerPoint,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(최신 기출만·시험일·공부 목표·위 메뉴 포함)만 올라감 — 글자 크기는 기기마다 따로');
+    ok(Object.keys(P.syncView(B).settings).sort().join() === 'backfill,dailyGoalMin,examDate,kgOnly,look,menu,minPerPoint,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(최신 기출만·시험일·공부 목표·위 메뉴 포함)만 올라감 — 글자 크기는 기기마다 따로');
     // 위 메뉴 설정은 문제를 더 최근에 푼 쪽이 아니라 메뉴를 더 최근에 바꾼 쪽을 따름
     const withMenu = (menu, updatedAt) => {
       const s = P.normalize({ settings: menu ? { menu } : {} });

@@ -1376,6 +1376,22 @@
     S.settings.look = { theme: v, t: v === 'dark' ? 2 : 1 }; // 계정에서 직접 바꾼 것이 우선, 옛 설정끼리는 어둡게가 우선
     G.store.save(S);
   }
+  // 주인 계정에서 딱 한 번: R-L-C 직렬 임피던스까지(기초 수학 포함) 완료로 표시하고, 기록에 남은 연속 정답도 되살림
+  // (예전에는 한 번 틀리거나 모의고사에서 비운 문제가 있으면 익숙해짐이 풀렸음)
+  const BACKFILL_UNTIL = Date.UTC(2026, 11, 25, 12); // 이 뒤에 기록을 초기화했으면 다시 채우지 않음
+  function maybeBackfill() {
+    if (S.settings.backfill || !G.sync || !G.sync.status || G.sync.status().state !== 'ok') return;
+    if (!G.sync.isOwner || !G.sync.isOwner() || (S.resetAt || 0) > BACKFILL_UNTIL) return;
+    const circuit = G.concepts.filter((c) => c.subject === 'circuit').map((c) => c.id);
+    const upTo = G.concepts.filter((c) => c.subject === 'base').map((c) => c.id).concat(circuit.slice(0, circuit.indexOf('rlc') + 1));
+    S.settings.backfill = 1;
+    const n = P.markMastered(S, upTo) + P.restoreMastered(S);
+    save();
+    if (n) {
+      toast('R-L-C 직렬 임피던스까지 완료로 표시했어');
+      render();
+    }
+  }
   function adoptLocalMenu() {
     const old = legacyMenu();
     if (!old) return;
@@ -4771,6 +4787,7 @@
           render();
         },
         onStatus() {
+          maybeBackfill();
           paintSyncDot();
           paintShare(); // 주인 여부가 정해지면 "공개 중" 띠를 맞춰 보여 줌
           maybeAutoWatch();

@@ -3497,6 +3497,63 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await B.ctx.close();
   }
 
+  // ── 2-24. 주인 계정: R-L-C 직렬 임피던스까지 완료 표시(한 번), 틀려도 유지 ──
+  {
+    const server = new Map();
+    const errors = [];
+    const device = async (owner) => {
+      const ctx = await browser.newContext({ colorScheme: 'light', viewport: { width: 390, height: 844 } });
+      await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      await ctx.exposeFunction('__dbGet', async (path) => (server.has(path) ? JSON.parse(JSON.stringify(server.get(path))) : null));
+      await ctx.exposeFunction('__dbSet', async (path, data) => {
+        server.set(path, data);
+      });
+      await ctx.addInitScript((own) => {
+        const db = {
+          doc: (path) => ({
+            get: async () => {
+              const v = await window.__dbGet(path);
+              return { exists: v !== null, data: () => v || undefined };
+            },
+            set: async (d) => {
+              await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
+            },
+            onSnapshot: () => () => {},
+          }),
+        };
+        window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => (own ? 'u-own' : 'u-guest'), isOwner: async () => own } : null) };
+      }, owner);
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(FILE);
+      await page.waitForSelector('#bar .tab');
+      await page.waitForFunction(() => GISA.sync.status().state === 'ok');
+      return { ctx, page };
+    };
+    const state = (p) => p.evaluate(() => { const S = GISA.ui._state(); const cp = (c) => GISA.progress.conceptPoints(S, c); const f = (c) => cp(c).mastered + '/' + cp(c).total; return { ohm: f('ohm'), rlc: f('rlc'), base: f('base-units'), next: cp('ac-power').mastered, n: S.total.n, flag: S.settings.backfill || 0 }; });
+    const done = (x) => x.split('/')[0] === x.split('/')[1] && x !== '0/0';
+    const A = await device(true);
+    await A.page.waitForFunction(() => GISA.ui._state().settings.backfill === 1, null, { timeout: 8000 });
+    const s = await state(A.page);
+    check(done(s.ohm) && done(s.rlc) && done(s.base) && s.next === 0 && s.n === 0, '주인 계정: R-L-C 직렬 임피던스까지(기초 포함) 완료, 그 뒤 개념과 푼 수는 그대로: ' + JSON.stringify(s));
+    await A.page.click('#tab-units');
+    check((await A.page.textContent('#view')).includes('익숙'), '과목별 화면이 열림');
+    await A.page.reload();
+    await A.page.waitForFunction(() => GISA.sync && GISA.sync.status().state === 'ok');
+    check(done((await state(A.page)).rlc), '새로고침해도 완료 유지');
+    // 틀려도 완료는 유지
+    await A.page.evaluate(() => { const S = GISA.ui._state(); const q = GISA.generate('ohm-current', 1); GISA.progress.record(S, q, false); });
+    check(done((await state(A.page)).ohm), '완료한 포인트는 틀려도 완료로 남음');
+    await A.ctx.close();
+    server.clear();
+    const G2 = await device(false);
+    await G2.page.waitForTimeout(800);
+    const g = await state(G2.page);
+    check(!g.flag && g.rlc.startsWith('0/'), '링크로 들어온 다른 계정에는 표시하지 않음: ' + JSON.stringify(g));
+    check(errors.length === 0, '완료 표시 콘솔 오류: ' + errors.join(' | '));
+    await G2.ctx.close();
+  }
+
   // ── 3. 맥 화면 ──
   {
     const { ctx, page, errors } = await newPage(browser, { viewport: { width: 1280, height: 860 }, colorScheme: 'light' });

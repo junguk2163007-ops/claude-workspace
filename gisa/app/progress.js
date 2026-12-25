@@ -8,7 +8,7 @@
   const HISTORY_MAX = 500;
   const MASTER_STREAK = 3; // 한 포인트에서 연속 3문제를 맞히면 "익숙해짐"
   // 기기를 넘나들며 합치는 설정. 나머지(화면 테마, 과목 필터, 동기화 켜기)는 기기마다 따로 둔다.
-  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'recentOnly', 'recentYears', 'kgOnly', 'examDate', 'dailyGoalMin', 'minPerPoint', 'menu', 'look']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
+  const SYNC_SETTINGS = ['skipOrder', 'mixStatic', 'recentOnly', 'recentYears', 'kgOnly', 'examDate', 'dailyGoalMin', 'minPerPoint', 'menu', 'look', 'backfill']; // 계정에 저장돼 기기가 바뀌어도 따라오는 설정
   const DONE_MAX = 500;
 
   function emptyState() {
@@ -112,9 +112,11 @@
     if (pid) {
       if (!state.points) state.points = {};
       const ps = state.points[pid] || (state.points[pid] = { n: 0, c: 0, streak: 0 });
+      if (!ps.m && ps.streak >= MASTER_STREAK) ps.m = Date.now(); // 예전에 익숙해진 것은 틀려도 그대로
       ps.n += 1;
       if (ok) ps.c += 1;
       ps.streak = ok ? ps.streak + 1 : 0;
+      if (!ps.m && ps.streak >= MASTER_STREAK) ps.m = Date.now();
     }
     state.history.push({ k: q.key, cid: q.conceptId, ok: !!ok, t: Date.now() });
     if (state.history.length > HISTORY_MAX) state.history.splice(0, state.history.length - HISTORY_MAX);
@@ -124,8 +126,48 @@
   function pointStat(state, pid) {
     return (state.points && state.points[pid]) || { n: 0, c: 0, streak: 0 };
   }
+  // 한 번 익숙해지면(연속 3정답) 계속 익숙해짐. 연속 횟수는 따로 센다(틀리면 0)
   function pointMastered(state, pid) {
-    return pointStat(state, pid).streak >= MASTER_STREAK;
+    const s = pointStat(state, pid);
+    return !!s.m || s.streak >= MASTER_STREAK;
+  }
+  const pointKey = (p) => (p.kind === 'static' ? 's:' + p.ref : p.ref);
+  // 고른 개념들의 모든 포인트를 익숙해짐으로 표시(푼 수·정답률은 건드리지 않음). 표시한 개수를 돌려줌
+  function markMastered(state, cids, when) {
+    let k = 0;
+    if (!state.points) state.points = {};
+    cids.forEach((cid) => {
+      (G.pointsFor ? G.pointsFor(cid) : []).forEach((p) => {
+        const pid = pointKey(p);
+        if (pointMastered(state, pid)) return;
+        const ps = state.points[pid] || (state.points[pid] = { n: 0, c: 0, streak: 0 });
+        ps.m = when || Date.now();
+        k++;
+      });
+    });
+    return k;
+  }
+  // 풀이 기록에 연속 3정답이 남아 있는 포인트는 익숙해짐으로 되살림
+  function restoreMastered(state) {
+    const run = {};
+    let k = 0;
+    (state.history || []).forEach((e) => {
+      let pid = null;
+      try {
+        pid = G.pointId(G.fromKey(e.k));
+      } catch (err) {
+        return; // 없어진 문제
+      }
+      if (!pid) return;
+      run[pid] = e.ok ? (run[pid] || 0) + 1 : 0;
+      if (run[pid] >= MASTER_STREAK && !pointMastered(state, pid)) {
+        if (!state.points) state.points = {};
+        const ps = state.points[pid] || (state.points[pid] = { n: 0, c: 0, streak: 0 });
+        ps.m = e.t || Date.now();
+        k++;
+      }
+    });
+    return k;
   }
   // 개념 안에서 익숙해진 포인트 수
   function conceptPoints(state, cid) {
@@ -228,12 +270,22 @@
         }
         return;
       }
+      if (k === 'backfill') {
+        const v = Math.max((local.settings && local.settings[k]) || 0, (remote.settings && remote.settings[k]) || 0);
+        if (v) out.settings[k] = v;
+        return;
+      }
       if (newest.settings && newest.settings[k] !== undefined) out.settings[k] = newest.settings[k];
     });
     ['concepts', 'points'].forEach((f) => {
       parts.forEach((s) => {
         Object.keys(s[f] || {}).forEach((id) => (out[f][id] = pickBigger(out[f][id], s[f][id])));
       });
+    });
+    // 익숙해짐 표시는 어느 쪽에 있든 지키기
+    Object.keys(out.points).forEach((id) => {
+      const m = parts.reduce((t, s) => Math.max(t, (s.points && s.points[id] && s.points[id].m) || 0), 0);
+      if (m && out.points[id].m !== m) out.points[id] = Object.assign({}, out.points[id], { m });
     });
     out.total = parts.reduce((best, s) => pickBigger(best, s.total), null) || out.total;
     out.streak = { cur: newest.streak.cur, best: Math.max.apply(null, parts.map((s) => s.streak.best)) };
@@ -343,6 +395,8 @@
     isUnlocked,
     MASTER_STREAK,
     pointStat,
+    markMastered,
+    restoreMastered,
     pointMastered,
     conceptPoints,
     lessonRead,
