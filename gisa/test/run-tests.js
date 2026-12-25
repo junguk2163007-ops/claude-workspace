@@ -61,7 +61,11 @@ function checkQuestion(q, where) {
 // ───────── 1. 템플릿 ─────────
 const t0 = Date.now();
 const perConcept = {};
+// SHARD=i/n: 템플릿 검사를 개념 단위로 n개 프로세스에 나눠 돌린다(나머지 검사는 0번만이 아니라 모두 돈다)
+const [shardI, shardN] = (process.env.SHARD || '0/1').split('/').map(Number);
+const inShard = (cid) => G.concepts.findIndex((c) => c.id === cid) % shardN === shardI;
 for (const t of G.templateList) {
+  if (!inShard(t.concept)) continue;
   const ref = REF[t.id];
   ok(typeof ref === 'function', t.id, '독립 검산기 없음');
   let generated = 0;
@@ -119,7 +123,7 @@ G.concepts.forEach((c) => {
   ok(G.subjects.some((s) => s.id === c.subject), w, '모르는 과목');
   c.prereqs.forEach((p) => ok(ids.has(p), w, '없는 선행 개념 ' + p));
   ok(G.templatesFor(c.id).length > 0, w, '계산 템플릿 없음');
-  ok(process.env.SKIP_COUNT || (perConcept[c.id] || 0) >= 3000, w, '생성 문제 수 3000 미만: ' + (perConcept[c.id] || 0));
+  ok(process.env.SKIP_COUNT || !inShard(c.id) || (perConcept[c.id] || 0) >= 3000, w, '생성 문제 수 3000 미만: ' + (perConcept[c.id] || 0));
 });
 // 순환 선행 관계 없음
 (function () {

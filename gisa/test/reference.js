@@ -370,3 +370,9 @@ module.exports = {
 };
 Object.assign(module.exports, require('./reference-code'));
 Object.assign(module.exports, require('./reference-kg'));
+Object.assign(module.exports, require('./reference-bank-mc1'));
+Object.assign(module.exports, require('./reference-bank-mc2'));
+Object.assign(module.exports, require('./reference-bank-em1'));
+Object.assign(module.exports, require('./reference-bank-pw1'));
+Object.assign(module.exports, require('./reference-bank-pw2'));
+Object.assign(module.exports, require('./reference-bank-cd1'));
