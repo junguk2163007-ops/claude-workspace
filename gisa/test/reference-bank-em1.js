@@ -239,3 +239,131 @@ Object.assign(module.exports, {
     return ask === 'lam' ? v / f : f / 1e6;
   },
 });
+
+// ── 자기회로·유전체·콘덴서·쿨롱·전자력·유도 ──
+const gapB = (N, I, lc, lg, mu) => bisect((B) => (B / (MU0 * mu)) * (lc / 100) + (B / MU0) * (lg / 1000) - N * I, 0, 100);
+Object.assign(module.exports, {
+  'em1-mc-gap-flux': ({ N, I, lc, lg, mu }) => gapB(N, I, lc, lg, mu),
+  'em1-mc-gap-at': ({ B, lg }) => bisect((At) => (MU0 * At) / (lg / 1000) - B, 0, 1e7),
+  'em1-mc-three-leg': ({ Rc, Ro, N, I, mode }) => {
+    // 두 접합점 사이의 자위차 U 에서 자속 연속
+    const U = bisect((u) => (N * I - u) / (Rc * 1e5) - (2 * u) / (Ro * 1e5), 0, N * I);
+    return ((mode === 'out' ? 1 : 2) * U * 1000) / (Ro * 1e5);
+  },
+  'em1-mc-pull': ({ B, S, poles }) => {
+    // 가상 변위: 자속 일정일 때 공극 에너지의 변화율
+    const A = S * 1e-4;
+    const phi = B * A;
+    const W = (x) => 0.5 * phi * phi * (x / (MU0 * A));
+    return (poles * (W(0.002) - W(0.001))) / 0.001;
+  },
+  'em1-mc-current-gap': ({ N, B, lc, lg, mu }) => bisect((I) => gapB(N, I, lc, lg, mu) - B, 0, 1e4),
+  'em1-di-side': ({ e1, e2, f, C0 }) => [[e1, f], [e2, 1 - f]].reduce((Q, [er, area]) => Q + C0 * er * area, 0),
+  'em1-di-layer-volt': ({ d1, d2, e1, e2, V }) => {
+    const D = bisect((x) => (x / e1) * d1 + (x / e2) * d2 - V, 0, 1e6);
+    return (D / e1) * d1;
+  },
+  'em1-di-layer-break': ({ d1, d2, e1, e2, E1, E2 }) =>
+    bisect((V) => {
+      const D = V / (d1 / e1 + d2 / e2);
+      return Math.max(D / e1 / E1, D / e2 / E2) - 1;
+    }, 0, 1e5),
+  'em1-di-insert-const': ({ er, keepV, i }) => {
+    const state = (k, fixed) => {
+      const C = k;
+      const V = keepV ? fixed : fixed / C;
+      const Q = C * V;
+      return [C, Q, V, V, 0.5 * Q * V];
+    };
+    return state(er, 1)[i] / state(1, 1)[i];
+  },
+  'em1-di-refract-mag': ({ th, e1, e2, E1 }) => {
+    const t1 = (th * PI) / 180;
+    const t2 = Math.atan((Math.tan(t1) * e2) / e1);
+    return (E1 * Math.sin(t1)) / Math.sin(t2);
+  },
+  'em1-di-boundary-force': ({ normal, e1, e2, D, E }) => {
+    // 경계를 조금 옮길 때 단위 면적당 저장 에너지의 변화
+    const W = (x) => {
+      if (normal) {
+        const d = D * 1e-6;
+        return (d * d * x) / (2 * EPSv * e1) + (d * d * (1 - x)) / (2 * EPSv * e2);
+      }
+      const e = E * 1e5;
+      return 0.5 * EPSv * e * e * (e1 * x + e2 * (1 - x));
+    };
+    return Math.abs((W(0.7) - W(0.3)) / 0.4);
+  },
+  'em1-di-energy-density': ({ er, V, d, vol }) => {
+    const gap = d / 1000;
+    const C = (EPSv * er * ((vol * 1e-6) / gap)) / gap;
+    return 0.5 * C * V * V * 1e6;
+  },
+  'em1-cap-series-v': ({ C1, C2, V }) => bisect((v1) => C1 * v1 - C2 * (V - v1), 0, V),
+  'em1-cap-join-loss': ({ C1, C2, V1, V2 }) => {
+    const Vf = (C1 * V1 + C2 * V2) / (C1 + C2);
+    const before = (C1 * V1 * V1) / 2 + (C2 * V2 * V2) / 2;
+    return (before - ((C1 + C2) * Vf * Vf) / 2) / 1000;
+  },
+  'em1-cap-gap-change': ({ k, keepV, i }) => {
+    const state = (d) => {
+      const C = 1 / d;
+      const Q = keepV ? C : 1;
+      const V = Q / C;
+      return [Q, V / d, 0.5 * Q * V, (Q * Q) / 2];
+    };
+    return state(k)[i] / state(1)[i];
+  },
+  'em1-cap-ladder': ({ C1, C2, C3 }) => {
+    const u = bisect((x) => C1 * (1 - x) - (C2 + C3) * x, 0, 1);
+    return C1 * (1 - u);
+  },
+  'em1-cb-touch': ({ Q1, Q2 }) => {
+    const force = (a, b) => Math.abs(K * a * b);
+    const each = (Q1 + Q2) / 2;
+    return force(each, each) / force(Q1, Q2);
+  },
+  // 접지면에 유도된 면전하가 점전하를 당기는 힘을 적분 (ρ = d·tanθ)
+  'em1-cb-image-force': ({ Q, d }) => ((K * (Q * 1e-6) ** 2) / (d * d)) * integ((t) => Math.cos(t) ** 3 * Math.sin(t), 0, PI / 2),
+  'em1-cb-line3': ({ Qa, Qb, Qc, d1, d2, sb }) => Math.abs(Ex([[Qa * 1e-6, 0], [sb * Qc * 1e-6, d1 + d2]], d1)) * Qb * 1e-6,
+  'em1-cb-distance': ({ Q1, Q2, Fv }) => bisect((s) => (K * Q1 * Q2 * 1e-12) / (s * s) - Fv, 1e-4, 1e4),
+  'em1-fc-orbit': ({ mode, B, v }) => {
+    const m = 9.11e-31;
+    const e = 1.602e-19;
+    if (mode === 'T') return bisect((T) => m * ((2 * PI) / T) - e * B, 1e-12, 1e-6) * 1e9;
+    const u = v * 1e6;
+    return bisect((s) => (m * u * u) / s - e * u * B, 1e-7, 100) * 1000;
+  },
+  // 네 변이 받는 힘으로 회전력을 직접 계산 (B 는 x 방향)
+  'em1-fc-coil-torque': ({ N, I, B, a, b, th }) => {
+    const t = (th * PI) / 180;
+    const u = [(Math.cos(t) * a) / 100, (Math.sin(t) * a) / 100, 0];
+    const w = [0, 0, b / 100];
+    const cross = (p, s) => [p[1] * s[2] - p[2] * s[1], p[2] * s[0] - p[0] * s[2], p[0] * s[1] - p[1] * s[0]];
+    const comb = (i, j) => [0, 1, 2].map((k) => i * u[k] + j * w[k]);
+    const pts = [comb(-0.5, -0.5), comb(0.5, -0.5), comb(0.5, 0.5), comb(-0.5, 0.5)];
+    const tq = [0, 0, 0];
+    pts.forEach((p, n) => {
+      const next = pts[(n + 1) % 4];
+      const dl = next.map((x, k) => x - p[k]);
+      const mid = next.map((x, k) => (x + p[k]) / 2);
+      const force = cross(dl, [B, 0, 0]).map((x) => N * I * x);
+      cross(mid, force).forEach((x, k) => (tq[k] += x));
+    });
+    return Math.hypot(...tq);
+  },
+  'em1-fc-selector': ({ mode, B, E, v }) => (mode === 'v' ? bisect((s) => E - s * B, 0, 1e9) / 1e5 : bisect((f) => f - v * 1e5 * B, 0, 1e9)),
+  'em1-fc-levitate': ({ m, l, B }) => bisect((I) => B * I * (l / 100) - (m / 1000) * 9.8, 0, 1e5),
+  'em1-in-bar': ({ B, l, rpm }) => integ((x) => B * ((rpm / 60) * 2 * PI) * x, 0, l),
+  'em1-in-sin-flux': ({ N, P, f, rms }) => {
+    const flux = (t) => P * 1e-3 * Math.sin(2 * PI * f * t);
+    const h = 1e-6 / f;
+    const e = (t) => (N * (flux(t + h) - flux(t - h))) / (2 * h);
+    return rms ? Math.sqrt(integ((t) => e(t) ** 2, 0, 1 / f) * f) : e(0);
+  },
+  // 임의의 모양으로 자속을 바꾸며 전류를 시간 적분
+  'em1-in-charge': ({ N, dP, R, t }) => {
+    const rate = (s) => (dP * 6 * (s / t) * (1 - s / t)) / t;
+    return integ((s) => (N * rate(s)) / R, 0, t) * 1000;
+  },
+});

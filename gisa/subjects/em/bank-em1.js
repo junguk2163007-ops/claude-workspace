@@ -1586,3 +1586,946 @@
     },
   });
 })(globalThis.GISA);
+
+// ── 자기회로 ──
+(function (G) {
+  'use strict';
+  const F = G.fmt;
+  const n = F.num;
+  const q = F.q;
+  const T = G.defineTemplate;
+  const PI = Math.PI;
+  const MU0 = 4 * PI * 1e-7;
+  const U = (u, d) => (v) => q(v, u, d);
+  const SC = (u) => (v) => F.qs(v, u);
+
+  T({
+    id: 'em1-mc-gap-flux',
+    concept: 'em-magcircuit',
+    gen(r) {
+      const N = r.pick([500, 1000, 1500, 2000]);
+      const I = r.pick([1, 2, 3, 5]);
+      const lc = r.pick([40, 50, 60, 80, 100]);
+      const lg = r.pick([0.5, 1, 1.5, 2]);
+      const mu = r.pick([500, 1000, 2000]);
+      const B = (MU0 * N * I) / (lc / 100 / mu + lg / 1000);
+      const lab = U('T', 4);
+      return {
+        params: { N, I, lc, lg, mu },
+        text: '철심 부분의 자로 길이 ' + q(lc, 'cm') + '(비투자율 ' + n(mu) + '), 공극 ' + q(lg, 'mm') + '인 자기회로에 코일을 ' + n(N) + '회 감고 ' + q(I, 'A') + '를 흘렸어. 공극의 자속밀도는 약 몇 T야? (단면적은 같고 누설·퍼짐은 무시)',
+        formula: 'B = μ₀·NI / (l철/μr + l공극)',
+        label: lab,
+        answer: B,
+        distractors: [
+          { v: (MU0 * N * I) / (lg / 1000), why: '철심의 자기저항을 무시했어.' },
+          { v: (MU0 * mu * N * I) / (lc / 100), why: '공극을 무시했어. 공극이 있으면 자속이 훨씬 줄어.' },
+          { v: (MU0 * N * I) / (lc / 100 + lg / 1000), why: '철심의 비투자율 μr을 나누지 않았어.' },
+          { v: (MU0 * N * I) / (lc / 100 / mu + lg / 100), why: '공극 mm를 m로 바꿀 때 틀렸어.' },
+          { v: (MU0 * N * I) / (lc / 100 + lg / 1000 / mu), why: '비투자율을 공극 쪽에 적용했어.' },
+        ],
+        conclusion: 'B = 4π×10⁻⁷ × ' + n(N * I) + ' / (' + n(lc / 100) + '/' + n(mu) + ' + ' + n(lg / 1000) + ') ≈ ' + lab(B),
+        steps: [
+          '자기저항은 직렬이라 더해: Rm = l철/(μ₀μrS) + l공극/(μ₀S).',
+          '자속 Φ = NI/Rm, B = Φ/S. S는 약분돼서 B = μ₀NI/(l철/μr + l공극).',
+          '철심의 "환산 길이" ' + n(lc / 100) + '/' + n(mu) + ' = ' + n(lc / 100 / mu, 6) + ' m, 공극 ' + n(lg / 1000) + ' m.',
+          'B ≈ ' + lab(B) + '.',
+        ],
+        check: '공극의 기자력 B·lg/μ₀ = ' + n((B * lg / 1000) / MU0, 1) + ' AT, 철심 ' + n((B * lc / 100) / (MU0 * mu), 1) + ' AT, 합 ≈ NI = ' + n(N * I) + '.',
+        traps: ['공극 1 mm의 자기저항이 철심 수십 cm와 맞먹을 수 있어.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-mc-gap-at',
+    concept: 'em-magcircuit',
+    gen(r) {
+      const B = r.pick([0.2, 0.4, 0.5, 0.8, 1, 1.2, 1.5]);
+      const lg = r.pick([0.5, 1, 2, 3, 5]);
+      const AT = (B * lg * 1e-3) / MU0;
+      const lab = U('AT', 1);
+      return {
+        params: { B, lg },
+        text: '공극 길이가 ' + q(lg, 'mm') + '인 전자석에서 공극의 자속밀도를 ' + q(B, 'T') + '로 만들려면, 공극 부분에만 필요한 기자력은 약 몇 AT야?',
+        formula: 'F공극 = H·lg = B·lg/μ₀',
+        label: lab,
+        answer: AT,
+        distractors: [
+          { v: AT * 1000, why: 'mm를 m로 바꾸지 않았어.' },
+          { v: (B * lg * 1e-2) / MU0, why: 'mm를 cm로 착각해서 10배가 됐어.' },
+          { v: B * lg * 1e-3 * MU0 * 1e12, why: 'μ₀를 곱했어. H = B/μ₀야.' },
+          { v: B / MU0, why: '공극 길이를 곱하지 않았어. 이건 H(AT/m)야.' },
+          { v: AT / (4 * PI), why: 'μ₀의 4π를 잘못 다뤘어.' },
+        ],
+        conclusion: 'F = ' + n(B) + ' × ' + n(lg / 1000) + ' / (4π×10⁻⁷) ≈ ' + lab(AT),
+        steps: ['공기 중에서는 H = B/μ₀ (공극은 μr = 1).', 'H = ' + n(B / MU0, 0) + ' AT/m.', 'F = H × lg = H × ' + n(lg / 1000) + ' ≈ ' + lab(AT) + '.'],
+        check: 'B = μ₀F/lg = ' + n((MU0 * AT) / (lg / 1000), 4) + ' T.',
+        traps: ['공극 기자력 ≈ 8×10⁵ × B × lg[m]로 외워 두면 검산이 빨라.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-mc-three-leg',
+    concept: 'em-magcircuit',
+    gen(r) {
+      const Rc = r.pick([1, 2, 3, 4]);
+      const Ro = r.pick([2, 4, 6, 8]);
+      const N = r.pick([200, 300, 500, 600, 1000]);
+      const I = r.pick([1, 2, 4, 5]);
+      const askOut = r.chance(0.6);
+      const total = (N * I) / ((Rc + Ro / 2) * 1e5);
+      const ans = (askOut ? total / 2 : total) * 1000;
+      const lab = U('mWb', 3);
+      return {
+        params: { Rc, Ro, N, I, mode: askOut ? 'out' : 'center' },
+        text: '세 다리 철심의 가운데 다리에 ' + n(N) + '회 코일을 감고 ' + q(I, 'A') + '를 흘려. 가운데 다리의 자기저항은 ' + Rc + '×10⁵ AT/Wb, 양쪽 바깥 다리(연결부 포함)는 각각 ' + Ro + '×10⁵ AT/Wb야. ' + (askOut ? '바깥 다리 한 곳' : '가운데 다리') + '의 자속은 약 몇 mWb야? (누설 무시)',
+        formula: 'Φ가운데 = NI / (R가운데 + R바깥/2)',
+        label: lab,
+        answer: ans,
+        distractors: [
+          { v: (((N * I) / ((Rc + Ro) * 1e5)) * 1000) / (askOut ? 2 : 1), why: '바깥 다리 둘의 병렬 합성(절반)을 하지 않았어.' },
+          { v: (((N * I) / ((Rc + 2 * Ro) * 1e5)) * 1000) / (askOut ? 2 : 1), why: '바깥 다리를 직렬로 더했어. 자속이 두 갈래로 나뉘니까 병렬이야.' },
+          { v: (askOut ? total : total / 2) * 1000, why: askOut ? '가운데 자속을 답했어. 바깥은 절반씩 나눠 가져.' : '바깥 다리의 자속을 답했어.' },
+          { v: ((N * I) / (Rc * 1e5)) * 1000, why: '바깥 다리의 자기저항을 빠뜨렸어.' },
+          { v: ((N * I) / ((Ro / 2) * 1e5)) * 1000, why: '가운데 다리의 자기저항을 빠뜨렸어.' },
+        ],
+        conclusion: 'Φ가운데 = ' + n(N * I) + ' / (' + Rc + ' + ' + Ro + '/2)×10⁵ = ' + n(total * 1000, 3) + ' mWb → 답 ' + lab(ans),
+        steps: ['전기회로로 바꾸면 전원(NI) - 가운데 저항 - 바깥 저항 두 개가 병렬이야.', '병렬 합성 = ' + Ro + '×10⁵/2 = ' + n(Ro / 2) + '×10⁵.', 'Φ = NI/(Rc + Ro/2) = ' + n(total * 1000, 3) + ' mWb' + (askOut ? ', 바깥 한 곳은 절반.' : '.'), '답: ' + lab(ans) + '.'],
+        check: '바깥 두 자속의 합 = 가운데 자속.',
+        traps: ['대칭이면 자속이 반씩 갈라져.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-mc-pull',
+    concept: 'em-magcircuit',
+    gen(r) {
+      const B = r.pick([0.5, 0.8, 1, 1.2, 1.5]);
+      const S = r.pick([10, 20, 25, 50, 100]);
+      const two = r.chance(0.5);
+      const Fv = ((B * B) / (2 * MU0)) * S * 1e-4 * (two ? 2 : 1);
+      const lab = U('N', 1);
+      return {
+        params: { B, S, poles: two ? 2 : 1 },
+        text: (two ? 'U자형 전자석의 두 자극면이 모두 철편에 붙어 있어. 자극면 하나의' : '막대 전자석의 자극면 한 곳이 철편을 당겨. 자극면의') + ' 넓이는 ' + q(S, 'cm²') + ', 공극 자속밀도는 ' + q(B, 'T') + '야. 철편을 당기는 전체 힘은 약 몇 N이야?',
+        formula: 'F = B²·S / (2μ₀) (자극면마다)',
+        label: lab,
+        answer: Fv,
+        distractors: [
+          { v: two ? Fv / 2 : Fv * 2, why: two ? '자극면이 두 곳인데 한 곳만 계산했어.' : '자극면이 한 곳인데 두 배 했어.' },
+          { v: Fv * 2, why: '½을 빠뜨렸어. 단위 면적당 힘은 B²/(2μ₀).' },
+          { v: (B / (2 * MU0)) * S * 1e-4 * (two ? 2 : 1), why: 'B를 제곱하지 않았어.' },
+          { v: Fv * 100, why: 'cm²를 m²로 바꿀 때 틀렸어(10⁻⁴).' },
+          { v: Fv / 2, why: '2로 한 번 더 나눴어.' },
+          { v: Fv * 4, why: '2배를 두 번 했어.' },
+        ],
+        conclusion: 'F = ' + (two ? '2 × ' : '') + n(B) + '² × ' + S + '×10⁻⁴ / (2 × 4π×10⁻⁷) ≈ ' + lab(Fv),
+        steps: ['자극면 1 m²당 흡인력은 f = B²/(2μ₀) [N/m²] (자계 에너지 밀도와 같은 값).', '면적: ' + S + ' cm² = ' + S + '×10⁻⁴ m².', two ? '자극면이 두 곳이라 2배.' : '자극면 하나라 그대로.', 'F ≈ ' + lab(Fv) + '.'],
+        check: '자속밀도가 2배면 힘은 4배.',
+        traps: ['문제에서 자극면이 몇 개인지 먼저 확인해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-mc-current-gap',
+    concept: 'em-magcircuit',
+    gen(r) {
+      const N = r.pick([500, 1000, 2000]);
+      const B = r.pick([0.4, 0.5, 0.8, 1]);
+      const lc = r.pick([30, 40, 50, 60]);
+      const lg = r.pick([0.5, 1, 2]);
+      const mu = r.pick([500, 1000, 2000]);
+      const I = (B * (lc / 100 / mu + lg / 1000)) / (MU0 * N);
+      const lab = U('A', 3);
+      return {
+        params: { N, B, lc, lg, mu },
+        text: '자로 길이 ' + q(lc, 'cm') + '(비투자율 ' + n(mu) + ')의 철심에 공극 ' + q(lg, 'mm') + '가 있어. 코일이 ' + n(N) + '회일 때 공극에 ' + q(B, 'T') + '의 자속밀도를 만들려면 전류는 약 몇 A야? (누설 무시)',
+        formula: 'NI = B·(l철/μr + l공극)/μ₀',
+        label: lab,
+        answer: I,
+        distractors: [
+          { v: (B * (lg / 1000)) / (MU0 * N), why: '공극 기자력만 계산하고 철심 몫을 빠뜨렸어.' },
+          { v: (B * (lc / 100 / mu)) / (MU0 * N), why: '철심 기자력만 계산하고 공극 몫을 빠뜨렸어.' },
+          { v: (B * (lc / 100 + lg / 1000)) / (MU0 * N), why: '철심의 비투자율을 나누지 않았어.' },
+          { v: I * N, why: '감은 수 N으로 나누지 않았어. 이건 기자력(AT)이야.' },
+          { v: I / 2, why: '절반으로 나눌 이유가 없어.' },
+        ],
+        conclusion: 'I = ' + n(B) + ' × (' + n(lc / 100) + '/' + n(mu) + ' + ' + n(lg / 1000) + ') / (4π×10⁻⁷ × ' + n(N) + ') ≈ ' + lab(I),
+        steps: ['필요한 기자력 = 철심 몫 + 공극 몫.', '철심 H = B/(μ₀μr), 공극 H = B/μ₀.', 'NI = B/μ₀ × (' + n(lc / 100 / mu, 6) + ' + ' + n(lg / 1000) + ') = ' + n(I * N, 1) + ' AT.', 'I = NI/N ≈ ' + lab(I) + '.'],
+        check: '구한 전류를 다시 넣으면 B = μ₀NI/(l/μr + lg) = ' + n(B) + ' T.',
+        traps: ['기자력(AT)과 전류(A)를 혼동하지 마.'],
+      };
+    },
+  });
+})(globalThis.GISA);
+
+// ── 유전체 ──
+(function (G) {
+  'use strict';
+  const F = G.fmt;
+  const n = F.num;
+  const q = F.q;
+  const T = G.defineTemplate;
+  const PI = Math.PI;
+  const EPS0 = 8.855e-12;
+  const U = (u, d) => (v) => q(v, u, d);
+  const SC = (u) => (v) => F.qs(v, u);
+  const times = (v) => F.ratio(v) + '배';
+  const rad = (d) => (d * PI) / 180;
+
+  T({
+    id: 'em1-di-side',
+    concept: 'dielectric',
+    gen(r) {
+      const e1 = r.pick([2, 3, 4, 5, 6]);
+      const e2 = r.pick([1, 2, 8, 10]);
+      if (e1 === e2) return null;
+      const f = r.pick([0.25, 0.5, 0.75, 0.2, 0.4, 0.6]);
+      const C0 = r.pick([1, 2, 4, 5, 10]);
+      const C = C0 * (e1 * f + e2 * (1 - f));
+      const lab = U('μF', 3);
+      return {
+        params: { e1, e2, f, C0 },
+        text: '공기(비유전율 1)일 때 ' + q(C0, 'μF') + '인 평행판 콘덴서가 있어. 극판 면적의 ' + n(f * 100) + '%는 비유전율 ' + e1 + '인 유전체로, 나머지는 비유전율 ' + e2 + '인 ' + (e2 === 1 ? '공기' : '유전체') + '로 판 사이 간격 전체를 채웠어(나란히 배치). 정전용량은?',
+        formula: 'C = C₀·(εr₁·S₁/S + εr₂·S₂/S) (병렬)',
+        label: lab,
+        answer: C,
+        distractors: [
+          { v: C0 / (f / e1 + (1 - f) / e2), why: '직렬로 계산했어. 면적을 나눠 채우면 두 콘덴서가 병렬이야.' },
+          { v: C0 * (e1 * (1 - f) + e2 * f), why: '면적 비율을 서로 바꿨어.' },
+          { v: (C0 * (e1 + e2)) / 2, why: '비율을 무시하고 평균 냈어.' },
+          { v: C0 * (e1 + e2), why: '면적 비율을 곱하지 않았어.' },
+          { v: C0 * e1 * f, why: '한쪽 부분의 용량만 구했어.' },
+        ],
+        conclusion: 'C = ' + n(C0) + ' × (' + e1 + '×' + n(f) + ' + ' + e2 + '×' + n(1 - f) + ') = ' + lab(C),
+        steps: ['극판 면적을 나눠서 채우면 같은 전압이 걸리는 두 콘덴서가 나란히(병렬) 있는 것과 같아.', 'C₁ = ' + e1 + ' × ' + n(f) + ' × C₀ = ' + n(C0 * e1 * f, 3) + ' μF, C₂ = ' + e2 + ' × ' + n(1 - f) + ' × C₀ = ' + n(C0 * e2 * (1 - f), 3) + ' μF.', '합: ' + lab(C) + '.'],
+        check: 'εr 두 값이 같다면 C = εrC₀이 돼야 해.',
+        traps: ['층을 겹치면 직렬, 옆으로 나누면 병렬.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-di-layer-volt',
+    concept: 'dielectric',
+    gen(r) {
+      const d1 = r.pick([1, 2, 3, 4]);
+      const d2 = r.pick([1, 2, 3, 4]);
+      const e1 = r.pick([2, 3, 4, 5, 6]);
+      const e2 = r.pick([1, 2, 4, 8]);
+      if (e1 === e2) return null;
+      const V = r.pick([100, 200, 500, 1000, 2000]);
+      const V1 = (V * (d1 / e1)) / (d1 / e1 + d2 / e2);
+      const lab = U('V', 2);
+      return {
+        params: { d1, d2, e1, e2, V },
+        text: '평행판 콘덴서 안에 두께 ' + q(d1, 'mm') + '(비유전율 ' + e1 + ')와 두께 ' + q(d2, 'mm') + '(비유전율 ' + e2 + ')의 유전체가 극판과 평행하게 겹쳐 있어. 전체에 ' + q(V, 'V') + '를 걸면 비유전율 ' + e1 + '인 층에 걸리는 전압은?',
+        formula: 'V₁ = V × (d₁/εr₁) / (d₁/εr₁ + d₂/εr₂)',
+        label: lab,
+        answer: V1,
+        distractors: [
+          { v: V - V1, why: '다른 층의 전압이야.' },
+          { v: (V * d1) / (d1 + d2), why: '두께 비로만 나눴어. 유전율이 다르면 전계가 다르다는 걸 반영해야 해.' },
+          { v: (V * d1 * e1) / (d1 * e1 + d2 * e2), why: 'εr을 곱했어. 유전율이 큰 층일수록 전압이 작게 걸려.' },
+          { v: (V * e1) / (e1 + e2), why: '두께를 빼고 유전율 비만 썼어(방향도 반대).' },
+          { v: (V * e2) / (e1 + e2), why: '두께를 빠뜨렸어.' },
+          { v: V / 2, why: '반씩 나뉜다고 봤어.' },
+        ],
+        conclusion: 'V₁ = ' + n(V) + ' × (' + d1 + '/' + e1 + ') / (' + d1 + '/' + e1 + ' + ' + d2 + '/' + e2 + ') = ' + lab(V1),
+        steps: ['겹친 층은 직렬이라 전속밀도 D가 같아. E = D/(ε₀εr)이라 εr이 큰 층은 전계가 약해.', '층 전압 V = E × 두께 ∝ d/εr.', 'd₁/εr₁ = ' + n(d1 / e1, 4) + ', d₂/εr₂ = ' + n(d2 / e2, 4) + '.', 'V₁ = ' + lab(V1) + '.'],
+        check: 'V₂ = ' + n(V - V1, 2) + ' V, 합 = ' + n(V) + ' V.',
+        traps: ['직렬 콘덴서는 용량이 작은 쪽에 전압이 많이 걸려.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-di-layer-break',
+    concept: 'dielectric',
+    gen(r) {
+      const d1 = r.pick([1, 2, 3, 4]);
+      const d2 = r.pick([1, 2, 3, 5]);
+      const e1 = r.pick([2, 3, 4, 5]);
+      const e2 = r.pick([2, 4, 6, 8]);
+      if (e1 === e2) return null;
+      const E1 = r.pick([10, 20, 30]);
+      const E2 = r.pick([10, 15, 25, 40]);
+      if (Math.abs(e1 * E1 - e2 * E2) < 0.1 * e1 * E1) return null;
+      const Dm = Math.min(e1 * E1, e2 * E2);
+      const Vm = Dm * (d1 / e1 + d2 / e2);
+      const lab = U('kV', 2);
+      return {
+        params: { d1, d2, e1, e2, E1, E2 },
+        text: '평행판 사이에 A층(두께 ' + q(d1, 'mm') + ', 비유전율 ' + e1 + ', 절연내력 ' + q(E1, 'kV/mm') + ')과 B층(두께 ' + q(d2, 'mm') + ', 비유전율 ' + e2 + ', 절연내력 ' + q(E2, 'kV/mm') + ')이 겹쳐 있어. 어느 층도 절연파괴되지 않게 걸 수 있는 최대 전압은?',
+        formula: 'D가 같음: D최대 = min(εr₁E₁, εr₂E₂), V = D × (d₁/εr₁ + d₂/εr₂)',
+        label: lab,
+        answer: Vm,
+        distractors: [
+          { v: E1 * d1 + E2 * d2, why: '두 층의 내압을 그냥 더했어. 전속밀도가 같아서 두 층이 동시에 한계에 닿지 않아.' },
+          { v: Math.max(e1 * E1, e2 * E2) * (d1 / e1 + d2 / e2), why: '더 큰 εE를 기준으로 했어. 먼저 파괴되는 쪽은 εr·E가 작은 층이야.' },
+          { v: Math.min(E1, E2) * (d1 + d2), why: '전계가 두 층에서 같다고 봤어. 유전율이 다르면 전계가 달라.' },
+          { v: Math.min(E1 * d1, E2 * d2), why: '한 층의 내압만 답했어.' },
+          { v: Vm / 2, why: '계산이 절반이야.' },
+        ],
+        conclusion: 'D한계 = min(' + e1 + '×' + E1 + ', ' + e2 + '×' + E2 + ') = ' + Dm + ' → V = ' + Dm + ' × (' + d1 + '/' + e1 + ' + ' + d2 + '/' + e2 + ') = ' + lab(Vm),
+        steps: ['겹친 층은 D = ε₀εrE가 같아. 그래서 각 층의 εr × 절연내력이 "버틸 수 있는 D"(ε₀는 생략)야.', 'A: ' + e1 * E1 + ', B: ' + e2 * E2 + ' → 작은 쪽 ' + Dm + '이 한계.', '그때 A의 전계 ' + n(Dm / e1, 3) + ', B의 전계 ' + n(Dm / e2, 3) + ' kV/mm.', 'V = 전계 × 두께의 합 = ' + lab(Vm) + '.'],
+        check: n(Dm / e1, 3) + '×' + d1 + ' + ' + n(Dm / e2, 3) + '×' + d2 + ' = ' + n(Vm, 2) + ' kV.',
+        traps: ['먼저 깨지는 층은 "εr × 절연내력"이 작은 층이야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-di-insert-const',
+    concept: 'dielectric',
+    noCalc: true,
+    gen(r) {
+      const er = r.pick([2, 3, 4, 5, 8]);
+      const keepV = r.chance(0.5);
+      const names = ['정전용량', '극판의 전하량', '극판 사이 전압', '극판 사이 전계', '저장 에너지'];
+      const i = r.int(0, 4);
+      const table = keepV ? [er, er, 1, 1, er] : [er, 1, 1 / er, 1 / er, 1 / er];
+      const ans = table[i];
+      const pool = [er, 1, 1 / er, er * er, 1 / (er * er)];
+      return {
+        params: { er, keepV, i },
+        text: '공기 평행판 콘덴서를 ' + (keepV ? '전원에 연결한 채로' : '충전한 뒤 전원을 떼고') + ' 극판 사이를 비유전율 ' + er + '인 유전체로 가득 채웠어. ' + names[i] + '은(는) 채우기 전의 몇 배가 될까?',
+        formula: keepV ? '전압 일정: C, Q, W는 εr배, V·E는 그대로' : '전하 일정: C는 εr배, V·E·W는 1/εr배, Q 그대로',
+        label: times,
+        answer: ans,
+        distractors: pool.filter((v) => Math.abs(v - ans) > 1e-9).map((v) => ({ v, why: v === 1 ? '변하지 않는 건 ' + (keepV ? '전압과 전계' : '전하량') + '뿐이야.' : v === er ? (keepV ? '전압 일정에서 εr배인 값은 C, Q, W야.' : '전원을 뗐으면 εr배가 되는 건 정전용량뿐이야.') : v === 1 / er ? (keepV ? '전원이 연결돼 있으면 전압·전계는 안 줄어.' : '전하가 일정할 때 1/εr배가 되는 건 전압·전계·에너지야.') : 'εr이 두 번 곱해지는 값은 없어.' })),
+        conclusion: (keepV ? '전압 일정' : '전하 일정') + ' → ' + names[i] + ' ' + times(ans),
+        steps: ['먼저 무엇이 고정인지 정해: ' + (keepV ? '전원 연결 → 전압 V 고정.' : '전원 분리 → 전하 Q 고정.'), '정전용량은 어느 쪽이든 C = εr·C₀.', 'Q = CV, W = ½CV² = Q²/(2C), E = V/d에 넣으면 ' + names[i] + '은(는) ' + times(ans) + '.'],
+        check: keepV ? '전원이 전하를 더 보내 줘서 Q가 늘어.' : '전원이 없으니 유전체가 분극해 전계를 줄여.',
+        traps: ['"전원 연결" = V 일정, "전원 분리" = Q 일정.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-di-refract-mag',
+    concept: 'dielectric',
+    gen(r) {
+      const th = r.pick([30, 45, 60]);
+      const e1 = r.pick([1, 2, 3, 4, 6]);
+      const e2 = r.pick([1, 2, 4, 6, 8]);
+      if (e1 === e2) return null;
+      const E1 = r.pick([100, 200, 300, 500]);
+      const Et = E1 * Math.sin(rad(th));
+      const En = (e1 / e2) * E1 * Math.cos(rad(th));
+      const E2 = Math.hypot(Et, En);
+      const lab = U('V/m', 1);
+      return {
+        params: { th, e1, e2, E1 },
+        text: '비유전율 ' + e1 + '인 유전체 안의 전계 ' + q(E1, 'V/m') + '가 경계면의 법선과 ' + th + '°를 이루며 비유전율 ' + e2 + '인 유전체로 들어가(경계에 진전하 없음). 두 번째 유전체의 전계의 세기는 약 몇 V/m야?',
+        formula: 'E₂t = E₁t, ε₂E₂n = ε₁E₁n → E₂ = E₁·√(sin²θ + (ε₁/ε₂·cosθ)²)',
+        label: lab,
+        answer: E2,
+        distractors: [
+          { v: (e1 * E1) / e2, why: '전계 전체를 유전율에 반비례로 바꿨어. 접선 성분은 그대로야.' },
+          { v: Math.hypot(Et, (e2 / e1) * E1 * Math.cos(rad(th))), why: '법선 성분의 유전율 비를 거꾸로 썼어.' },
+          { v: Math.hypot((e1 / e2) * Et, E1 * Math.cos(rad(th))), why: '접선·법선 조건을 서로 바꿨어.' },
+          { v: E1, why: '전계가 변하지 않는다고 봤어.' },
+          { v: Math.hypot((e1 / e2) * Et, (e1 / e2) * En), why: '비율을 두 번 적용했어.' },
+        ],
+        conclusion: 'E₂t = ' + n(Et, 1) + ', E₂n = ' + n(En, 1) + ' → E₂ ≈ ' + lab(E2),
+        steps: ['전계를 경계면에 나란한 성분(접선)과 수직 성분(법선)으로 나눠: E₁t = E₁ sinθ = ' + n(Et, 1) + ', E₁n = E₁ cosθ = ' + n(E1 * Math.cos(rad(th)), 1) + '.', '접선은 그대로: E₂t = E₁t.', '법선은 D가 연속: E₂n = (ε₁/ε₂)E₁n = ' + n(En, 1) + '.', 'E₂ = √(E₂t² + E₂n²) ≈ ' + lab(E2) + '.'],
+        check: 'ε₂ ' + (e2 > e1 ? '> ε₁이라 전계가 약해져야' : '< ε₁이라 전계가 강해져야') + ' 해: ' + n(E1) + ' → ' + n(E2, 1) + '.',
+        traps: ['각도가 법선 기준이면 접선 성분은 sin.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-di-boundary-force',
+    concept: 'dielectric',
+    gen(r) {
+      const normal = r.chance(0.5);
+      const e1 = r.pick([1, 2, 3]);
+      const e2 = r.pick([4, 5, 6, 8]);
+      let ans, text, concl, steps, dis, formula;
+      const lab = SC('N/m²');
+      if (normal) {
+        const D = r.pick([1, 2, 3, 4, 5]);
+        const d = D * 1e-6;
+        ans = ((d * d) / (2 * EPS0)) * (1 / e1 - 1 / e2);
+        text = '비유전율 ' + e1 + '과 ' + e2 + '인 두 유전체의 경계면에 전속밀도 ' + D + '×10⁻⁶ C/m²의 전기력선이 수직으로 지나가. 경계면 1 m²에 작용하는 힘은 약 얼마야? (ε₀ = 8.855×10⁻¹²)';
+        formula = 'f = (D²/2)(1/ε₁ − 1/ε₂)';
+        dis = [
+          { v: ((d * d) / (2 * EPS0)) * (1 / e1 + 1 / e2), why: '두 항을 더했어. 양쪽 응력의 "차"야.' },
+          { v: ((d * d) / EPS0) * (1 / e1 - 1 / e2), why: '½을 빠뜨렸어.' },
+          { v: ((d * d) / 2) * (1 / e1 - 1 / e2), why: 'ε = ε₀εr에서 ε₀를 빠뜨렸어.' },
+          { v: (d * d) / (2 * EPS0 * e1), why: '한쪽 매질의 응력만 구했어.' },
+          { v: (d * d) / (2 * EPS0 * (e2 - e1)), why: '1/ε₁ − 1/ε₂를 1/(ε₂ − ε₁)로 착각했어.' },
+        ];
+        concl = 'f = (' + D + '×10⁻⁶)²/(2×8.855×10⁻¹²) × (1/' + e1 + ' − 1/' + e2 + ') ≈ ' + lab(ans);
+        steps = ['수직으로 들어가면 D가 양쪽에서 같아.', '각 매질의 맥스웰 응력은 D²/(2ε). 유전율이 작은 쪽이 더 커.', '차이: (D²/2ε₀)(1/εr₁ − 1/εr₂) ≈ ' + lab(ans) + '. 방향은 유전율이 큰 쪽에서 작은 쪽.'];
+        return { params: { normal, e1, e2, D }, text, formula, label: lab, answer: ans, distractors: dis, conclusion: concl, steps, check: 'ε₁ = ε₂면 힘이 0.', traps: ['힘은 항상 유전율이 큰 쪽 → 작은 쪽.'] };
+      }
+      const E = r.pick([1, 2, 3, 4, 5]);
+      const e = E * 1e5;
+      ans = 0.5 * EPS0 * (e2 - e1) * e * e;
+      text = '비유전율 ' + e1 + '과 ' + e2 + '인 두 유전체의 경계면에 나란한(접선) 방향으로 전계 ' + E + '×10⁵ V/m가 걸려 있어. 경계면 1 m²에 작용하는 힘은 약 얼마야? (ε₀ = 8.855×10⁻¹²)';
+      formula = 'f = ½(ε₂ − ε₁)E²';
+      dis = [
+        { v: 0.5 * EPS0 * (e2 + e1) * e * e, why: '응력의 차가 아니라 합을 썼어.' },
+        { v: EPS0 * (e2 - e1) * e * e, why: '½을 빠뜨렸어.' },
+        { v: 0.5 * EPS0 * e2 * e * e, why: '한쪽 매질의 응력만 구했어.' },
+        { v: 0.5 * (e2 - e1) * e * e, why: 'ε = ε₀εr에서 ε₀를 빠뜨렸어.' },
+        { v: 0.5 * EPS0 * (e2 - e1) * e, why: 'E를 제곱하지 않았어.' },
+      ];
+      concl = 'f = ½ × 8.855×10⁻¹² × (' + e2 + ' − ' + e1 + ') × (' + E + '×10⁵)² ≈ ' + lab(ans);
+      steps = ['경계와 나란하면 E가 양쪽에서 같아.', '각 매질의 응력은 ½εE²(수직으로 누르는 압력).', '차이: ½ε₀(εr₂ − εr₁)E² ≈ ' + lab(ans) + '. 유전율 큰 쪽에서 작은 쪽으로 밀어.'];
+      return { params: { normal, e1, e2, E }, text, formula, label: lab, answer: ans, distractors: dis, conclusion: concl, steps, check: 'ε₁ = ε₂면 힘이 0.', traps: ['수직 입사는 D 기준, 접선은 E 기준.'] };
+    },
+  });
+
+  T({
+    id: 'em1-di-energy-density',
+    concept: 'dielectric',
+    gen(r) {
+      const er = r.pick([2, 3, 4, 5, 6]);
+      const V = r.pick([100, 200, 500, 1000]);
+      const d = r.pick([1, 2, 4, 5]);
+      const vol = r.pick([50, 100, 200, 500]);
+      const E = V / (d / 1000);
+      const W = 0.5 * EPS0 * er * E * E * vol * 1e-6 * 1e6;
+      const lab = U('μJ', 2);
+      return {
+        params: { er, V, d, vol },
+        text: '간격 ' + q(d, 'mm') + '인 평행판 사이를 비유전율 ' + er + '인 유전체로 채우고 ' + q(V, 'V') + '를 걸었어. 유전체 부피가 ' + q(vol, 'cm³') + '일 때 유전체에 저장된 에너지는 약 몇 μJ야? (ε₀ = 8.855×10⁻¹²)',
+        formula: 'W = ½·ε₀εr·E² × 부피, E = V/d',
+        label: lab,
+        answer: W,
+        distractors: [
+          { v: W / er, why: '비유전율을 빠뜨렸어.' },
+          { v: W * 2, why: '½을 빠뜨렸어.' },
+          { v: W / E, why: 'E를 제곱하지 않았어.' },
+          { v: W * 100, why: 'cm³를 m³로 바꿀 때 틀렸어(10⁻⁶).' },
+          { v: W / 1e6, why: 'mm를 m로 바꾸지 않았어.' },
+        ],
+        conclusion: 'E = ' + n(E) + ' V/m → W = ½ × 8.855×10⁻¹² × ' + er + ' × ' + n(E) + '² × ' + vol + '×10⁻⁶ ≈ ' + lab(W),
+        steps: ['E = V/d = ' + V + ' / ' + n(d / 1000) + ' = ' + n(E) + ' V/m.', '1 m³당 에너지 w = ½ε₀εrE² = ' + n(0.5 * EPS0 * er * E * E, 4) + ' J/m³.', '부피 ' + vol + ' cm³ = ' + vol + '×10⁻⁶ m³를 곱해 ' + lab(W) + '.'],
+        check: '극판 면적 S = 부피/d라서 ½CV²로 계산해도 같아.',
+        traps: ['cm³ → m³는 10⁻⁶.'],
+      };
+    },
+  });
+})(globalThis.GISA);
+
+// ── 콘덴서·쿨롱 ──
+(function (G) {
+  'use strict';
+  const F = G.fmt;
+  const n = F.num;
+  const q = F.q;
+  const T = G.defineTemplate;
+  const U = (u, d) => (v) => q(v, u, d);
+  const times = (v) => F.ratio(v) + '배';
+
+  T({
+    id: 'em1-cap-series-v',
+    concept: 'em-capacitor',
+    gen(r) {
+      const C1 = r.pick([1, 2, 3, 4, 5, 6]);
+      const C2 = r.pick([1, 2, 3, 4, 6, 8, 12]);
+      if (C1 === C2) return null;
+      const V = r.pick([30, 60, 90, 100, 120, 180, 240]);
+      const V1 = (V * C2) / (C1 + C2);
+      const lab = U('V', 2);
+      return {
+        params: { C1, C2, V },
+        text: q(C1, 'μF') + '(C₁)과 ' + q(C2, 'μF') + '(C₂)의 콘덴서를 직렬로 이어 ' + q(V, 'V') + '를 걸었어. C₁ 양단의 전압은?',
+        formula: 'V₁ = V × C₂/(C₁ + C₂)',
+        label: lab,
+        answer: V1,
+        distractors: [
+          { v: (V * C1) / (C1 + C2), why: '저항 분배처럼 자기 용량에 비례시켰어. 콘덴서는 용량에 반비례해서 나눠.' },
+          { v: V, why: '직렬이면 전압이 나뉘어.' },
+          { v: V / 2, why: '용량이 다르면 반반이 아니야.' },
+          { v: (V * C1 * C2) / (C1 + C2), why: '이건 전하량 Q(μC)야. Q를 C₁로 나눠야 V₁.' },
+          { v: (V * C2) / C1, why: '합 C₁ + C₂가 아니라 C₁로 나눴어.' },
+        ],
+        conclusion: 'V₁ = ' + V + ' × ' + C2 + '/(' + C1 + ' + ' + C2 + ') = ' + lab(V1),
+        steps: ['직렬 콘덴서는 전하 Q가 같아.', 'Q = C합성 × V = ' + n((C1 * C2) / (C1 + C2), 4) + ' μF × ' + V + ' V = ' + n((C1 * C2 * V) / (C1 + C2), 3) + ' μC.', 'V₁ = Q/C₁ = ' + lab(V1) + '.'],
+        check: 'V₂ = ' + n(V - V1, 2) + ' V, 합 = ' + V + ' V.',
+        traps: ['용량이 작은 콘덴서에 전압이 더 많이 걸려.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cap-join-loss',
+    concept: 'em-capacitor',
+    gen(r) {
+      const C1 = r.pick([2, 3, 4, 6, 10]);
+      const C2 = r.pick([1, 2, 4, 6, 8, 12]);
+      const V1 = r.pick([100, 200, 300, 400]);
+      const V2 = r.pick([0, 0, 50, 100]);
+      if (V1 === V2) return null;
+      const loss = (0.5 * C1 * C2 * (V1 - V2) ** 2) / (C1 + C2) / 1000;
+      const Wi = (0.5 * (C1 * V1 * V1 + C2 * V2 * V2)) / 1000;
+      const lab = U('mJ', 3);
+      return {
+        params: { C1, C2, V1, V2 },
+        text: q(C1, 'μF') + ' 콘덴서를 ' + q(V1, 'V') + '로, ' + q(C2, 'μF') + ' 콘덴서를 ' + (V2 === 0 ? '충전하지 않은 채로' : q(V2, 'V') + '로 (같은 극성)') + ' 준비해. 둘을 같은 극끼리 병렬로 이으면 연결 과정에서 없어지는 에너지는?',
+        formula: 'ΔW = C₁C₂(V₁ − V₂)² / (2(C₁ + C₂))',
+        label: lab,
+        answer: loss,
+        distractors: [
+          { v: Wi, why: '처음 에너지 전체야. 대부분은 남아 있어.' },
+          { v: Wi - loss, why: '연결 후 "남은" 에너지야. 문제는 없어진 양.' },
+          { v: (0.5 * C1 * C2 * (V1 + V2) ** 2) / (C1 + C2) / 1000, why: '전압 차가 아니라 합을 썼어. 같은 극끼리면 차이야.' },
+          { v: (0.5 * (C1 + C2) * (V1 - V2) ** 2) / 1000, why: '용량의 곱/합 대신 합을 썼어.' },
+          { v: loss * 2, why: '½을 빠뜨렸어.' },
+        ],
+        conclusion: 'ΔW = ' + C1 + '×' + C2 + '×(' + V1 + ' − ' + V2 + ')² / (2×' + (C1 + C2) + ') μJ = ' + lab(loss),
+        steps: ['연결하면 전하는 보존되고 전압이 하나로 같아져: V = (C₁V₁ + C₂V₂)/(C₁ + C₂) = ' + n((C1 * V1 + C2 * V2) / (C1 + C2), 3) + ' V.', '처음 에너지 = ' + n(Wi, 3) + ' mJ, 나중 = ' + n(Wi - loss, 3) + ' mJ.', '차이 = ' + lab(loss) + '. 저항 열과 방전 불꽃으로 빠져.'],
+        check: 'V₁ = V₂이면 전하가 이동하지 않아 손실 0.',
+        traps: ['전하는 보존돼도 에너지는 보존되지 않아.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cap-gap-change',
+    concept: 'em-capacitor',
+    noCalc: true,
+    gen(r) {
+      const k = r.pick([2, 3, 4]);
+      const keepV = r.chance(0.5);
+      const names = ['극판의 전하량', '극판 사이 전계', '저장 에너지', '극판이 서로 당기는 힘'];
+      const i = r.int(0, 3);
+      const table = keepV ? [1 / k, 1 / k, 1 / k, 1 / (k * k)] : [1, 1, k, 1];
+      const ans = table[i];
+      const pool = [1, k, 1 / k, k * k, 1 / (k * k)];
+      return {
+        params: { k, keepV, i },
+        text: '평행판 콘덴서를 ' + (keepV ? '전원에 연결한 채로' : '충전한 뒤 전원을 떼고') + ' 극판 간격만 ' + k + '배로 벌렸어. ' + names[i] + '은(는) 처음의 몇 배가 될까? (가장자리 효과 무시)',
+        formula: keepV ? 'V 일정: Q·E·W ∝ 1/d, F ∝ 1/d²' : 'Q 일정: E·F 불변, V·W ∝ d',
+        label: times,
+        answer: ans,
+        distractors: pool.filter((v) => Math.abs(v - ans) > 1e-9).map((v) => ({ v, why: (keepV ? '전압이 일정하면 E = V/d가 바뀌어.' : '전하가 일정하면 전계 E = σ/ε₀는 간격과 무관해.') + ' 이 값의 d 의존을 다시 확인해.' })),
+        conclusion: (keepV ? '전압 일정' : '전하 일정') + ' → ' + names[i] + ' ' + times(ans),
+        steps: ['C = ε₀S/d라서 간격 ' + k + '배면 용량은 1/' + k + '배.', keepV ? '전압 고정: Q = CV, E = V/d, W = ½CV², F = ½ε₀SE².' : '전하 고정: E = Q/(ε₀S) 일정, W = Q²/(2C), F = Q²/(2ε₀S).', names[i] + ': ' + times(ans) + '.'],
+        check: keepV ? '간격을 벌리면 전하가 전원으로 되돌아가.' : '간격을 벌릴 때 당기는 힘에 맞서 일을 해서 에너지가 늘어.',
+        traps: ['V 일정인지 Q 일정인지가 답을 가른다.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cap-ladder',
+    concept: 'em-capacitor',
+    gen(r) {
+      const C1 = r.pick([2, 3, 4, 6, 10, 12]);
+      const C2 = r.pick([1, 2, 3, 4, 5]);
+      const C3 = r.pick([1, 2, 3, 5, 8]);
+      const C = (C1 * (C2 + C3)) / (C1 + C2 + C3);
+      const lab = U('μF', 3);
+      return {
+        params: { C1, C2, C3 },
+        text: q(C2, 'μF') + '과 ' + q(C3, 'μF') + '의 콘덴서를 병렬로 묶고, 그 묶음에 ' + q(C1, 'μF') + ' 콘덴서를 직렬로 이었어. 전체 합성 정전용량은 약 몇 μF야?',
+        formula: '병렬 C₂ + C₃ → 직렬 C₁(C₂+C₃)/(C₁+C₂+C₃)',
+        label: lab,
+        answer: C,
+        distractors: [
+          { v: C1 + (C2 * C3) / (C2 + C3), why: '저항 규칙으로 풀었어. 콘덴서는 병렬이 덧셈, 직렬이 곱/합.' },
+          { v: C1 + C2 + C3, why: '전부 병렬로 더했어.' },
+          { v: 1 / (1 / C1 + 1 / C2 + 1 / C3), why: '셋 모두 직렬로 봤어.' },
+          { v: C2 + C3, why: '병렬 묶음만 구하고 직렬을 빠뜨렸어.' },
+          { v: (C1 * (C2 + C3)) / (C2 + C3 - C1 || 99), why: '분모 부호가 틀렸어.' },
+        ],
+        conclusion: 'C = ' + C1 + ' × (' + C2 + ' + ' + C3 + ') / (' + C1 + ' + ' + C2 + ' + ' + C3 + ') = ' + lab(C),
+        steps: ['병렬 묶음 먼저: C₂ + C₃ = ' + (C2 + C3) + ' μF.', '이것과 C₁이 직렬: 곱 나누기 합.', n(C1 * (C2 + C3)) + ' ÷ ' + (C1 + C2 + C3) + ' = ' + lab(C) + '.'],
+        check: '직렬 결과는 C₁과 (C₂+C₃) 중 작은 것보다도 작아야 해.',
+        traps: ['콘덴서 합성은 저항과 반대.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cb-touch',
+    concept: 'em-coulomb',
+    gen(r) {
+      const Q1 = r.pick([2, 4, 6, 8, 9, 12]);
+      const Q2 = r.pick([1, 2, 3, 4, 6]);
+      const neg = r.chance(0.5);
+      const s = neg ? -Q2 : Q2;
+      if (Q1 === Q2) return null;
+      const ans = ((Q1 + s) / 2) ** 2 / (Q1 * Q2);
+      const lab = (v) => n(v, 4) + '배';
+      return {
+        params: { Q1, Q2: s },
+        text: '크기와 모양이 똑같은 두 금속구에 각각 +' + q(Q1, 'μC') + ', ' + (neg ? '−' : '+') + q(Q2, 'μC') + '의 전하를 주고 거리 r만큼 떼어 놓았더니 힘이 F였어. 두 구를 잠깐 접촉시킨 뒤 다시 같은 거리 r에 두면 힘의 크기는 F의 몇 배야?',
+        formula: '접촉 후 각 전하 = (Q₁ + Q₂)/2,  F ∝ |Q₁Q₂|',
+        label: lab,
+        answer: ans,
+        distractors: [
+          { v: ((Math.abs(Q1) + Math.abs(s)) / 2) ** 2 / (Q1 * Q2), why: '부호를 무시하고 크기를 더해 나눴어. 반대 부호는 서로 지워져.' },
+          { v: (Q1 + s) ** 2 / (Q1 * Q2), why: '합친 전하를 반으로 나누지 않았어.' },
+          { v: Math.abs(Q1 + s) / 2 / Math.sqrt(Q1 * Q2), why: '전하 곱이 아니라 제곱근으로 비교했어.' },
+          { v: 1, why: '접촉해도 안 바뀐다고 봤어.' },
+          { v: (Q1 * Q2) / ((Q1 + s) / 2) ** 2, why: '비율을 뒤집었어.' },
+          { v: (Q1 + s) / 2 / Q2, why: '한쪽 전하 변화만 반영했어.' },
+        ],
+        conclusion: '접촉 후 각 ' + n((Q1 + s) / 2) + ' μC → 배수 = ' + n((Q1 + s) / 2) + '² / (' + Q1 + '×' + Q2 + ') = ' + lab(ans),
+        steps: ['같은 크기의 구를 접촉하면 전하를 반씩 나눠 가져.', '(' + Q1 + (neg ? ' − ' : ' + ') + Q2 + ') / 2 = ' + n((Q1 + s) / 2) + ' μC씩.', '같은 거리면 힘은 전하의 곱에 비례: ' + n((Q1 + s) / 2) + '² ÷ ' + Q1 * Q2 + ' = ' + lab(ans) + '.'],
+        check: '접촉 후에는 두 전하의 부호가 같아서 반발력이 돼.',
+        traps: ['부호를 포함해 더한 뒤 반으로 나눠.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cb-image-force',
+    concept: 'em-coulomb',
+    gen(r) {
+      const Q = r.pick([1, 2, 3, 4, 5, 10]);
+      const d = r.pick([0.05, 0.1, 0.2, 0.5, 1]);
+      const Fv = (9e9 * (Q * 1e-6) ** 2) / (4 * d * d);
+      const lab = U('N', 4);
+      return {
+        params: { Q, d },
+        text: '아주 넓은 접지 평면 도체에서 ' + q(d, 'm') + ' 떨어진 곳에 ' + q(Q, 'μC') + '의 점전하가 있어. 이 전하가 받는 힘의 크기는?',
+        formula: 'F = 9×10⁹·Q² / (2d)²  (영상 전하까지 거리 2d)',
+        label: lab,
+        answer: Fv,
+        distractors: [
+          { v: Fv * 4, why: '거리를 d로 넣었어. 영상 전하는 평면 반대쪽에 있어서 거리는 2d야.' },
+          { v: Fv * 2, why: '거리를 2d로 넣지 않고 분모를 2d²으로 했어.' },
+          { v: Fv / 4, why: '4를 한 번 더 나눴어.' },
+          { v: (9e9 * (Q * 1e-6) ** 2) / (2 * d), why: '거리를 제곱하지 않았어.' },
+          { v: Fv * 1e6, why: 'μC을 한 전하에만 10⁻⁶ 적용했어.' },
+        ],
+        conclusion: 'F = 9×10⁹ × (' + Q + '×10⁻⁶)² / (2 × ' + n(d) + ')² = ' + lab(Fv),
+        steps: ['접지 평면 = 거울: 반대편 d 거리에 −Q(영상 전하)가 있다고 생각해.', '두 전하 거리 2d = ' + n(2 * d) + ' m.', 'F = 9×10⁹Q²/(2d)² = ' + lab(Fv) + ' (도체 쪽으로 끌려).'],
+        check: '거리를 2배로 하면 힘은 1/4.',
+        traps: ['영상 거리 2d를 쓰는 문제와 접지 평면 일 Q²/(16πε₀d)를 구분.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cb-line3',
+    concept: 'em-coulomb',
+    gen(r) {
+      const Qa = r.pick([2, 3, 4, 6]);
+      const Qb = r.pick([1, 2, 3]);
+      const Qc = r.pick([4, 6, 8, 9]);
+      const d1 = r.pick([0.1, 0.2, 0.3]);
+      const d2 = r.pick([0.1, 0.2, 0.3]);
+      const sb = r.chance(0.5) ? 1 : -1; // B 에 대한 C 부호
+      const fa = (9 * Qa * Qb * 1e-3) / (d1 * d1); // N (μC·μC → 1e-12·9e9)
+      const fc = (9 * Qc * Qb * 1e-3) / (d2 * d2);
+      const Fv = sb > 0 ? Math.abs(fa - fc) : fa + fc;
+      if (Fv < 0.1 * Math.max(fa, fc)) return null;
+      const lab = U('N', 3);
+      return {
+        params: { Qa, Qb, Qc, d1, d2, sb },
+        text: '일직선 위에 왼쪽부터 A(+' + q(Qa, 'μC') + '), B(+' + q(Qb, 'μC') + '), C(' + (sb > 0 ? '+' : '−') + q(Qc, 'μC') + ')가 있어. A–B 거리는 ' + q(d1, 'm') + ', B–C 거리는 ' + q(d2, 'm') + '야. B가 받는 합력의 크기는?',
+        formula: 'F = 9×10⁹·Q₁Q₂/r², 방향을 정해 더하기',
+        label: lab,
+        answer: Fv,
+        distractors: [
+          { v: sb > 0 ? fa + fc : Math.abs(fa - fc), why: '힘의 방향을 반대로 판단했어. A와 C가 B를 어느 쪽으로 미는지 당기는지 각각 그려 봐.' },
+          { v: fa, why: 'A가 주는 힘만 구했어.' },
+          { v: fc, why: 'C가 주는 힘만 구했어.' },
+          { v: Math.hypot(fa, fc), why: '두 힘이 직각이라고 보고 √ 합성했어. 한 직선 위라서 더하거나 빼.' },
+          { v: (9 * Qa * Qc * 1e-3) / (d1 + d2) ** 2, why: 'A와 C 사이의 힘을 구했어.' },
+        ],
+        conclusion: 'F_AB = ' + n(fa, 3) + ' N, F_CB = ' + n(fc, 3) + ' N → 합력 = ' + lab(Fv),
+        steps: [
+          'μC × μC에 9×10⁹을 곱하면 9×10⁻³: F = 9×10⁻³ × (μC 숫자 곱) / r².',
+          'A가 B를 오른쪽으로 ' + n(fa, 3) + ' N 밀어.',
+          'C가 B를 ' + (sb > 0 ? '왼쪽으로 밀어' : '오른쪽으로 당겨') + ' ' + n(fc, 3) + ' N.',
+          (sb > 0 ? '방향이 반대라 빼' : '방향이 같아 더해') + '서 ' + lab(Fv) + '.',
+        ],
+        check: '합력은 두 힘의 차 이상, 합 이하야.',
+        traps: ['B 기준으로 각 힘의 방향(왼/오)을 먼저 정해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-cb-distance',
+    concept: 'em-coulomb',
+    gen(r) {
+      const Q1 = r.pick([1, 2, 4, 5, 8, 10]);
+      const Q2 = r.pick([2, 3, 5, 6, 9, 10]);
+      const d = r.pick([0.1, 0.2, 0.3, 0.4, 0.5, 1, 1.5, 2]);
+      const Fv = +((9e9 * Q1 * 1e-6 * Q2 * 1e-6) / (d * d)).toPrecision(12);
+      if (!F.isNice(Fv, 4)) return null;
+      const lab = U('m', 3);
+      return {
+        params: { Q1, Q2, Fv },
+        text: '진공 중 ' + q(Q1, 'μC') + '과 ' + q(Q2, 'μC') + '의 두 점전하 사이에 ' + q(Fv, 'N', 4) + '의 힘이 작용해. 두 전하 사이의 거리는?',
+        formula: 'r = √(9×10⁹·Q₁Q₂ / F)',
+        label: lab,
+        answer: d,
+        distractors: [
+          { v: d * d, why: 'r²까지만 구하고 제곱근을 안 씌웠어.' },
+          { v: 9e9 * Q1 * Q2 * 1e-12 * Fv, why: 'F를 곱했어.' },
+          { v: Math.sqrt(d), why: '제곱근을 한 번 더 씌웠어.' },
+          { v: d * 1000, why: 'μC 단위 환산(10⁻⁶)을 한 번만 했어.' },
+          { v: d / 3, why: '9×10⁹의 9를 빠뜨렸어.' },
+          { v: d * 2, why: '2배가 됐어.' },
+        ],
+        conclusion: 'r = √(9×10⁹ × ' + Q1 + '×10⁻⁶ × ' + Q2 + '×10⁻⁶ / ' + n(Fv, 4) + ') = ' + lab(d),
+        steps: ['F = 9×10⁹Q₁Q₂/r²을 r에 대해 정리.', 'r² = 9×10⁹Q₁Q₂/F = ' + n(d * d, 4) + '.', 'r = √' + n(d * d, 4) + ' = ' + lab(d) + '.'],
+        check: '구한 거리로 F를 다시 계산하면 ' + n(Fv, 4) + ' N.',
+        traps: ['마지막에 제곱근 잊지 말기.'],
+      };
+    },
+  });
+})(globalThis.GISA);
+
+// ── 전자력·전자유도 ──
+(function (G) {
+  'use strict';
+  const F = G.fmt;
+  const n = F.num;
+  const q = F.q;
+  const T = G.defineTemplate;
+  const PI = Math.PI;
+  const U = (u, d) => (v) => q(v, u, d);
+  const SC = (u) => (v) => F.qs(v, u);
+
+  T({
+    id: 'em1-fc-orbit',
+    concept: 'em-force',
+    gen(r) {
+      const askT = r.chance(0.5);
+      const B = r.pick([0.001, 0.002, 0.005, 0.01, 0.05, 0.1]);
+      const v = r.pick([1, 2, 3, 5]);
+      const m = 9.11e-31;
+      const e = 1.602e-19;
+      const rr = (m * v * 1e6) / (e * B) * 1000;
+      const Tp = ((2 * PI * m) / (e * B)) * 1e9;
+      const ans = askT ? Tp : rr;
+      const lab = SC(askT ? 'ns' : 'mm');
+      return {
+        params: askT ? { mode: 'T', B } : { mode: 'r', B, v },
+        text: askT
+          ? '자속밀도 ' + q(B, 'T') + '인 균일 자계에 수직으로 들어간 전자가 원운동을 해. 한 바퀴 도는 주기는 약 몇 ns야? (e = 1.602×10⁻¹⁹ C, m = 9.11×10⁻³¹ kg)'
+          : '자속밀도 ' + q(B, 'T') + '인 균일 자계에 속도 ' + v + '×10⁶ m/s의 전자가 수직으로 들어갔어. 원운동 반지름은 약 몇 mm야? (e = 1.602×10⁻¹⁹ C, m = 9.11×10⁻³¹ kg)',
+        formula: askT ? 'T = 2πm/(eB)' : 'r = mv/(eB)',
+        label: lab,
+        answer: ans,
+        distractors: askT
+          ? [
+              { v: ans / (2 * PI), why: '2π를 빠뜨렸어.' },
+              { v: ans / 2, why: 'π만 곱했어.' },
+              { v: (e * B) / (2 * PI * m) / 1e9, why: '이건 회전 주파수 f = eB/(2πm)야. 주기는 그 역수.' },
+              { v: ans * 1000, why: 'ns 환산(×10⁹)이 틀렸어.' },
+              { v: ans * 2, why: '2배가 됐어.' },
+            ]
+          : [
+              { v: ans * 2 * PI, why: '원둘레 길이야. 반지름은 mv/(eB).' },
+              { v: ans / 1000, why: 'mm 환산을 안 했어.' },
+              { v: ans * v * 1e6, why: 'v를 두 번 곱했어.' },
+              { v: (e * B) / (m * v * 1e6) / 1000, why: '분자와 분모를 뒤집었어.' },
+              { v: ans / 2, why: '½이 붙는 식이 아니야.' },
+            ],
+        conclusion: askT ? 'T = 2π × 9.11×10⁻³¹ / (1.602×10⁻¹⁹ × ' + n(B) + ') ≈ ' + lab(ans) : 'r = 9.11×10⁻³¹ × ' + v + '×10⁶ / (1.602×10⁻¹⁹ × ' + n(B) + ') ≈ ' + lab(ans),
+        steps: ['전자가 받는 힘 evB가 원운동의 구심력 mv²/r이 돼.', 'evB = mv²/r → r = mv/(eB).', askT ? '한 바퀴 시간 T = 2πr/v = 2πm/(eB) ≈ ' + lab(ans) + '.' : '값을 넣으면 r ≈ ' + lab(ans) + '.'],
+        check: askT ? '주기는 속도와 상관없어(사이클로트론).' : '자계가 2배면 반지름은 절반.',
+        traps: ['주기·주파수는 속도에 무관, 반지름은 속도에 비례.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-fc-coil-torque',
+    concept: 'em-force',
+    gen(r) {
+      const N = r.pick([10, 50, 100, 200]);
+      const I = r.pick([0.5, 1, 2, 5]);
+      const B = r.pick([0.1, 0.2, 0.5, 1]);
+      const a = r.pick([5, 10, 20]);
+      const b = r.pick([4, 6, 8, 12]);
+      const th = r.pick([0, 30, 45, 60]);
+      const Tq = N * I * B * (a * b * 1e-4) * Math.cos((th * PI) / 180);
+      const lab = U('N·m', 4);
+      return {
+        params: { N, I, B, a, b, th },
+        text: '가로 ' + q(a, 'cm') + ', 세로 ' + q(b, 'cm') + '인 ' + N + '회 직사각형 코일에 ' + q(I, 'A') + '가 흘러. 균일 자계 ' + q(B, 'T') + ' 속에서 "코일 면"과 자계가 ' + th + '°를 이룰 때 코일이 받는 회전력은?',
+        formula: 'T = N·I·B·S·cosθ  (θ: 코일 면과 자계 사이)',
+        label: lab,
+        answer: Tq,
+        distractors: [
+          { v: N * I * B * (a * b * 1e-4) * Math.sin((th * PI) / 180), why: '각도 기준을 착각했어. 여기의 θ는 코일 "면"과 자계라서 cos이야(sin은 면의 법선 기준).' },
+          { v: I * B * (a * b * 1e-4) * Math.cos((th * PI) / 180), why: '감은 수 N을 빠뜨렸어.' },
+          { v: Tq * 100, why: 'cm² → m² 환산(10⁻⁴)을 틀렸어.' },
+          { v: N * I * B * (a * b * 1e-4), why: '각도를 반영하지 않았어.' },
+          { v: N * I * B * (a / 100) * Math.cos((th * PI) / 180), why: '넓이가 아니라 한 변만 곱했어.' },
+        ],
+        conclusion: 'T = ' + N + ' × ' + n(I) + ' × ' + n(B) + ' × ' + n(a * b * 1e-4) + ' × cos ' + th + '° = ' + lab(Tq),
+        steps: ['코일 넓이 S = ' + a + ' cm × ' + b + ' cm = ' + n(a * b * 1e-4) + ' m².', '코일 면이 자계와 나란할 때(θ = 0°) 회전력이 가장 커 → cos θ.', 'T = NIBS cosθ = ' + lab(Tq) + '.'],
+        check: '면이 자계와 직각(90°)이면 회전력 0.',
+        traps: ['각이 "면 기준"인지 "법선 기준"인지 꼭 확인.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-fc-selector',
+    concept: 'em-force',
+    gen(r) {
+      const askV = r.chance(0.5);
+      const B = r.pick([0.01, 0.02, 0.05, 0.1, 0.2]);
+      const v = r.pick([1, 2, 4, 5, 8]);
+      const E = +(B * v * 1e5).toFixed(4);
+      const ans = askV ? v : E;
+      const lab = U(askV ? '×10⁵ m/s' : 'V/m');
+      return {
+        params: askV ? { mode: 'v', B, E } : { mode: 'E', B, v },
+        text: askV
+          ? '서로 직각인 전계 ' + q(E, 'V/m') + '와 자계 ' + q(B, 'T') + ' 속에 두 장에 모두 수직으로 들어간 전자가 휘지 않고 곧장 지나가. 전자의 속도는?'
+          : '자속밀도 ' + q(B, 'T') + '인 자계와 그에 직각인 전계가 있는 공간을 속도 ' + v + '×10⁵ m/s의 전자가 두 장에 수직으로 들어가 곧장 지나가려면 전계를 얼마로 해야 해?',
+        formula: '전기력 eE = 자기력 evB → v = E/B',
+        label: lab,
+        answer: ans,
+        distractors: [
+          { v: askV ? E * B / 1e5 : B / v / 1e-5, why: '곱셈·나눗셈을 거꾸로 했어. eE = evB에서 v = E/B.' },
+          { v: ans * 2, why: '2배가 됐어.' },
+          { v: ans / 2, why: '½이 붙는 식이 아니야.' },
+          { v: ans * 10, why: '10의 지수를 틀렸어.' },
+          { v: ans / 10, why: '10의 지수를 틀렸어.' },
+          { v: ans * 100, why: '지수가 틀렸어.' },
+        ],
+        conclusion: askV ? 'v = ' + n(E) + ' / ' + n(B) + ' = ' + lab(ans) : 'E = ' + v + '×10⁵ × ' + n(B) + ' = ' + lab(ans),
+        steps: ['곧게 가려면 전기력과 자기력이 크기 같고 방향 반대.', 'eE = evB → E = vB (전하 e는 약분).', (askV ? 'v = E/B = ' : 'E = vB = ') + lab(ans) + '.'],
+        check: '이 조건은 전하의 크기·부호·질량과 관계없어.',
+        traps: ['이 원리를 속도 선택기라고 해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-fc-levitate',
+    concept: 'em-force',
+    gen(r) {
+      const m = r.pick([2, 5, 10, 20, 50]);
+      const l = r.pick([10, 20, 25, 50]);
+      const B = r.pick([0.1, 0.2, 0.5, 1]);
+      const I = (m * 1e-3 * 9.8) / (B * (l / 100));
+      const lab = U('A', 3);
+      return {
+        params: { m, l, B },
+        text: '수평인 자계 ' + q(B, 'T') + ' 속에, 자계와 직각으로 수평하게 놓인 길이 ' + q(l, 'cm') + ', 질량 ' + q(m, 'g') + '의 도선이 있어. 도선이 자기력으로 공중에 떠 있으려면 전류는 몇 A야? (g = 9.8 m/s², 연결선 무게 무시)',
+        formula: 'BIl = mg → I = mg/(Bl)',
+        label: lab,
+        answer: I,
+        distractors: [
+          { v: I / 9.8, why: '중력가속도를 빠뜨렸어.' },
+          { v: I * 1000, why: 'g을 kg으로 바꾸지 않았어.' },
+          { v: (m * 1e-3 * 9.8) / (B * l), why: 'cm를 m로 바꾸지 않았어.' },
+          { v: (m * 1e-3 * 9.8 * B) / (l / 100), why: 'B를 곱했어. B는 분모야.' },
+          { v: I / 2, why: '½이 붙는 식이 아니야.' },
+        ],
+        conclusion: 'I = ' + n(m / 1000) + ' × 9.8 / (' + n(B) + ' × ' + n(l / 100) + ') = ' + lab(I),
+        steps: ['떠 있으려면 위로 향한 자기력 BIl이 무게 mg와 같아야 해.', '단위: m = ' + n(m / 1000) + ' kg, l = ' + n(l / 100) + ' m.', 'I = mg/(Bl) = ' + lab(I) + '.'],
+        check: 'BIl = ' + n(B * I * l / 100, 4) + ' N, mg = ' + n((m * 9.8) / 1000, 4) + ' N.',
+        traps: ['전류 방향은 플레밍 왼손으로 힘이 위를 향하게.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-in-bar',
+    concept: 'em-induction',
+    gen(r) {
+      const B = r.pick([0.1, 0.2, 0.5, 1, 2]);
+      const l = r.pick([0.2, 0.4, 0.5, 1]);
+      const rpm = r.pick([300, 600, 900, 1200, 1800, 3000]);
+      const w = (2 * PI * rpm) / 60;
+      const e = 0.5 * B * w * l * l;
+      const lab = U('V', 3);
+      return {
+        params: { B, l, rpm },
+        text: '자속밀도 ' + q(B, 'T') + '인 자계에 수직인 평면에서, 길이 ' + q(l, 'm') + '인 도체 막대가 한쪽 끝을 중심으로 ' + q(rpm, 'rpm') + '으로 돌아. 막대 양 끝에 생기는 기전력은?',
+        formula: 'e = ½·B·ω·l²',
+        label: lab,
+        answer: e,
+        distractors: [
+          { v: B * w * l * l, why: '½을 빠뜨렸어. 중심 쪽은 천천히 움직여서 평균 속도는 끝의 절반이야.' },
+          { v: 0.5 * B * rpm * l * l, why: 'rpm을 각속도 rad/s로 바꾸지 않았어.' },
+          { v: (0.5 * B * rpm * l * l) / 60, why: '2π를 빠뜨렸어.' },
+          { v: 0.5 * B * w * l, why: 'l을 제곱하지 않았어.' },
+          { v: e / 2, why: '½을 두 번 곱했어.' },
+        ],
+        conclusion: 'ω = 2π × ' + rpm + '/60 ≈ ' + n(w, 2) + ' → e = ½ × ' + n(B) + ' × ' + n(w, 2) + ' × ' + n(l) + '² ≈ ' + lab(e),
+        steps: ['ω = 2πN/60 = ' + n(w, 3) + ' rad/s.', '중심에서 x인 조각의 속도 ωx → 기전력 B(ωx)dx를 0부터 l까지 더하면 ½Bωl².', 'e ≈ ' + lab(e) + '.'],
+        check: '1초 동안 쓸고 가는 넓이 ½ωl²에 B를 곱하면 자속 변화율이 돼.',
+        traps: ['rpm → rad/s 변환(×2π/60).'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-in-sin-flux',
+    concept: 'em-induction',
+    gen(r) {
+      const N = r.pick([50, 100, 200, 500, 1000]);
+      const P = r.pick([1, 2, 5, 10, 20]);
+      const f = r.pick([50, 60, 100]);
+      const rms = r.chance(0.5);
+      const Em = 2 * PI * f * N * P * 1e-3;
+      const ans = rms ? Em / Math.SQRT2 : Em;
+      const lab = U('V', 2);
+      return {
+        params: { N, P, f, rms },
+        text: '감은 수 ' + n(N) + '회인 코일을 지나는 자속이 Φ = ' + P + '×10⁻³·sin(2π×' + f + '·t) [Wb] 로 변해. 유도 기전력의 ' + (rms ? '실효값' : '최대값') + '은?',
+        formula: rms ? 'E = 4.44·f·N·Φm' : 'Em = 2πf·N·Φm',
+        label: lab,
+        answer: ans,
+        distractors: [
+          { v: rms ? Em : Em / Math.SQRT2, why: rms ? '최대값이야. 실효값은 √2로 나눠.' : '실효값이야. 최대값은 ωNΦm.' },
+          { v: ans / (2 * PI), why: 'ω = 2πf의 2π를 빠뜨렸어.' },
+          { v: ans / N, why: '감은 수 N을 빠뜨렸어.' },
+          { v: ans * 1000, why: 'mWb를 Wb로 바꾸지 않았어.' },
+          { v: ans / Math.SQRT2, why: '√2를 한 번 더 나눴어.' },
+        ],
+        conclusion: (rms ? 'E = 2π × ' + f + ' × ' + N + ' × ' + P + '×10⁻³ / √2' : 'Em = 2π × ' + f + ' × ' + N + ' × ' + P + '×10⁻³') + ' ≈ ' + lab(ans),
+        steps: ['e = −N dΦ/dt. sin을 미분하면 ω cos이 나와.', '최대값 Em = ωNΦm = 2π × ' + f + ' × ' + N + ' × ' + P + '×10⁻³.', rms ? '실효값 = Em/√2 ≈ ' + lab(ans) + ' (= 4.44fNΦm).' : '≈ ' + lab(ans) + '.'],
+        check: '자속이 최대인 순간에는 기전력이 0(90° 차이).',
+        traps: ['변압기 식 E = 4.44fNΦm은 실효값.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-in-charge',
+    concept: 'em-induction',
+    gen(r) {
+      const N = r.pick([10, 50, 100, 200, 500]);
+      const dP = r.pick([0.002, 0.005, 0.01, 0.02, 0.05]);
+      const R = r.pick([2, 5, 10, 20, 50]);
+      const t = r.pick([0.1, 0.2, 0.5, 1]);
+      const Qv = (N * dP) / R * 1000;
+      const lab = U('mC', 3);
+      return {
+        params: { N, dP, R, t },
+        text: '저항 ' + q(R, 'Ω') + '인 폐회로 코일(' + N + '회)을 지나는 자속이 ' + q(t, '초') + ' 동안 ' + q(dP, 'Wb') + '만큼 변했어. 이 동안 회로를 통과한 전하량은 몇 mC야?',
+        formula: 'Q = ∫i dt = N·ΔΦ / R',
+        label: lab,
+        answer: Qv,
+        distractors: [
+          { v: Qv / t, why: '시간으로 나눴어. 그건 평균 전류(mA)야. 전하는 시간과 무관.' },
+          { v: Qv * t, why: '시간을 곱했어. 전하는 NΔΦ/R.' },
+          { v: Qv / N, why: '감은 수를 빠뜨렸어.' },
+          { v: (N * dP * R) * 1000, why: 'R을 곱했어. 저항이 크면 전류가 줄어.' },
+          { v: Qv / 1000, why: 'C를 mC로 바꾸지 않았어.' },
+        ],
+        conclusion: 'Q = ' + N + ' × ' + n(dP) + ' / ' + R + ' = ' + lab(Qv),
+        steps: ['평균 기전력 e = NΔΦ/Δt, 평균 전류 i = e/R.', '전하 Q = i × Δt = NΔΦ/R — Δt가 약분돼.', N + ' × ' + n(dP) + ' ÷ ' + R + ' = ' + n(Qv / 1000, 6) + ' C = ' + lab(Qv) + '.'],
+        check: '자속을 천천히 바꾸든 빨리 바꾸든 통과 전하는 같아.',
+        traps: ['주어진 시간은 함정일 수 있어.'],
+      };
+    },
+  });
+})(globalThis.GISA);

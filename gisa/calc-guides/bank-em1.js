@@ -58,3 +58,34 @@
   g('em1-wave-skin-scale', one('1/√(a·b·c)', '1/sqrt(a*b*c)'));
   g('em1-wave-expression', (p) => [p.ask === 'er' ? { say: 'εr = (c·β/ω)²', expr: '(3e8*b/(w*1e8))^2' } : p.ask === 'lam' ? { say: 'λ = 2π/β', expr: '2*pi/b' } : { say: 'f = ω/2π → MHz', expr: 'w*1e8/(2*pi)/1e6' }]);
 })(globalThis.GISA);
+
+(function (G) {
+  'use strict';
+  const g = G.guide;
+  const one = (say, expr) => () => [{ say, expr }];
+  g('em1-mc-gap-flux', one('B = μ₀NI/(l철/μr + l공극)', '4e-7*pi*N*I/(lc/100/mu+lg/1000)'));
+  g('em1-mc-gap-at', one('F = B·lg/μ₀', 'B*lg*1e-3/(4e-7*pi)'));
+  g('em1-mc-three-leg', (p) => [p.mode === 'out' ? { say: '바깥 한 곳 = 가운데의 절반 (mWb)', expr: 'N*I/((Rc+Ro/2)*1e5)/2*1000' } : { say: 'Φ = NI/(Rc + Ro/2) (mWb)', expr: 'N*I/((Rc+Ro/2)*1e5)*1000' }]);
+  g('em1-mc-pull', one('F = 자극면 수 × B²S/(2μ₀)', 'poles*B^2/(2*4e-7*pi)*S*1e-4'));
+  g('em1-mc-current-gap', one('I = B(l철/μr + lg)/(μ₀N)', 'B*(lc/100/mu+lg/1000)/(4e-7*pi*N)'));
+  g('em1-di-side', one('C = C₀(εr₁f + εr₂(1 − f))', 'C0*(e1*f+e2*(1-f))'));
+  g('em1-di-layer-volt', one('V₁ = V(d₁/ε₁)/(d₁/ε₁ + d₂/ε₂)', 'V*(d1/e1)/(d1/e1+d2/e2)'));
+  g('em1-di-layer-break', (p) => [{ say: 'D = 두 층의 εr×절연내력 중 작은 값, V = D(d₁/ε₁ + d₂/ε₂)', expr: 'Dm*(d1/e1+d2/e2)', vars: { Dm: Math.min(p.e1 * p.E1, p.e2 * p.E2) } }]);
+  g('em1-di-refract-mag', one('E₂ = √((E₁sinθ)² + (ε₁/ε₂·E₁cosθ)²)', 'sqrt((E1*sin(th))^2+(e1/e2*E1*cos(th))^2)'));
+  g('em1-di-boundary-force', (p) => [p.normal ? { say: 'f = (D²/2ε₀)(1/ε₁ − 1/ε₂)', expr: '(D*1e-6)^2/(2*8.855e-12)*(1/e1-1/e2)' } : { say: 'f = ½ε₀(ε₂ − ε₁)E²', expr: '0.5*8.855e-12*(e2-e1)*(E*1e5)^2' }]);
+  g('em1-di-energy-density', one('W = ½ε₀εr(V/d)² × 부피 → μJ', '0.5*8.855e-12*er*(V/(d/1000))^2*vol*1e-6*1e6'));
+  g('em1-cap-series-v', one('V₁ = V·C₂/(C₁ + C₂)', 'V*C2/(C1+C2)'));
+  g('em1-cap-join-loss', one('ΔW = C₁C₂(V₁ − V₂)²/(2(C₁ + C₂)) → mJ', 'C1*C2*(V1-V2)^2/(2*(C1+C2))/1000'));
+  g('em1-cap-ladder', one('C = C₁(C₂ + C₃)/(C₁ + C₂ + C₃)', 'C1*(C2+C3)/(C1+C2+C3)'));
+  g('em1-cb-touch', one('((Q₁ + Q₂)/2)² ÷ |Q₁Q₂|', '((Q1+Q2)/2)^2/(Q1*abs(Q2))'));
+  g('em1-cb-image-force', one('F = 9×10⁹Q²/(2d)²', '9e9*(Q*1e-6)^2/(2*d)^2'));
+  g('em1-cb-line3', (p) => [p.sb > 0 ? { say: '방향 반대 → 빼기', expr: 'abs(9e-3*Qa*Qb/d1^2-9e-3*Qc*Qb/d2^2)' } : { say: '방향 같음 → 더하기', expr: '9e-3*Qa*Qb/d1^2+9e-3*Qc*Qb/d2^2' }]);
+  g('em1-cb-distance', one('r = √(9×10⁹Q₁Q₂/F)', 'sqrt(9e9*Q1*1e-6*Q2*1e-6/Fv)'));
+  g('em1-fc-orbit', (p) => [p.mode === 'r' ? { say: 'r = mv/(eB) → mm', expr: '9.11e-31*v*1e6/(1.602e-19*B)*1000' } : { say: 'T = 2πm/(eB) → ns', expr: '2*pi*9.11e-31/(1.602e-19*B)*1e9' }]);
+  g('em1-fc-coil-torque', one('T = NIBS cosθ', 'N*I*B*a*b*1e-4*cos(th)'));
+  g('em1-fc-selector', (p) => [p.mode === 'v' ? { say: 'v = E/B (×10⁵ 단위)', expr: 'E/B/1e5' } : { say: 'E = vB', expr: 'B*v*1e5' }]);
+  g('em1-fc-levitate', one('I = mg/(Bl)', 'm*1e-3*9.8/(B*l/100)'));
+  g('em1-in-bar', one('e = ½Bωl²', '0.5*B*(2*pi*rpm/60)*l^2'));
+  g('em1-in-sin-flux', (p) => [p.rms ? { say: '실효값 = 2πfNΦm/√2', expr: '2*pi*f*N*P*1e-3/sqrt(2)' } : { say: '최대값 = 2πfNΦm', expr: '2*pi*f*N*P*1e-3' }]);
+  g('em1-in-charge', one('Q = NΔΦ/R → mC', 'N*dP/R*1000'));
+})(globalThis.GISA);
