@@ -44,4 +44,53 @@
   g('pw2-sag-ratio', (p) => (p.askT ? [{ say: '장력 배수 = 무게 배수 × 경간 배수²', expr: 'c*a^2' }] : [{ say: '이도 배수 = 무게 배수 × 경간 배수² ÷ 장력 배수', expr: 'c*a^2/b' }]));
   g('pw2-sag-drop', one('D′ = 경간 수 × D', 'k*D'));
   g('pw2-sag-from-len', one('D = √(3S·ΔL ÷ 8)', 'sqrt(3*S*dL/8)'));
+
+  // 선로정수
+  g('pw2-line-bundle-r', (p) => (p.m === 2 ? [{ say: 'rₑ = √(r·s)', expr: 'sqrt(r*s)' }] : [{ say: 'rₑ = ∛(r·s²)', expr: 'cbrt(r*s^2)' }]));
+  g('pw2-line-bundle-l', () => [
+    { say: '등가 반지름 rₑ = √(r·s) [cm]', expr: 'sqrt(r*s)' },
+    { say: 'L = 0.05/2 + 0.4605 log₁₀(D/rₑ), D는 ×100 해서 cm', expr: '0.05/2+0.4605*log(Dm*100/Ans)' },
+  ]);
+  g('pw2-line-gmd-arr', (p) => (p.sq ? [{ say: '정사각형: D = ⁶√2 × d', expr: 'd*2^(1/6)' }] : [{ say: '일직선: D = ∛2 × d', expr: 'd*cbrt(2)' }]));
+  g('pw2-line-cw', one('Cw = (Cs + k·Cm) × 길이', '(Cs+k*Cm)*len'));
+  g('pw2-line-cm', one('Cm = (Cw − Cs) ÷ 3', '(Cw-Cs)/3'));
+  g('pw2-line-z0', one('Z₀ = √(Z단락 × Z개방)', 'sqrt(Zs*Zo)'));
+  g('pw2-line-d', one('D = r × 10^((L−0.05)/0.4605), cm를 m로 ÷100', 'r*10^((L-0.05)/0.4605)/100'));
+
+  // 송전 전력
+  g('pw2-stab-angle', one('δ = sin⁻¹(PX ÷ VsVr)', 'asin(P*X/(Vs*Vr))'));
+  g('pw2-stab-2line', one('Pmax = V² ÷ (Xa + XL/회선수 + Xb)', 'V^2/(Xa+XL/m+Xb)'));
+  g('pw2-stab-coef', one('P = k·Vr² ÷ l', 'k*Vr^2/len'));
+  g('pw2-stab-still', one('V = 5.5 √(0.6l + P/100)', '5.5*sqrt(0.6*len+P/100)'));
+  g('pw2-stab-sil', one('P = V² ÷ Z₀', 'V^2/Z0'));
+
+  // 배전
+  g('pw2-wires-neutral', (p) => [{ say: '큰 전류에서 작은 전류를 빼', expr: p.P1 > p.P2 ? '(P1-P2)/110' : '(P2-P1)/110' }]);
+  g('pw2-wires-broken', () => [
+    { say: 'A쪽 저항 R_A = 100² ÷ P', expr: '100^2/Pa' },
+    { say: 'V_A = 200 × R_A ÷ (R_A + R_B)', expr: '200*Ans/(Ans+100^2/Pb)' },
+  ]);
+  g('pw2-wires-perline', (p) => [{ say: '단상 2선 값 × 방식별 배수', expr: ['base*4/3', 'base*2/sqrt(3)', 'base*3/2'][p.m] }]);
+  g('pw2-wires-loss', (p) => [{ say: p.same ? '굵기가 같으면 1/2배' : '총 중량이 같으면 3/4배', expr: p.same ? 'Pl/2' : 'Pl*3/4' }]);
+  g('pw2-wires-convert', (p) => {
+    const f = ['(3/8)', '(3/4)', '(1/3)'];
+    return [
+      { say: '단상 2선식 중량으로 되돌리기', expr: 'Wf/' + f[p.i] },
+      { say: '새 방식의 비율 곱하기', expr: 'Ans*' + f[p.j] },
+    ];
+  });
+
+  // %임피던스·차단기
+  g('pw2-pctz-base', one('%Z × 기준용량 ÷ 자기용량', 'z*Pb/Pn'));
+  g('pw2-pctz-series', () => [
+    { say: '100 MVA 기준으로 환산해 전부 더해', expr: 'zg*100/Pg+zt*100/Pt+zl' },
+    { say: '단락용량 = 100 ÷ %Z합 × 100 MVA', expr: '100/Ans*100' },
+  ]);
+  g('pw2-pctz-limit', one('%Z = 100 × Pn ÷ Ps', '100*Pn/Ps'));
+  g('pw2-pctz-parallel', one('각 변압기의 100P/%Z를 더해', '100*P1/z1+100*P2/z2'));
+  g('pw2-breaker-isc', () => [
+    { say: '정격전류 In = Pn ÷ (√3·V) [kA]', expr: 'Pn/(sqrt(3)*V)' },
+    { say: '단락전류 = 100 ÷ %Z × In', expr: '100/z*Ans' },
+  ]);
+  g('pw2-breaker-time', one('(개극 + 아크) ms → 초 × f', '(to+ta)/1000*f'));
 })(globalThis.GISA);

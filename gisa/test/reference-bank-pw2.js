@@ -108,4 +108,142 @@ module.exports = {
     return solve((D2) => len(p.k * p.S, D2) - p.k * len(p.S, p.D), 1e-6, 1000);
   },
   'pw2-sag-from-len': (p) => solve((D) => (8 * D * D) / (3 * p.S) - p.dL, 1e-6, 1000),
+
+  // ── 선로정수 ──
+  // 한 가닥에서 본 거리(자기 r, 나머지 s)의 곱을 n제곱근
+  'pw2-line-bundle-r': (p) => {
+    let ln = Math.log(p.r);
+    for (let i = 1; i < p.m; i++) ln += Math.log(p.s);
+    return Math.exp(ln / p.m);
+  },
+  // 쇄교자속: 소도체마다 전류 I/2, 다른 상은 거리 D 에서 −I → λ/I 가 한 상의 인덕턴스
+  'pw2-line-bundle-l': (p) => {
+    const D = p.Dm * 100;
+    const k = 0.4605;
+    // 소도체 1가닥이 전류 I/2: 자기분 + 짝 소도체분 − 다른 상분
+    const self = 0.05 + k * Math.log10(D / p.r);
+    const pair = k * Math.log10(D / p.s);
+    return (self + pair) / 2;
+  },
+  'pw2-line-gmd-arr': (p) => {
+    const pts = p.sq ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [1, 0], [2, 0]];
+    let s = 0;
+    let c = 0;
+    for (let i = 0; i < pts.length; i++)
+      for (let j = i + 1; j < pts.length; j++) {
+        s += Math.log(Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) * p.d);
+        c++;
+      }
+    return Math.exp(s / c);
+  },
+  // 정상 전압(3상 평형 또는 ±)을 걸고 1번 선의 전하를 더한다
+  'pw2-line-cw': (p) => {
+    const three = p.k === 3;
+    const v = three ? [[1, 0], [-0.5, -SQ3 / 2], [-0.5, SQ3 / 2]] : [[1, 0], [-1, 0]];
+    let qx = p.Cs * v[0][0];
+    for (let i = 1; i < v.length; i++) qx += p.Cm * (v[0][0] - v[i][0]);
+    return qx * p.len;
+  },
+  'pw2-line-cm': (p) => solve((Cm) => p.Cs + Cm * (1 - -0.5) * 2 - p.Cw, 0, 1),
+  // 무손실 선로: Zsc = Z0 tanθ, Zoc = Z0 / tanθ 를 연립
+  'pw2-line-z0': (p) => {
+    const th = Math.atan(Math.sqrt(p.Zs / p.Zo));
+    return p.Zs / Math.tan(th);
+  },
+  'pw2-line-d': (p) => solve((D) => 0.05 + 0.4605 * Math.log10((D * 100) / p.r) - p.L, 0.01, 1000),
+  'pw2-line-effect': (p) => {
+    const L = (D, r, n) => 0.05 / n + 0.4605 * Math.log10(D / r);
+    const C = (D, r) => 0.02413 / Math.log10(D / r);
+    const cases = [
+      [[500, 1, 1], [800, 1, 1]],
+      [[500, 1, 1], [300, 1, 1]],
+      [[500, 1, 1], [500, 2, 1]],
+      [[500, 1, 1], [500, 0.5, 1]],
+      [[500, 1, 1], [500, Math.sqrt(1 * 40), 2]],
+    ][p.what];
+    const [a, b] = cases;
+    const up = L(...b) > L(...a);
+    const cup = C(b[0], b[1]) > C(a[0], a[1]);
+    const code = up && !cup ? 1 : !up && cup ? 2 : up ? 3 : 4;
+    return () => code;
+  },
+
+  // ── 송전 전력 ──
+  'pw2-stab-angle': (p) => solve((d) => (p.Vs * p.Vr * Math.sin((d * Math.PI) / 180)) / p.X - p.P, 0, 90),
+  // δ = 90°에서 복소수로: I = (Vs∠90 − Vr)/(jX), P = Re(Vr I*)
+  'pw2-stab-2line': (p) => {
+    let Yl = 0;
+    for (let i = 0; i < p.m; i++) Yl += 1 / p.XL;
+    const X = p.Xa + 1 / Yl + p.Xb;
+    const I = { re: p.V / X, im: p.V / X }; // (jV − V)/(jX) = V/X + jV/X
+    return p.V * I.re;
+  },
+  'pw2-stab-coef': (p) => {
+    const base = p.k * p.Vr * p.Vr; // 1 km 선로
+    return base * (1 / p.len);
+  },
+  'pw2-stab-still': (p) => Math.sqrt(30.25 * (0.6 * p.len + 0.01 * p.P)),
+  'pw2-stab-sil': (p) => {
+    const E = (p.V * 1000) / SQ3;
+    return (3 * E * (E / p.Z0)) / 1e6;
+  },
+  'pw2-stab-measure': (p) => {
+    const code = 100 + p.bad;
+    return () => code;
+  },
+
+  // ── 배전 ──
+  'pw2-wires-neutral': (p) => Math.abs(p.P1 / 110 + -p.P2 / 110),
+  'pw2-wires-broken': (p) => {
+    const Ra = 1e4 / p.Pa;
+    const Rb = 1e4 / p.Pb;
+    return (200 / (Ra + Rb)) * Ra;
+  },
+  // 1선당 = 전체전력 / 가닥 수 (V = I = 1)
+  'pw2-wires-perline': (p) => {
+    const one = 1 / 2;
+    const per = [(2 * 1) / 3, (SQ3 * 1) / 3, (3 * 1) / 4][p.m];
+    return (p.base * per) / one;
+  },
+  // 저항을 정하고 I²R 을 선마다 더한다
+  'pw2-wires-loss': (p) => {
+    const P = 1000;
+    const V = 100;
+    const I1 = P / V;
+    const I3 = P / (SQ3 * V);
+    const R3 = p.same ? 1 : 1 / (2 / 3); // 중량 같으면 단면적 2/3
+    return (p.Pl * (3 * I3 * I3 * R3)) / (2 * I1 * I1);
+  },
+  'pw2-wires-convert': (p) => {
+    const w = [37.5, 75, 100 / 3]; // 단상 2선 = 100
+    return (p.Wf * w[p.j]) / w[p.i];
+  },
+
+  // ── %임피던스 (옴 값으로 바꿔 계산, 기준 전압 V = 100 kV) ──
+  'pw2-pctz-base': (p) => {
+    const Z = ((p.z / 100) * 1e4) / p.Pn; // Ω
+    return ((Z * p.Pb) / 1e4) * 100;
+  },
+  'pw2-pctz-series': (p) => {
+    const ohm = (z, P) => ((z / 100) * 1e4) / P;
+    const Z = ohm(p.zg, p.Pg) + ohm(p.zt, p.Pt) + ohm(p.zl, 100);
+    return 1e4 / Z; // V²/Z [MVA]
+  },
+  'pw2-pctz-limit': (p) => solve((z) => p.Pn / (z / 100) - p.Ps, 0.01, 1000),
+  'pw2-pctz-parallel': (p) => {
+    const Z1 = ((p.z1 / 100) * 1e4) / p.P1;
+    const Z2 = ((p.z2 / 100) * 1e4) / p.P2;
+    return 1e4 / ((Z1 * Z2) / (Z1 + Z2));
+  },
+
+  // ── 차단기 ──
+  'pw2-breaker-isc': (p) => {
+    const Z = ((p.z / 100) * p.V * p.V) / p.Pn; // Ω (kV²/MVA)
+    return p.V / SQ3 / Z; // kV/Ω = kA
+  },
+  'pw2-breaker-select': (p) => {
+    const Ps = p.Pn / (p.z / 100);
+    return Math.min(...p.four.filter((x) => x >= Ps));
+  },
+  'pw2-breaker-time': (p) => (p.to + p.ta) / (1000 / p.f),
 };
