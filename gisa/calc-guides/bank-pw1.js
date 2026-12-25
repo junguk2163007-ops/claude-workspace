@@ -47,4 +47,42 @@
     { say: '무효전력 합 Q = P1 tanθ1 + P2 tanθ2', expr: 'P1*tan(acos(a))+P2*tan(acos(b))', store: 'A' },
     { say: '종합 역률[%] = P ÷ √(P² + Q²) × 100', expr: '(P1+P2)/sqrt((P1+P2)^2+$A^2)*100' },
   ]);
+
+  // 발전
+  g('pw1-gen-total-head', () => [{ say: 'H = z + p[Pa]/(1000×9.8) + v²/(2×9.8)', expr: 'z+p*1000/9800+v^2/19.6' }]);
+  g('pw1-gen-jet', (p) => (p.mode === 'v' ? [{ say: 'v = Cv √(2×9.8×H)', expr: 'Cv*sqrt(19.6*H)' }] : [{ say: 'H = (v ÷ Cv)² ÷ (2×9.8)', expr: '(v/Cv)^2/19.6' }]));
+  g('pw1-gen-inflow', () => [{ say: 'Q = 면적[m²]×강수량[m]×유출계수 ÷ (365×24×3600)', expr: 'A*1e6*(R/1000)*k/(365*24*3600)' }]);
+  g('pw1-gen-pump-energy', () => [{ say: 'W = 9.8 V H ÷ (3600 η)', expr: '9.8*V*H/(3600*eta)' }]);
+  g('pw1-gen-pumped-cycle', () => [{ say: '(H−h)/(H+h) × 효율 두 개. %로 답하니 100 한 번만 나눠', expr: '(H-h)/(H+h)*ep*eg/100' }]);
+  g('pw1-gen-flow-reverse', () => [{ say: 'Q = P ÷ (9.8 H η_t η_g)', expr: 'P/(9.8*H*et*eg)' }]);
+  g('pw1-gen-annual-energy', () => [{ say: 'W[MWh] = 9.8QHη × 8760 × 이용률 ÷ 1000', expr: '9.8*Qv*H*eta*8760*(cf/100)/1000' }]);
+  g('pw1-gen-fuel', () => [{ say: 'm[t] = 860×P[MW]×t ÷ (H η) (MW×1000과 kg→t의 ÷1000이 지워져)', expr: '860*P*t/(Hf*(eta/100))' }]);
+  g('pw1-gen-unit-fuel', () => [{ say: '연료소비율 = 860 ÷ (H × η_b η_t η_g)', expr: '860/(Hf*(eb/100)*(et/100)*(eg/100))' }]);
+  g('pw1-gen-nuclear', () => [{ say: 'W = m×10⁻³×c² ÷ 3.6×10⁶ × 효율', expr: 'm*1e-3*(3e8)^2/3.6e6*(eta/100)' }]);
+  g('pw1-gen-specific-speed', () => [{ say: 'Ns = N √P ÷ H^1.25', expr: 'N*sqrt(P)/H^1.25' }]);
+  g('pw1-gen-head-change', (p) => (p.what === 'P' ? [{ say: '출력 ∝ H^1.5', expr: 'a*(H2/H1)^1.5' }] : [{ say: '유량·회전수 ∝ √H', expr: 'a*sqrt(H2/H1)' }]));
+
+  // 중성점 접지
+  g('pw1-neutral-residual', () => [{ say: '√(Ca(Ca−Cb)+Cb(Cb−Cc)+Cc(Cc−Ca)) ÷ (합) × V/√3', expr: 'sqrt(Ca*(Ca-Cb)+Cb*(Cb-Cc)+Cc*(Cc-Ca))/(Ca+Cb+Cc)*(Vk*1000/sqrt(3))' }]);
+  g('pw1-neutral-petersen-tr', () => [{ say: 'ωL = 1/(3×2πfC) − x_t/3', expr: '1/(3*2*pi*f*C*1e-6)-Xt/3' }]);
+  g('pw1-neutral-compensation', () => [
+    { say: '전대지 충전전류 I_C = i × 길이', expr: 'i*L', store: 'A' },
+    { say: '합조도 = (I_L − I_C) ÷ I_C × 100', expr: '(IL-$A)/$A*100' },
+  ]);
+  g('pw1-neutral-overcomp-l', () => [{ say: 'L = 1 ÷ (3 ω² C (1+P))', expr: '1/(3*(2*pi*f)^2*C*1e-6*(1+Pc/100))' }]);
+  g('pw1-neutral-resistance', (p) => (p.mode === 'R' ? [{ say: 'R = V ÷ √3 ÷ Ig', expr: 'Vk*1000/sqrt(3)/I' }] : [{ say: 'Ig = V ÷ √3 ÷ R', expr: 'Vk*1000/sqrt(3)/Rn' }]));
+  g('pw1-neutral-c-reverse', () => [{ say: 'C[μF] = Ig ÷ (√3 ω V) × 10⁶', expr: 'Ig/(sqrt(3)*2*pi*f*Vk*1000)*1e6' }]);
+  g('pw1-neutral-ig-times', () => [{ say: '배수 = 길이배수 × 전압배수 × f₂/f₁', expr: 'a*b*f2/f1' }]);
+
+  // 보호계전기
+  g('pw1-relay-distance-z', () => [{ say: 'Z₂ = Z₁ × CT비 ÷ PT비', expr: 'Z1*(I1/5)/(V1/110)' }]);
+  g('pw1-relay-ct-select', (p) => [
+    { say: '정격전류 × 여유배수. 결과 이상인 첫 표준값을 골라', expr: 'kVA/(sqrt(3)*Vk)*k' },
+    { say: '위 값 이상인 첫 CT 1차 표준값', expr: String(p.STD.find((s) => s >= (p.kVA / (Math.sqrt(3) * p.Vk)) * p.k)) },
+  ]);
+  g('pw1-relay-ocr-reverse', () => [{ say: 'P = √3 × V × (탭×CT비) × cosθ', expr: 'sqrt(3)*Vk*(tap*I1/5)*pf' }]);
+  g('pw1-relay-diff', () => [{ say: '차전류 = |I₁/CT비 − I₂/CT비|', expr: 'abs(I1/(a/5)-I2/(b/5))' }]);
+  g('pw1-relay-ct-delta', () => [{ say: '√3 × 정격전류 ÷ CT비', expr: 'sqrt(3)*(MVA*1000/(sqrt(3)*Vk))/(a/5)' }]);
+  g('pw1-relay-ct-cross', (p) => (p.conn === 'cross' ? [{ say: '1차 = 전류계 ÷ √3 × CT비', expr: 'Am/sqrt(3)*(a/5)' }] : [{ say: '1차 = 전류계 × CT비', expr: 'Am*(a/5)' }]));
+  g('pw1-relay-metering', () => [{ say: 'P₁[kW] = P₂ × PT비 × CT비 ÷ 1000', expr: 'W*(V1/110)*(I1/5)/1000' }]);
 })(globalThis.GISA);

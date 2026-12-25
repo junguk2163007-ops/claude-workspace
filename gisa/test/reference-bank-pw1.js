@@ -127,4 +127,132 @@ module.exports = {
     const S = add(load(p.P1, p.a), load(p.P2, p.b));
     return (100 * S.re) / mag(S);
   },
+
+  // ── 발전 ──
+  // 총 수두 = 단위 무게당 에너지(위치 + 압력일 + 운동)
+  'pw1-gen-total-head': (p) => {
+    const m = 1; // 1 kg
+    const g = 9.8;
+    const E = m * g * p.z + (p.p * 1000) * (m / 1000) + 0.5 * m * p.v * p.v;
+    return E / (m * g);
+  },
+  'pw1-gen-jet': (p) => (p.mode === 'v' ? p.Cv * solve((v) => 0.5 * v * v - 9.8 * p.H, 0, 1000) : solve((H) => p.Cv * p.Cv * 2 * 9.8 * H - p.v * p.v, 0, 1e5)),
+  'pw1-gen-inflow': (p) => {
+    const water = p.A * 1000 * 1000 * (p.R * 0.001) * p.k;
+    let sec = 0;
+    for (let d = 0; d < 365; d++) sec += 86400;
+    return water / sec;
+  },
+  'pw1-gen-pump-energy': (p) => {
+    const J = 1000 * p.V * 9.8 * p.H;
+    return J / p.eta / 3.6e6;
+  },
+  'pw1-gen-pumped-cycle': (p) => {
+    const m = 1000;
+    const inE = (m * 9.8 * (p.H + p.h)) / (p.ep / 100);
+    const outE = m * 9.8 * (p.H - p.h) * (p.eg / 100);
+    return (outE / inE) * 100;
+  },
+  'pw1-gen-flow-reverse': (p) => solve((Q) => 1000 * Q * 9.8 * p.H * p.et * p.eg - p.P * 1000, 0, 1e5),
+  'pw1-gen-annual-energy': (p) => {
+    const Pw = 1000 * p.Qv * 9.8 * p.H * p.eta; // W
+    let Wh = 0;
+    for (let d = 0; d < 365; d++) Wh += Pw * 24 * (p.cf / 100);
+    return Math.round((Wh / 1e6) * 1e6) / 1e6;
+  },
+  'pw1-gen-fuel': (p) => {
+    const outKcal = p.P * 1000 * p.t * 860;
+    return solve((tons) => tons * 1000 * p.Hf * (p.eta / 100) - outKcal, 0, 1e7);
+  },
+  'pw1-gen-unit-fuel': (p) => solve((kg) => ((((kg * p.Hf * p.eb) / 100) * p.et) / 100) * (p.eg / 100) - 860, 0, 10),
+  'pw1-gen-nuclear': (p) => {
+    const c = 3e8; // 문제에서 준 값
+    const J = (p.m / 1000) * c * c;
+    return Math.round((((J * p.eta) / 100 / 1000 / 3600) * 1e3)) / 1e3;
+  },
+  'pw1-gen-specific-speed': (p) => {
+    // 낙차 1 m · 출력 1 kW 로 상사 축소했을 때의 회전수
+    const n1 = p.N / Math.sqrt(p.H);
+    const P1 = p.P / Math.pow(p.H, 1.5);
+    return n1 * Math.sqrt(P1);
+  },
+  'pw1-gen-head-change': (p) => {
+    const v = Math.sqrt(p.H2) / Math.sqrt(p.H1); // 분출속도 비
+    if (p.what === 'P') return p.a * v * (p.H2 / p.H1);
+    return p.a * v;
+  },
+
+  // ── 중성점 접지 ──
+  'pw1-neutral-residual': (p) => {
+    const E = (p.Vk * 1000) / Math.sqrt(3);
+    const ph = (deg) => C(E * Math.cos((deg * Math.PI) / 180), E * Math.sin((deg * Math.PI) / 180));
+    const Es = [ph(0), ph(-120), ph(120)];
+    const Cs = [p.Ca, p.Cb, p.Cc];
+    let s = C(0, 0);
+    Es.forEach((e, i) => (s = add(s, mul(e, C(Cs[i])))));
+    return mag(div(s, C(p.Ca + p.Cb + p.Cc)));
+  },
+  'pw1-neutral-petersen-tr': (p) => {
+    const w = 2 * Math.PI * p.f;
+    // 영상 등가: 리액터(3X) + 변압기 1상(x_t) 과 1선 대지 C 의 병렬 서셉턴스 합 = 0
+    return solve((X) => w * p.C * 1e-6 - 1 / (3 * X + p.Xt), 1e-6, 1e6);
+  },
+  'pw1-neutral-compensation': (p) => {
+    const Ic = p.i * p.L;
+    return Math.round(solve((P) => Ic * (1 + P / 100) - p.IL, -50, 100) * 1e8) / 1e8;
+  },
+  'pw1-neutral-overcomp-l': (p) => {
+    const w = 2 * Math.PI * p.f;
+    const E = 1000;
+    const Ic = 3 * w * p.C * 1e-6 * E;
+    return solve((L) => E / (w * L) - Ic * (1 + p.Pc / 100), 1e-6, 1e5);
+  },
+  'pw1-neutral-resistance': (p) => {
+    const a = (-120 * Math.PI) / 180;
+    const Vll = mag(add(C(1), C(-Math.cos(a), -Math.sin(a)))); // 상전압 1일 때 선간전압
+    const E = (p.Vk * 1000) / Vll;
+    return p.mode === 'R' ? E / p.I : E / p.Rn;
+  },
+  'pw1-neutral-c-reverse': (p) => {
+    const w = 2 * Math.PI * p.f;
+    const E = (p.Vk * 1000) / Math.sqrt(3);
+    // a상 지락: 건전상 대지전압(선간전압 페이저)이 각 C 에 걸려 흐르는 전류의 합
+    const a = C(-0.5, -Math.sqrt(3) / 2);
+    const a2 = C(-0.5, Math.sqrt(3) / 2);
+    const Ig = (uF) => mag(mul(C(0, w * uF * 1e-6 * E), add(add(a, C(-1)), add(a2, C(-1)))));
+    return solve((x) => Ig(x) - p.Ig, 0, 1000);
+  },
+  'pw1-neutral-ig-times': (p) => {
+    const Ig = (len, V, f) => 3 * 2 * Math.PI * f * (0.01 * len * 1e-6) * (V / Math.sqrt(3));
+    return Math.round((Ig(100 * p.a, 6600 * p.b, p.f2) / Ig(100, 6600, p.f1)) * 1e10) / 1e10;
+  },
+
+  // ── 보호계전기 ──
+  'pw1-relay-distance-z': (p) => {
+    const I1 = 1000;
+    const V = p.Z1 * I1;
+    return (V * 110) / p.V1 / ((I1 * 5) / p.I1);
+  },
+  'pw1-relay-ct-select': (p) => {
+    const need = ((p.kVA * 1000) / (p.Vk * 1000) / Math.sqrt(3)) * p.k;
+    return p.STD.filter((s) => s >= need)[0];
+  },
+  'pw1-relay-ocr-reverse': (p) => solve((kW) => (((kW * 1000) / (Math.sqrt(3) * p.Vk * 1000 * p.pf)) * 5) / p.I1 - p.tap, 0, 1e7),
+  'pw1-relay-diff': (p) => Math.round(Math.abs((p.I1 * 5) / p.a - (p.I2 * 5) / p.b) * 1e9) / 1e9,
+  'pw1-relay-ct-delta': (p) => {
+    const Im = ((p.MVA * 1e6) / 3 / ((p.Vk * 1000) / Math.sqrt(3)) / p.a) * 5;
+    const ph = (deg) => C(Im * Math.cos((deg * Math.PI) / 180), Im * Math.sin((deg * Math.PI) / 180));
+    return mag(add(ph(0), mul(ph(-120), C(-1)))); // Δ 접속의 선전류 = 두 상전류의 차
+  },
+  'pw1-relay-ct-cross': (p) => {
+    const a = C(1, 0);
+    const c = C(-0.5, Math.sqrt(3) / 2);
+    const k = mag(add(a, p.conn === 'cross' ? mul(c, C(-1)) : c));
+    return solve((I) => (k * I * 5) / p.a - p.Am, 0, 1e5);
+  },
+  'pw1-relay-metering': (p) => {
+    // 2차 값(110 V, 5 A 기준)에서 1차 전압·전류를 복원
+    const I2 = p.W / (Math.sqrt(3) * 110);
+    return (Math.sqrt(3) * ((110 * p.V1) / 110) * ((I2 * p.I1) / 5)) / 1000;
+  },
 };
