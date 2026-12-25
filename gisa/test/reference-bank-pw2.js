@@ -187,8 +187,12 @@ module.exports = {
     const E = (p.V * 1000) / SQ3;
     return (3 * E * (E / p.Z0)) / 1e6;
   },
+  // 보기 글을 읽고 "리액턴스를 늘리거나, 고장 제거·전압 회복을 늦추는" 것만 골라낸다
   'pw2-stab-measure': (p) => {
-    const code = 100 + p.bad;
+    const worse = p.labels.filter((t) => /리액턴스를 크게|늦춘|느리게|단락비가 작은|개방해/.test(t));
+    if (worse.length !== 1) throw new Error('악화 대책이 ' + worse.length + '개: ' + p.labels);
+    let code = 7;
+    for (const c of worse[0]) code = (code * 31 + c.charCodeAt(0)) % 99991;
     return () => code;
   },
 

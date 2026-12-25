@@ -117,7 +117,7 @@
           '전류는 그 전압을 넘어간 선로의 임피던스로 나눠: i_t = e_t / Z₂.',
           'kV를 V로 바꿔 계산하면 ' + q(ans, 'A', 1) + '.',
         ],
-        check: '전류 연속: 입사 전류 ' + n((e * 1000) / Z1, 1) + ' A − 반사 전류 ' + n((((Z2 - Z1) / (Z2 + Z1)) * e * 1000) / Z1, 1) + ' A = 투과 전류 ' + n(ans, 1) + ' A.',
+        check: '전류 연속: 반사 전압 e_r = ' + n(((Z2 - Z1) / (Z2 + Z1)) * e, 2) + ' kV(부호 포함)를 넣은 (e − e_r)/Z₁ 도 ' + n(ans, 1) + ' A야.',
         traps: ['전류의 반사 부호는 전압과 반대야. 투과 전류는 2e/(Z₁+Z₂)로 바로 구해도 돼.'],
       };
     },
@@ -450,7 +450,7 @@
       const ans = H * Pm * 24;
       return {
         params: { Pm, Fl, al },
-        text: '배전선로의 최대부하 때 손실이 ' + q(Pm, 'kW') + '이고 하루 부하율 F = ' + n(Fl) + '야. 손실계수를 H = αF + (1 − α)F², α = ' + n(al) + '로 볼 때 하루 손실 전력량은 몇 kWh야?',
+        text: '배전선로의 최대부하 때 손실이 ' + q(Pm, 'kW') + '이야. 하루 부하율 F가 ' + n(Fl) + '이고 손실계수를 H = αF + (1 − α)F², α = ' + n(al) + '로 볼 때 하루 손실 전력량은 몇 kWh야?',
         formula: '손실계수 H = 평균손실/최대손실,  W = H × Pm × 24',
         unit: 'kWh',
         decimals: 2,
@@ -1049,7 +1049,7 @@
           '전체 직렬 리액턴스 = ' + n(Xa) + ' + ' + n(XL / m) + ' + ' + n(Xb) + ' = ' + n(Xa + XL / m + Xb) + ' Ω.',
           'Pmax = ' + n(V) + '² ÷ ' + n(Xa + XL / m + Xb) + ' ≈ ' + q(ans, 'MW', 1) + ' (δ = 90°).',
         ],
-        check: '1회선일 때가 2회선일 때보다 작아야 해. 그래서 병행 회선을 늘리면 안정도가 좋아져.',
+        check: (m === 1 ? '2회선 모두' : '1회선만') + ' 운전하면 ' + q((V * V) / (Xa + XL / (3 - m) + Xb), 'MW', 1) + '. 회선이 많을수록 리액턴스가 작아 더 많이 보낼 수 있어.',
         traps: ['병렬이 되는 건 선로뿐이야. 발전기·변압기 리액턴스는 그대로.'],
       };
     },
@@ -1166,16 +1166,19 @@
     gen(r) {
       const bad = r.pick(STAB_BAD.map((x, i) => i));
       const goods = r.shuffle(STAB_GOOD.map((x, i) => i)).slice(0, 3);
-      const item = (label, code) => ({ label, fn: () => code });
-      const answer = item(STAB_BAD[bad][0], 100 + bad);
+      const item = (label) => {
+        const code = Array.from(label).reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7);
+        return { label, fn: () => code };
+      };
+      const answer = item(STAB_BAD[bad][0]);
       return {
         kind: 'expr',
-        params: { bad, goods },
+        params: { labels: r.shuffle([STAB_BAD[bad][0]].concat(goods.map((i) => STAB_GOOD[i][0]))) },
         text: '송전계통의 안정도를 높이는 대책이 "아닌" 것은?',
         formula: '안정도 대책: 리액턴스 줄이기, 전압 변동 줄이기, 고장 빨리 제거, 입출력 불평형 줄이기',
         answer,
         correctWhy: '정답이야. ' + STAB_BAD[bad][1] + ' 안정도는 나빠져.',
-        distractors: goods.map((i) => Object.assign(item(STAB_GOOD[i][0], i + 1), { why: '이건 대책이 맞아. ' + STAB_GOOD[i][1] })),
+        distractors: goods.map((i) => Object.assign(item(STAB_GOOD[i][0]), { why: '이건 대책이 맞아. ' + STAB_GOOD[i][1] })),
         conclusion: '대책이 아닌 것은 "' + STAB_BAD[bad][0] + '" 야.',
         steps: ['안정도를 높이려면 X를 줄이고, 전압을 잘 유지하고, 고장을 빨리 없애야 해.', '"' + STAB_BAD[bad][0] + '": ' + STAB_BAD[bad][1]],
         check: '나머지 셋은 ' + goods.map((i) => '"' + STAB_GOOD[i][0] + '"').join(', ') + ' — 모두 안정도 향상책이야.',
