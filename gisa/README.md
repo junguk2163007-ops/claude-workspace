@@ -193,3 +193,9 @@
 - 머리글 책갈피 아이콘(`#resume-btn`). 계정 문서 `data/users/<id>/last` 에 **사용자가 직접 화면을 옮겼을 때만** 현재 자리(탭·레슨·단락·문제·기출 등)와 기기 이름·화면 이름(`lbl`)을 적는다(1.5초 늦춰서, `app/ui.js`의 `cloudSaveLast`). 앱이 열릴 때 보던 화면을 복원하는 것(`bootKey`)은 기록하지 않아서 다른 기기의 기록을 덮어쓰지 않는다.
 - 아이콘을 누르면 그 문서를 읽어(`refreshResume`) 같은 자리면 안내만, 다르면 `jumpTo` 로 옮긴다. 다른 기기가 적은 자리가 지금과 다르면 아이콘에 점(`.has-new`). 열릴 때, 화면으로 돌아올 때, 2분마다 새로 읽는다.
 - 기존 `view` 문서(보던 화면)는 그대로다. 브라우저 저장소가 비었을 때 열릴 화면을 복원하는 데 쓴다.
+
+## 문제은행 확장 묶음 (`bank-<이름>.js`)
+- 묶음 하나 = `subjects/<과목>/bank-X.js`(템플릿·이론형) + `lessons/bank-X.js`(문제 포인트) + `calc-guides/bank-X.js`(계산기 가이드) + `test/reference-bank-X.js`(독립 검산기). 묶음: mc1·mc2(전기기기), em1(전기자기학), pw1·pw2(전력공학), cd1(기술기준).
+- `node tools/check-batch.js X [시드 수]`: 그 묶음만 읽어 문제·보기·해설·검산기·포인트·계산기 가이드를 검사한다.
+- `node tools/blind.js dump X 파일.txt` 는 정답·해설을 가린 문제를 뽑고, `node tools/blind.js grade X 답.json` 이 푼 답과 앱 정답을 대조한다. 새 템플릿은 검산기와 별개로 이 방식의 "다시 풀기"를 거친다.
+- 전체 검사는 템플릿이 많아 오래 걸린다(1개 프로세스 10분 이상). `SHARD=0/4 node test/run-tests.js` … `SHARD=3/4` 를 동시에 돌리면 나눠서 검사한다(`test/calc-guide-tests.js` 도 같음).
