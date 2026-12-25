@@ -34,3 +34,27 @@
   g('em1-ef-shell', (p) => [p.grounded ? { say: '접지: V = 9Q(1/a − 1/b)', expr: '9*Q*(1/a-1/b)' } : { say: '절연: V = 9Q(1/a − 1/b + 1/c)', expr: '9*Q*(1/a-1/b+1/c)' }]);
   g('em1-ef-levitate', one('V = mgd/q', 'm*1e-6*9.8*(d/100)/(qq*1e-9)'));
 })(globalThis.GISA);
+
+(function (G) {
+  'use strict';
+  const g = G.guide;
+  const one = (say, expr) => () => [{ say, expr }];
+  g('em1-ind-solenoid', one('L = μ₀μrN²S/l → mH', '4e-7*pi*mu*N^2*S*1e-4/(l/100)*1000'));
+  g('em1-ind-scale', one('a²b/c', 'a^2*b/c'));
+  g('em1-ind-turns-reverse', one('N₂ = N₁√(L₂/L₁)', 'N1*sqrt(L2/L1)'));
+  g('em1-ind-coupling', one('k = M/√(L₁L₂)', 'M/sqrt(L1*L2)'));
+  g('em1-ind-m-measure', one('M = (La − Lb)/4', '(La-Lb)/4'));
+  g('em1-ind-parallel', (p) => [p.aid ? { say: '가동: 분모 −2M', expr: '(L1*L2-M^2)/(L1+L2-2*M)' } : { say: '차동: 분모 +2M', expr: '(L1*L2-M^2)/(L1+L2+2*M)' }]);
+  g('em1-ind-mutual-emf', one('e = M·ΔI/Δt', 'M*1e-3*(I2-I1)/(t*1e-3)'));
+  g('em1-ind-coax', one('L[mH] = 0.2·ln(b/a)·km', '0.2*ln(b/a)*len'));
+  g('em1-ind-internal', one('L[μH] = 0.05·μr·l', '0.05*mu*len'));
+  g('em1-ind-sin-emf', one('Em = 2πf·L·Im', '2*pi*f*L*1e-3*Im'));
+  g('em1-ind-coupled-energy', (p) => [p.aid ? { say: '자속이 더해짐 → +MI₁I₂', expr: '0.5*L1*I1^2+0.5*L2*I2^2+M*I1*I2' } : { say: '자속 상쇄 → −MI₁I₂', expr: '0.5*L1*I1^2+0.5*L2*I2^2-M*I1*I2' }]);
+  g('em1-wave-field-from-power', one('E = √(377·P/(4πr²))', 'sqrt(377*P*1000/(4*pi*(d*1000)^2))'));
+  g('em1-wave-er-from-eh', one('εr = (377·H/E)²', '(377*H/E)^2'));
+  g('em1-wave-displacement', one('i_d = 2πf·ε₀εr·Em', '2*pi*f*1e6*8.855e-12*er*Em'));
+  g('em1-wave-critical', one('f = σ/(2πε₀εr)', 'sig/(2*pi*8.855e-12*er)'));
+  g('em1-wave-skin', one('δ = 1/√(πfμ₀σ) → mm', '1/sqrt(pi*f*4e-7*pi*sig)*1000'));
+  g('em1-wave-skin-scale', one('1/√(a·b·c)', '1/sqrt(a*b*c)'));
+  g('em1-wave-expression', (p) => [p.ask === 'er' ? { say: 'εr = (c·β/ω)²', expr: '(3e8*b/(w*1e8))^2' } : p.ask === 'lam' ? { say: 'λ = 2π/β', expr: '2*pi/b' } : { say: 'f = ω/2π → MHz', expr: 'w*1e8/(2*pi)/1e6' }]);
+})(globalThis.GISA);

@@ -966,3 +966,623 @@
     },
   });
 })(globalThis.GISA);
+
+// ── 인덕턴스 ──
+(function (G) {
+  'use strict';
+  const F = G.fmt;
+  const n = F.num;
+  const q = F.q;
+  const T = G.defineTemplate;
+  const PI = Math.PI;
+  const MU0 = 4 * PI * 1e-7;
+  const U = (u, d) => (v) => q(v, u, d);
+  const SC = (u) => (v) => F.qs(v, u);
+  const times = (v) => F.ratio(v) + '배';
+
+  T({
+    id: 'em1-ind-solenoid',
+    concept: 'em-inductance',
+    gen(r) {
+      const N = r.pick([200, 400, 500, 1000, 2000]);
+      const S = r.pick([2, 4, 5, 10, 20]);
+      const l = r.pick([20, 40, 50, 80, 100]);
+      const mu = r.pick([100, 500, 1000, 2000]);
+      const L = ((MU0 * mu * N * N * S * 1e-4) / (l / 100)) * 1000;
+      const lab = SC('mH');
+      return {
+        params: { N, S, l, mu },
+        text: '비투자율 ' + n(mu) + '인 환상 철심(평균 자로 길이 ' + q(l, 'cm') + ', 단면적 ' + q(S, 'cm²') + ')에 코일을 ' + n(N) + '회 감았어. 누설 자속이 없다면 자기 인덕턴스는 약 몇 mH야?',
+        formula: 'L = μ₀μr·N²·S / l',
+        label: lab,
+        answer: L,
+        distractors: [
+          { v: L / N, why: 'N을 한 번만 곱했어. 자속이 N에 비례하고 쇄교도 N번이라 N²이야.' },
+          { v: L / mu, why: '비투자율을 빠뜨렸어.' },
+          { v: L * 100, why: 'cm²를 m²로 바꿀 때 10⁻⁴인데 10⁻²만 했어.' },
+          { v: L / 100, why: '길이 cm → m 환산이 빠졌어.' },
+          { v: L / 2, why: '½은 에너지 식(½LI²)에만 있어.' },
+        ],
+        conclusion: 'L = 4π×10⁻⁷ × ' + n(mu) + ' × ' + n(N) + '² × ' + S + '×10⁻⁴ / ' + n(l / 100) + ' ≈ ' + lab(L),
+        steps: [
+          '코일 인덕턴스 L = NΦ/I. 철심 자속 Φ = μ₀μr(N I/l)S를 넣으면 L = μ₀μrN²S/l.',
+          '단위: S = ' + S + '×10⁻⁴ m², l = ' + n(l / 100) + ' m.',
+          '계산하면 ' + F.sci(L / 1000) + ' H = ' + lab(L) + '.',
+        ],
+        check: '자기저항 Rm = l/(μS) = ' + F.sci(l / 100 / (MU0 * mu * S * 1e-4)) + ' AT/Wb로도 L = N²/Rm이야.',
+        traps: ['인덕턴스는 감은 수의 "제곱"에 비례해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-scale',
+    concept: 'em-inductance',
+    gen(r) {
+      const a = r.pick([1, 2, 3, 4]);
+      const b = r.pick([1, 2, 3]);
+      const c = r.pick([1, 2, 4]);
+      if (a === 1 && b === 1 && c === 1) return null;
+      const ans = (a * a * b) / c;
+      const parts = [];
+      if (a !== 1) parts.push('감은 수를 ' + a + '배');
+      if (b !== 1) parts.push('철심 단면적을 ' + b + '배');
+      if (c !== 1) parts.push('자로 길이를 ' + c + '배');
+      return {
+        params: { a, b, c },
+        text: '환상 솔레노이드에서 ' + parts.join(', ') + '로 바꿨어(재질은 같고 누설·포화 없음). 자기 인덕턴스는 몇 배가 될까?',
+        formula: 'L = μN²S / l',
+        label: times,
+        answer: ans,
+        distractors: [
+          { v: (a * b) / c, why: '감은 수를 제곱하지 않았어.' },
+          { v: a * a * b * c, why: '길이는 분모야. 길어지면 L은 줄어.' },
+          { v: (a * a * c) / b, why: '단면적과 길이의 자리를 바꿨어.' },
+          { v: a * a, why: '감은 수 변화만 반영했어.' },
+          { v: c / (a * a * b), why: '배수를 뒤집었어.' },
+        ],
+        conclusion: 'L ∝ N²S/l → ' + a + '² × ' + b + ' ÷ ' + c + ' = ' + times(ans),
+        steps: ['L = μN²S/l: N은 제곱, S는 분자, l은 분모.', 'N ' + a + '배 → ' + a * a + '배, S ' + b + '배, l ' + c + '배.', a * a + ' × ' + b + ' ÷ ' + c + ' = ' + times(ans) + '.'],
+        check: '모두 1로 두고 바꾼 값을 넣으면 ' + a + '²·' + b + '/' + c + ' = ' + F.ratio(ans) + '.',
+        traps: ['L ∝ N²이라 감은 수 2배면 인덕턴스 4배야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-turns-reverse',
+    concept: 'em-inductance',
+    gen(r) {
+      const N1 = r.pick([100, 200, 300, 400, 500, 600]);
+      const L1 = r.pick([2, 4, 5, 8, 10, 20]);
+      const k = r.pick([2, 3, 1.5, 0.5, 4]);
+      const L2 = L1 * k * k;
+      const N2 = N1 * k;
+      const lab = U('회');
+      return {
+        params: { N1, L1, L2 },
+        text: n(N1) + '회 감은 환상 코일의 자기 인덕턴스가 ' + q(L1, 'mH') + '야. 철심은 그대로 두고 인덕턴스를 ' + q(L2, 'mH') + '로 만들려면 감은 수를 몇 회로 해야 해?',
+        formula: 'L ∝ N² → N₂ = N₁√(L₂/L₁)',
+        label: lab,
+        answer: N2,
+        distractors: [
+          { v: (N1 * L2) / L1, why: 'L이 N에 그냥 비례한다고 봤어. N²에 비례해.' },
+          { v: N1 * (L2 / L1) ** 2, why: '제곱근을 해야 하는데 제곱했어.' },
+          { v: N1 * Math.sqrt(L1 / L2), why: '비를 뒤집었어.' },
+          { v: N2 * 2, why: '2배를 더했어.' },
+        ],
+        conclusion: 'N₂ = ' + n(N1) + ' × √(' + n(L2) + '/' + n(L1) + ') = ' + lab(N2),
+        steps: ['철심이 같으면 L은 N²에만 비례해: L₂/L₁ = (N₂/N₁)².', '그래서 N₂ = N₁√(L₂/L₁) = ' + n(N1) + ' × √' + n(k * k) + '.', '= ' + lab(N2) + '.'],
+        check: n(L1) + ' × (' + n(N2) + '/' + n(N1) + ')² = ' + n(L2) + ' mH.',
+        traps: ['인덕턴스 4배 → 감은 수 2배.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-coupling',
+    concept: 'em-inductance',
+    gen(r) {
+      const [L1, L2] = r.pick([[4, 9], [9, 16], [4, 25], [16, 25], [1, 4], [2, 8], [8, 18], [25, 36]]);
+      const k = r.pick([0.2, 0.4, 0.5, 0.6, 0.75, 0.8, 0.9]);
+      const M = +(k * Math.sqrt(L1 * L2)).toFixed(4);
+      const lab = U('', 3);
+      return {
+        params: { L1, L2, M },
+        text: '자기 인덕턴스가 ' + q(L1, 'mH') + '와 ' + q(L2, 'mH') + '인 두 코일 사이의 상호 인덕턴스가 ' + q(M, 'mH') + '야. 결합계수 k는?',
+        formula: 'k = M / √(L₁L₂)',
+        label: lab,
+        answer: k,
+        distractors: [
+          { v: M / (L1 * L2), why: '√를 씌우지 않았어.' },
+          { v: (2 * M) / (L1 + L2), why: '산술평균으로 나눴어. 기하평균 √(L₁L₂)이야.' },
+          { v: (M * M) / (L1 * L2), why: '이건 k²이야. 마지막에 제곱근을 취해야 해.' },
+          { v: M / L1, why: 'L₁만으로 나눴어.' },
+          { v: 1 - k, why: '누설 쪽 값을 답했어.' },
+        ],
+        conclusion: 'k = ' + n(M) + ' / √(' + L1 + ' × ' + L2 + ') = ' + lab(k),
+        steps: ['결합계수는 "완전 결합일 때의 M"에 대한 실제 M의 비율이야. 완전 결합값 = √(L₁L₂).', '√(' + L1 + ' × ' + L2 + ') = ' + n(Math.sqrt(L1 * L2), 4) + ' mH.', 'k = ' + n(M) + ' ÷ ' + n(Math.sqrt(L1 * L2), 4) + ' = ' + lab(k) + '.'],
+        check: 'k는 항상 0과 1 사이여야 해.',
+        traps: ['누설 자속이 없으면 k = 1, 두 코일이 직교하면 k = 0.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-m-measure',
+    concept: 'em-inductance',
+    gen(r) {
+      const M = r.pick([2, 3, 4, 5, 6, 8, 10, 12, 15]);
+      const base = r.pick([60, 80, 100, 120, 150]);
+      const La = base + 2 * M;
+      const Lb = base - 2 * M;
+      const lab = U('mH', 2);
+      return {
+        params: { La, Lb },
+        text: '두 코일을 직렬로 이어 합성 인덕턴스를 쟀더니, 한 방향으로 이으면 ' + q(La, 'mH') + ', 한 코일의 단자를 뒤집어 이으면 ' + q(Lb, 'mH') + '였어. 두 코일의 상호 인덕턴스는?',
+        formula: 'M = (L가동 − L차동) / 4',
+        label: lab,
+        answer: M,
+        distractors: [
+          { v: (La - Lb) / 2, why: '4가 아니라 2로 나눴어. 가동과 차동의 차이는 +2M − (−2M) = 4M.' },
+          { v: La - Lb, why: '차이 자체는 4M이야.' },
+          { v: (La + Lb) / 4, why: '더했어. 합은 L₁ + L₂의 2배라 M이 지워져.' },
+          { v: (La + Lb) / 2, why: '이건 L₁ + L₂야.' },
+          { v: (La - Lb) / 8, why: '8로 나눴어.' },
+        ],
+        conclusion: 'M = (' + n(La) + ' − ' + n(Lb) + ') / 4 = ' + lab(M),
+        steps: ['큰 값이 가동: L₁ + L₂ + 2M = ' + n(La) + '.', '작은 값이 차동: L₁ + L₂ − 2M = ' + n(Lb) + '.', '두 식을 빼면 4M = ' + n(La - Lb) + ' → M = ' + lab(M) + '.'],
+        check: 'L₁ + L₂ = ' + n(base) + ' mH, ' + n(base) + ' ± 2×' + n(M) + ' = ' + n(La) + ', ' + n(Lb) + '.',
+        traps: ['가동 − 차동 = 4M, 가동 + 차동 = 2(L₁ + L₂).'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-parallel',
+    concept: 'em-inductance',
+    gen(r) {
+      const L1 = r.pick([4, 6, 8, 10, 12]);
+      const L2 = r.pick([6, 9, 12, 16, 20]);
+      const M = r.pick([1, 2, 3, 4, 5]);
+      if (M * M >= L1 * L2 * 0.8 || M >= Math.min(L1, L2)) return null;
+      const aid = r.chance(0.5);
+      const num = L1 * L2 - M * M;
+      const ans = num / (L1 + L2 + (aid ? -2 : 2) * M);
+      const lab = U('mH', 3);
+      return {
+        params: { L1, L2, M, aid },
+        text: '자기 인덕턴스 ' + q(L1, 'mH') + ', ' + q(L2, 'mH') + '인 두 코일(상호 인덕턴스 ' + q(M, 'mH') + ')을 ' + (aid ? '가동 결합(같은 극성끼리 연결)' : '차동 결합(반대 극성끼리 연결)') + '이 되도록 병렬 접속했어. 합성 인덕턴스는 약 몇 mH야?',
+        formula: aid ? 'L = (L₁L₂ − M²)/(L₁ + L₂ − 2M)' : 'L = (L₁L₂ − M²)/(L₁ + L₂ + 2M)',
+        label: lab,
+        answer: ans,
+        distractors: [
+          { v: num / (L1 + L2 + (aid ? 2 : -2) * M), why: '분모의 부호를 반대로 썼어. 병렬에서는 가동이 −2M, 차동이 +2M.' },
+          { v: (L1 * L2) / (L1 + L2), why: '상호 인덕턴스를 무시했어.' },
+          { v: L1 + L2 + (aid ? 2 : -2) * M, why: '직렬 합성식을 썼어.' },
+          { v: (L1 * L2 + M * M) / (L1 + L2 + (aid ? -2 : 2) * M), why: '분자는 L₁L₂ − M²이야.' },
+          { v: num / (L1 + L2), why: '분모의 2M을 빠뜨렸어.' },
+        ],
+        conclusion: 'L = (' + L1 + '×' + L2 + ' − ' + M + '²) / (' + L1 + ' + ' + L2 + (aid ? ' − ' : ' + ') + 2 * M + ') = ' + lab(ans),
+        steps: ['병렬 결합 코일: 분자는 L₁L₂ − M².', (aid ? '가동은 분모가 L₁ + L₂ − 2M' : '차동은 분모가 L₁ + L₂ + 2M') + ' (직렬과 부호가 반대로 보여).', num + ' ÷ ' + (L1 + L2 + (aid ? -2 : 2) * M) + ' = ' + lab(ans) + '.'],
+        check: 'M = 0이면 저항 병렬처럼 L₁L₂/(L₁ + L₂)이 돼.',
+        traps: ['직렬 가동 +2M, 병렬 가동 분모 −2M.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-mutual-emf',
+    concept: 'em-inductance',
+    gen(r) {
+      const M = r.pick([20, 50, 100, 200, 500]);
+      const I1 = r.pick([1, 2, 3, 5]);
+      const I2 = I1 + r.pick([2, 4, 5, 8, 10]);
+      const t = r.pick([2, 5, 10, 20, 50]);
+      const e = (M * 1e-3 * (I2 - I1)) / (t * 1e-3);
+      const lab = U('V', 2);
+      return {
+        params: { M, I1, I2, t },
+        text: '상호 인덕턴스가 ' + q(M, 'mH') + '인 두 코일이 있어. 1차 코일 전류가 ' + q(t, 'ms') + ' 동안 ' + q(I1, 'A') + '에서 ' + q(I2, 'A') + '로 고르게 늘었을 때 2차 코일에 유도되는 기전력의 크기는?',
+        formula: 'e₂ = M × ΔI₁/Δt',
+        label: lab,
+        answer: e,
+        distractors: [
+          { v: (M * 1e-3 * I2) / (t * 1e-3), why: '전류의 "변화량"이 아니라 나중 값을 썼어.' },
+          { v: (M * 1e-3 * (I2 - I1)) / t, why: 'ms를 s로 바꾸지 않았어.' },
+          { v: e * 1000, why: 'mH를 H로 바꾸지 않았어.' },
+          { v: M * 1e-3 * (I2 - I1), why: '시간으로 나누지 않았어.' },
+          { v: e / 2, why: '½은 에너지 식에만 붙어.' },
+        ],
+        conclusion: 'e₂ = ' + n(M / 1000) + ' × (' + I2 + ' − ' + I1 + ') / ' + n(t / 1000) + ' = ' + lab(e),
+        steps: ['1차 전류가 변하면 그 자속이 2차 코일을 뚫고 지나가며 변해.', '단위: M = ' + n(M / 1000) + ' H, Δt = ' + n(t / 1000) + ' s, ΔI = ' + (I2 - I1) + ' A.', 'e₂ = M·ΔI/Δt = ' + lab(e) + '.'],
+        check: '1 H, 1 A/s면 1 V라는 정의에 맞춰 ' + n(M / 1000) + ' × ' + n((I2 - I1) / (t / 1000), 1) + ' A/s.',
+        traps: ['상호 유도는 "1차 전류 변화 → 2차 전압". 전류가 일정하면 0.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-coax',
+    concept: 'em-inductance',
+    gen(r) {
+      const a = r.pick([1, 2, 3, 5]);
+      const k = r.pick([2, 3, 4, 5, 8, 10]);
+      const b = a * k;
+      const len = r.pick([1, 2, 5, 10]);
+      const L = 0.2 * Math.log(k) * len;
+      const lab = U('mH', 4);
+      return {
+        params: { a, b, len },
+        text: '내부 도체의 바깥 반지름이 ' + q(a, 'mm') + ', 외부 도체의 안 반지름이 ' + q(b, 'mm') + '인 동축 케이블(사이는 비투자율 1)이 있어. 전류는 도체 표면으로만 흐른다고 볼 때 길이 ' + q(len, 'km') + '의 인덕턴스는 약 몇 mH야?',
+        formula: 'L = (μ₀l / 2π) × ln(b/a)',
+        label: lab,
+        answer: L,
+        distractors: [
+          { v: 0.2 * Math.log10(k) * len, why: '상용로그를 썼어. 자연로그 ln이야.' },
+          { v: 0.4 * Math.log(k) * len, why: '평행 2선(μ₀/π) 식을 썼어. 동축은 μ₀/(2π).' },
+          { v: 0.2 * k * len, why: 'ln을 빼먹고 b/a만 곱했어.' },
+          { v: (0.2 * len) / Math.log(k), why: 'ln(b/a)를 분모에 뒀어. 그건 정전용량 식의 모양이야.' },
+          { v: L * 2 * PI, why: '2π로 나누지 않았어.' },
+        ],
+        conclusion: 'L = 2×10⁻⁷ × ln ' + k + ' × ' + len * 1000 + ' m = ' + lab(L),
+        steps: ['두 도체 사이의 자계 H = I/(2πr)에서 사이를 지나는 자속을 a부터 b까지 더하면 (μ₀I/2π)ln(b/a) (1 m당).', 'L = Φ/I = (μ₀/2π)ln(b/a) = 2×10⁻⁷ × ln(b/a) [H/m].', 'b/a = ' + k + ', 길이 ' + n(len * 1000) + ' m를 곱해 ' + lab(L) + '.'],
+        check: '동축선의 C = 2πε/ln(b/a)와 곱하면 LC = με가 돼.',
+        traps: ['동축 μ/(2π), 평행 2선 μ/π.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-internal',
+    concept: 'em-inductance',
+    gen(r) {
+      const d = r.pick([2, 4, 5, 10, 20]);
+      const len = r.pick([10, 50, 100, 200, 500, 1000, 2000]);
+      const mu = r.pick([1, 1, 100, 200, 500]);
+      const L = 0.05 * mu * len;
+      const lab = U('μH', 2);
+      return {
+        params: { len, mu },
+        text: '지름 ' + q(d, 'mm') + ', 길이 ' + q(len, 'm') + ', 비투자율 ' + n(mu) + '인 원통 도선에 전류가 단면에 고르게 흘러. 도선 "내부" 자속에 의한 인덕턴스는 몇 μH야?',
+        formula: 'L내부 = μ·l / (8π)  (반지름과 무관)',
+        label: lab,
+        answer: L,
+        distractors: [
+          { v: 2 * L, why: '8π가 아니라 4π로 나눴어.' },
+          { v: 4 * L, why: '2π로 나눴어. 내부 인덕턴스는 μ/(8π).' },
+          { v: L / 2, why: '16π로 나눴어.' },
+          { v: (L * d) / 2, why: '반지름을 곱했어. 내부 인덕턴스는 굵기와 상관없어.' },
+          { v: L * 1000, why: '단위를 잘못 바꿨어. 4π×10⁻⁷/(8π) = 0.05×10⁻⁶.' },
+        ],
+        conclusion: 'L = 4π×10⁻⁷ × ' + n(mu) + ' × ' + n(len) + ' / (8π) = ' + lab(L),
+        steps: ['도선 안쪽에도 자계 H = rI/(2πa²)가 있어 자기 에너지가 저장돼.', '그 에너지를 적분해 ½LI²과 비교하면 1 m당 μ/(8π).', 'μ₀/(8π) = 0.05 μH/m → 0.05 × ' + n(mu) + ' × ' + n(len) + ' = ' + lab(L) + '.'],
+        check: '지름 ' + d + ' mm는 답에 들어가지 않아. a가 지워지는 것이 정상이야.',
+        traps: ['내부 인덕턴스 μ/(8π) [H/m]는 도선 반지름과 무관.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-sin-emf',
+    concept: 'em-inductance',
+    gen(r) {
+      const L = r.pick([10, 20, 50, 100, 200, 500]);
+      const Im = r.pick([1, 2, 4, 5, 10]);
+      const f = r.pick([50, 60, 100, 400, 1000]);
+      const e = 2 * PI * f * L * 1e-3 * Im;
+      const lab = U('V', 2);
+      return {
+        params: { L, Im, f },
+        text: '인덕턴스 ' + q(L, 'mH') + '인 코일에 i = ' + Im + '·sin(2π×' + f + '·t) [A] 의 전류가 흘러. 코일에 유도되는 기전력의 최대값은?',
+        formula: 'e = −L·di/dt → 최대값 = ωL·Im',
+        label: lab,
+        answer: e,
+        distractors: [
+          { v: f * L * 1e-3 * Im, why: 'ω 대신 f를 넣었어. ω = 2πf야.' },
+          { v: L * 1e-3 * Im, why: '미분하면 앞으로 나오는 ω를 빠뜨렸어.' },
+          { v: e / Math.SQRT2, why: '실효값이야. 최대값을 물었어.' },
+          { v: e * 1000, why: 'mH를 H로 바꾸지 않았어.' },
+          { v: (L * 1e-3 * Im) / (2 * PI * f), why: 'ω로 나눴어. 적분이 아니라 미분이야.' },
+        ],
+        conclusion: 'Em = 2π × ' + f + ' × ' + n(L / 1000) + ' × ' + Im + ' ≈ ' + lab(e),
+        steps: ['기전력의 크기는 L × (전류가 변하는 빠르기).', 'sin ωt를 미분하면 ω cos ωt라서 최대 변화율은 ω·Im.', 'Em = ωLIm = ' + n(2 * PI * f, 2) + ' × ' + n(L / 1000) + ' × ' + Im + ' ≈ ' + lab(e) + '.'],
+        check: '주파수가 2배면 기전력도 2배.',
+        traps: ['기전력 파형은 전류보다 90° 앞서거나(전압 강하) 뒤져(역기전력).'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-ind-coupled-energy',
+    concept: 'em-inductance',
+    gen(r) {
+      const L1 = r.pick([4, 6, 8, 10]);
+      const L2 = r.pick([5, 9, 12, 16]);
+      const M = r.pick([1, 2, 3, 4]);
+      const I1 = r.pick([2, 3, 4, 5]);
+      const I2 = r.pick([1, 2, 3, 4]);
+      const aid = r.chance(0.5);
+      const W = 0.5 * L1 * I1 * I1 + 0.5 * L2 * I2 * I2 + (aid ? 1 : -1) * M * I1 * I2;
+      const lab = U('mJ', 2);
+      return {
+        params: { L1, L2, M, I1, I2, aid },
+        text: '결합된 두 코일의 자기 인덕턴스가 ' + q(L1, 'mH') + ', ' + q(L2, 'mH') + ', 상호 인덕턴스가 ' + q(M, 'mH') + '야. 각각 ' + q(I1, 'A') + ', ' + q(I2, 'A') + '의 직류가 흘러 두 자속이 서로 ' + (aid ? '더해지는' : '상쇄되는') + ' 방향일 때 저장된 전체 에너지는?',
+        formula: 'W = ½L₁I₁² + ½L₂I₂² ± M·I₁I₂',
+        label: lab,
+        answer: W,
+        distractors: [
+          { v: 0.5 * L1 * I1 * I1 + 0.5 * L2 * I2 * I2, why: '상호 인덕턴스 항을 빠뜨렸어.' },
+          { v: 0.5 * L1 * I1 * I1 + 0.5 * L2 * I2 * I2 + (aid ? -1 : 1) * M * I1 * I2, why: 'M 항의 부호가 반대야. 자속이 더해지면 +, 상쇄되면 −.' },
+          { v: 0.5 * L1 * I1 * I1 + 0.5 * L2 * I2 * I2 + (aid ? 0.5 : -0.5) * M * I1 * I2, why: 'M 항에는 ½이 붙지 않아(서로 주고받는 2개가 합쳐져서).' },
+          { v: L1 * I1 * I1 + L2 * I2 * I2 + (aid ? 2 : -2) * M * I1 * I2, why: '전체에 ½을 빠뜨렸어.' },
+          { v: 0.5 * (L1 + L2 + (aid ? 2 : -2) * M) * I1 * I2, why: '두 전류가 같을 때 쓰는 직렬식을 억지로 썼어.' },
+        ],
+        conclusion: 'W = ' + n(0.5 * L1 * I1 * I1) + ' + ' + n(0.5 * L2 * I2 * I2) + (aid ? ' + ' : ' − ') + n(M * I1 * I2) + ' = ' + lab(W),
+        steps: ['L은 mH 그대로 두면 답이 mJ로 나와.', '½L₁I₁² = ' + n(0.5 * L1 * I1 * I1) + ', ½L₂I₂² = ' + n(0.5 * L2 * I2 * I2) + ', M·I₁I₂ = ' + n(M * I1 * I2) + '.', (aid ? '더하는' : '빼는') + ' 방향이라 W = ' + lab(W) + '.'],
+        check: '어느 방향이든 에너지는 음수가 될 수 없어(M² < L₁L₂).',
+        traps: ['상호 항 MI₁I₂에는 ½이 없어.'],
+      };
+    },
+  });
+})(globalThis.GISA);
+
+// ── 전자파 ──
+(function (G) {
+  'use strict';
+  const F = G.fmt;
+  const n = F.num;
+  const q = F.q;
+  const T = G.defineTemplate;
+  const PI = Math.PI;
+  const EPS0 = 8.855e-12;
+  const MU0 = 4 * PI * 1e-7;
+  const U = (u, d) => (v) => q(v, u, d);
+  const SC = (u) => (v) => F.qs(v, u);
+  const times = (v) => F.ratio(v) + '배';
+
+  T({
+    id: 'em1-wave-field-from-power',
+    concept: 'em-wave',
+    gen(r) {
+      const P = r.pick([1, 5, 10, 20, 50, 100]);
+      const d = r.pick([1, 2, 5, 10, 20, 50]);
+      const S = (P * 1000) / (4 * PI * (d * 1000) ** 2);
+      const E = Math.sqrt(377 * S);
+      const lab = SC('V/m');
+      return {
+        params: { P, d },
+        text: '자유 공간의 한 점에서 ' + q(P, 'kW') + '의 전파를 모든 방향으로 고르게 방사해. ' + q(d, 'km') + ' 떨어진 곳의 전계의 세기(실효값)는 약 얼마야? (고유 임피던스 377 Ω)',
+        formula: 'S = P/(4πr²),  S = E²/377',
+        label: lab,
+        answer: E,
+        distractors: [
+          { v: Math.sqrt(2) * E, why: '최대값이야. S = E²/377의 E는 실효값이야.' },
+          { v: E * Math.sqrt(4 * PI), why: '구의 넓이 4πr²에서 4π를 빠뜨렸어.' },
+          { v: E * 1000, why: 'km를 m로 바꾸지 않았어.' },
+          { v: S, why: '이건 포인팅 벡터(W/m²)야. 전계를 구하려면 √(377S).' },
+          { v: Math.sqrt(S / 377), why: '이건 자계 H야.' },
+        ],
+        conclusion: 'S = ' + F.sci(S) + ' W/m² → E = √(377 × S) ≈ ' + lab(E),
+        steps: ['사방으로 퍼지니 거리 r에서는 반지름 r인 구 겉넓이 4πr²에 전력이 나눠져.', 'S = ' + P * 1000 + ' / (4π × ' + n(d * 1000) + '²) = ' + F.sci(S) + ' W/m².', '평면파에서 S = EH = E²/377 → E = √(377S) ≈ ' + lab(E) + '.'],
+        check: '거리가 2배면 전계는 절반(S는 1/4).',
+        traps: ['S는 1/r², E는 1/r로 줄어.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-wave-er-from-eh',
+    concept: 'em-wave',
+    gen(r) {
+      const er = r.pick([4, 9, 16, 25, 36, 49, 64, 81, 2.25]);
+      const eta = 377 / Math.sqrt(er);
+      const H = r.pick([0.1, 0.2, 0.5, 1, 2]);
+      const E = +(eta * H).toFixed(4);
+      const lab = U('', 2);
+      return {
+        params: { E, H },
+        text: '비투자율이 1인 어떤 유전체 속을 평면 전자파가 지나가. 전계가 ' + q(E, 'V/m', 4) + ', 같은 순간의 자계가 ' + q(H, 'A/m') + '였다면 이 유전체의 비유전율은 약 얼마야? (진공의 고유 임피던스 377 Ω)',
+        formula: 'η = E/H = 377/√εr → εr = (377·H/E)²',
+        label: lab,
+        answer: (377 * H / E) ** 2,
+        distractors: [
+          { v: (377 * H) / E, why: '제곱하지 않았어. 377/η = √εr이야.' },
+          { v: Math.sqrt((377 * H) / E), why: '제곱 대신 제곱근을 씌웠어.' },
+          { v: (E / H) ** 2 / 377, why: '식을 잘못 옮겼어.' },
+          { v: (377 * H / E) ** 2 * 2, why: '2를 곱할 이유가 없어.' },
+          { v: 377 / E, why: '자계 H를 빠뜨렸어.' },
+        ],
+        conclusion: 'η = ' + n(E / H, 2) + ' Ω → εr = (377/' + n(E / H, 2) + ')² ≈ ' + lab((377 * H / E) ** 2),
+        steps: ['평면파에서 E/H는 매질의 고유 임피던스 η야.', 'η = ' + n(E, 4) + ' / ' + n(H) + ' = ' + n(E / H, 2) + ' Ω.', 'μr = 1이면 η = 377/√εr → εr = (377/η)² ≈ ' + lab((377 * H / E) ** 2) + '.'],
+        check: 'εr이 1보다 크면 η는 377보다 작아야 해.',
+        traps: ['마지막 제곱을 잊지 마.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-wave-displacement',
+    concept: 'em-wave',
+    gen(r) {
+      const er = r.pick([1, 2, 4, 5, 10, 80]);
+      const Em = r.pick([10, 20, 50, 100, 500]);
+      const f = r.pick([1, 5, 10, 50, 100, 500]);
+      const J = 2 * PI * f * 1e6 * EPS0 * er * Em;
+      const lab = SC('A/m²');
+      return {
+        params: { er, Em, f },
+        text: '비유전율 ' + er + '인 유전체에 E = ' + Em + '·sin(2π×' + f + '×10⁶·t) [V/m] 의 전계가 있어. 변위전류밀도의 최대값은 약 얼마야? (ε₀ = 8.855×10⁻¹²)',
+        formula: 'i_d = ∂D/∂t = ε·∂E/∂t → 최대값 ωε₀εr·Em',
+        label: lab,
+        answer: J,
+        distractors: [
+          { v: J / er, why: '비유전율을 빠뜨렸어.' },
+          { v: J / (2 * PI), why: 'ω 대신 f를 넣었어.' },
+          { v: EPS0 * er * Em, why: '이건 전속밀도 D의 최대값이야. 시간 미분(ω)을 해야 전류밀도야.' },
+          { v: J / 1e6, why: 'MHz의 10⁶을 빠뜨렸어.' },
+          { v: (EPS0 * er * Em) / (2 * PI * f * 1e6), why: '미분이 아니라 적분을 했어.' },
+        ],
+        conclusion: 'i_d = 2π × ' + f + '×10⁶ × 8.855×10⁻¹² × ' + er + ' × ' + Em + ' ≈ ' + lab(J),
+        steps: ['변위전류는 전속밀도 D = ε₀εrE가 시간에 따라 변해서 생기는 전류야.', 'sin을 미분하면 ω가 앞으로 나와. ω = 2π × ' + f + '×10⁶.', '최대값 = ω ε₀ εr Em ≈ ' + lab(J) + '.'],
+        check: '주파수에 비례하니 직류(f = 0)면 변위전류가 0.',
+        traps: ['변위전류는 전계보다 위상이 90° 앞서.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-wave-critical',
+    concept: 'em-wave',
+    gen(r) {
+      const sig = r.pick([1e-3, 2e-3, 5e-3, 1e-2, 0.04, 0.1, 4]);
+      const er = r.pick([2, 4, 5, 10, 15, 80]);
+      const f = sig / (2 * PI * EPS0 * er);
+      const lab = SC('Hz');
+      return {
+        params: { sig, er },
+        text: '도전율 ' + F.sci(sig) + ' S/m, 비유전율 ' + er + '인 매질이 있어. 전도전류와 변위전류의 크기가 같아지는 주파수는 약 얼마야? (ε₀ = 8.855×10⁻¹²)',
+        formula: 'σE = ωεE → f = σ / (2πε₀εr)',
+        label: lab,
+        answer: f,
+        distractors: [
+          { v: f * 2 * PI, why: '이건 각주파수 ω야. f = ω/(2π).' },
+          { v: f * er, why: '비유전율을 빠뜨렸어.' },
+          { v: (2 * PI * EPS0 * er) / sig, why: '분자와 분모를 뒤집었어.' },
+          { v: f / 2, why: '4π로 나눴어.' },
+          { v: f * PI, why: 'π를 빠뜨렸어.' },
+        ],
+        conclusion: 'f = ' + F.sci(sig) + ' / (2π × 8.855×10⁻¹² × ' + er + ') ≈ ' + lab(f),
+        steps: ['전도전류밀도 = σE, 변위전류밀도 크기 = ωεE.', '둘이 같으면 σ = ωε, 즉 ω = σ/ε.', 'f = σ/(2πε₀εr) ≈ ' + lab(f) + '.'],
+        check: '이 주파수보다 낮으면 도체처럼(전도전류가 큼), 높으면 유전체처럼 행동해.',
+        traps: ['E는 양변에서 지워지니 전계 크기는 필요 없어.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-wave-skin',
+    concept: 'em-wave',
+    gen(r) {
+      const f = r.pick([50, 60, 1000, 1e4, 1e5, 1e6]);
+      const sig = r.pick([5.8e7, 3.5e7, 1.0e7]);
+      const d = (1 / Math.sqrt(PI * f * MU0 * sig)) * 1000;
+      const lab = SC('mm');
+      return {
+        params: { f, sig },
+        text: '도전율 ' + F.sci(sig) + ' S/m, 비투자율 1인 도체에 주파수 ' + q(f, 'Hz') + '의 교류가 흐를 때 표피 깊이(침투 깊이)는 약 몇 mm야?',
+        formula: 'δ = 1 / √(π·f·μ·σ)',
+        label: lab,
+        answer: d,
+        distractors: [
+          { v: d * Math.SQRT2, why: 'π 대신 π/2를 넣었어. δ = √(2/(ωμσ)) = 1/√(πfμσ).' },
+          { v: d / Math.SQRT2, why: '2πfμσ의 제곱근을 썼어.' },
+          { v: d * Math.sqrt(PI), why: 'π를 빠뜨렸어.' },
+          { v: d / 1000, why: 'm를 mm로 바꾸지 않았어.' },
+          { v: d * 2, why: '2배 했어.' },
+        ],
+        conclusion: 'δ = 1/√(π × ' + n(f) + ' × 4π×10⁻⁷ × ' + F.sci(sig) + ') ≈ ' + lab(d),
+        steps: ['교류는 도체 겉쪽으로 몰려. 전류밀도가 표면의 1/e(약 37%)로 줄어드는 깊이가 δ.', 'δ = 1/√(πfμσ), μ = 4π×10⁻⁷ H/m.', '계산하면 m 단위로 나오니 1000을 곱해 ' + lab(d) + '.'],
+        check: '주파수가 높을수록 얇아져. 구리 60 Hz는 약 8.5 mm야.',
+        traps: ['f, μ, σ가 모두 제곱근 안의 분모에 있어.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-wave-skin-scale',
+    concept: 'em-wave',
+    gen(r) {
+      const a = r.pick([1, 4, 9, 16, 25, 100]);
+      const b = r.pick([1, 4]);
+      const c = r.pick([1, 4, 9]);
+      if (a === 1 && b === 1 && c === 1) return null;
+      const ans = 1 / Math.sqrt(a * b * c);
+      const parts = [];
+      if (a !== 1) parts.push('주파수를 ' + a + '배');
+      if (b !== 1) parts.push('도전율을 ' + b + '배');
+      if (c !== 1) parts.push('투자율을 ' + c + '배');
+      return {
+        params: { a, b, c },
+        text: '도체의 표피 효과에서 ' + parts.join(', ') + '로 하면 표피 깊이는 몇 배가 될까?',
+        formula: 'δ = 1/√(πfμσ)',
+        label: times,
+        answer: ans,
+        distractors: [
+          { v: 1 / (a * b * c), why: '제곱근을 빠뜨렸어.' },
+          { v: Math.sqrt(a * b * c), why: '거꾸로야. 주파수·투자율·도전율이 커지면 표피 깊이는 얕아져.' },
+          { v: a * b * c, why: '비례한다고 착각했어.' },
+          { v: 1 / Math.sqrt(a), why: '주파수만 반영했거나 다른 값을 빠뜨렸어.' },
+          { v: 1, why: '변하지 않는다고 봤어.' },
+          { v: 1 / (a * b * c) ** 2, why: '제곱을 했어.' },
+        ],
+        conclusion: 'δ ∝ 1/√(fμσ) → 1/√(' + a * b * c + ') = ' + times(ans),
+        steps: ['δ = 1/√(πfμσ)라서 f·μ·σ 곱의 제곱근에 반비례해.', '곱의 변화: ' + a + ' × ' + c + ' × ' + b + ' = ' + a * b * c + '배.', '1/√' + a * b * c + ' = ' + times(ans) + '.'],
+        check: '표피 깊이가 얕아지면 전류가 흐르는 단면이 줄어 교류 저항은 커져.',
+        traps: ['주파수 4배 → 표피 깊이 1/2.'],
+      };
+    },
+  });
+
+  T({
+    id: 'em1-wave-expression',
+    concept: 'em-wave',
+    gen(r) {
+      const er = r.pick([4, 9, 16, 25]);
+      const b = r.pick([1, 2, 4, 5, 10]);
+      const w = +((3 * b) / Math.sqrt(er)).toFixed(4); // ×10⁸
+      const ask = r.pick(['er', 'lam', 'f']);
+      const v = (w * 1e8) / b;
+      let ans, lab, question, dis, concl, last;
+      if (ask === 'er') {
+        ans = (3e8 / v) ** 2;
+        lab = U('', 2);
+        question = '이 매질의 비유전율은? (비투자율 1, c = 3×10⁸ m/s)';
+        dis = [
+          { v: 3e8 / v, why: '제곱하지 않았어. v = c/√εr.' },
+          { v: v / 3e8, why: '비를 뒤집고 제곱도 안 했어.' },
+          { v: (3e8 / v) ** 4, why: '두 번 제곱했어.' },
+          { v: ans * 2, why: '2배 했어.' },
+        ];
+        concl = 'εr = (c/v)² = (3×10⁸ / ' + F.sci(v) + ')² = ' + lab(ans);
+        last = 'εr = (c/v)² = ' + lab(ans) + '.';
+      } else if (ask === 'lam') {
+        ans = (2 * PI) / b;
+        lab = U('m', 3);
+        question = '파장은 약 몇 m야?';
+        dis = [
+          { v: b / (2 * PI), why: '뒤집었어. λ = 2π/β.' },
+          { v: PI / b, why: '2를 빠뜨렸어.' },
+          { v: (2 * PI) / (w * 1e8), why: 'ω로 나눈 건 주기(s)야.' },
+          { v: 1 / b, why: '2π를 빠뜨렸어.' },
+        ];
+        concl = 'λ = 2π/β = 2π/' + b + ' ≈ ' + lab(ans);
+        last = 'λ = 2π/β ≈ ' + lab(ans) + '.';
+      } else {
+        ans = (w * 1e8) / (2 * PI) / 1e6;
+        lab = U('MHz', 2);
+        question = '주파수는 약 몇 MHz야?';
+        dis = [
+          { v: w * 100, why: '이건 ω를 그대로 읽은 값이야. f = ω/(2π).' },
+          { v: ans * 2, why: 'π로만 나눴어.' },
+          { v: (b / (2 * PI)) * 100, why: '위상정수 β를 주파수로 착각했어.' },
+          { v: ans / 2, why: '4π로 나눴어.' },
+        ];
+        concl = 'f = ω/(2π) = ' + n(w) + '×10⁸/(2π) ≈ ' + lab(ans);
+        last = 'f = ω/(2π) ≈ ' + lab(ans) + '.';
+      }
+      return {
+        params: { w, b, ask },
+        text: '어떤 매질에서 평면파의 전계가 E = 10·sin(' + n(w) + '×10⁸·t − ' + b + '·z) [V/m] 로 표현돼. ' + question,
+        formula: 'sin(ωt − βz): v = ω/β, λ = 2π/β, f = ω/(2π)',
+        label: lab,
+        answer: ans,
+        distractors: dis,
+        conclusion: concl,
+        steps: ['식 sin(ωt − βz)에서 t 앞의 수가 ω = ' + n(w) + '×10⁸ rad/s, z 앞의 수가 β = ' + b + ' rad/m.', '전파 속도 v = ω/β = ' + F.sci(v) + ' m/s.', last],
+        check: 'f × λ = v = ' + F.sci(v) + ' m/s.',
+        traps: ['− 부호는 +z 방향 진행이라는 뜻이야.'],
+      };
+    },
+  });
+})(globalThis.GISA);

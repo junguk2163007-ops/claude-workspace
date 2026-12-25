@@ -166,3 +166,76 @@ Object.assign(module.exports, {
   },
   'em1-ef-levitate': ({ m, qq, d }) => bisect((V) => (qq * 1e-9 * V) / (d * 0.01) - m * 1e-6 * 9.8, 0, 1e9),
 });
+
+// ── 인덕턴스 ──
+const EPSv = 8.855e-12;
+// 2×2 인덕턴스 행렬로 결합 코일을 푼다
+const parallelL = (L1, L2, M) => {
+  const det = L1 * L2 - M * M;
+  // [di1, di2] = L^-1 · [1, 1]  (같은 전압 1 V)
+  const d1 = (L2 - M) / det;
+  const d2 = (L1 - M) / det;
+  return 1 / (d1 + d2);
+};
+Object.assign(module.exports, {
+  'em1-ind-solenoid': ({ N, S, l, mu }) => {
+    const Rm = l / 100 / (mu * MU0 * (S / 10000));
+    const flux = (N * 1) / Rm;
+    return N * flux * 1000;
+  },
+  'em1-ind-scale': ({ a, b, c }) => {
+    const L = (N, S, l) => (N * N) / (l / S);
+    return L(100 * a, 4 * b, 2 * c) / L(100, 4, 2);
+  },
+  'em1-ind-turns-reverse': ({ N1, L1, L2 }) => bisect((N) => (L1 / (N1 * N1)) * N * N - L2, 1, 1e5),
+  'em1-ind-coupling': ({ L1, L2, M }) => bisect((k) => k * k * L1 * L2 - M * M, 0, 2),
+  'em1-ind-m-measure': ({ La, Lb }) => {
+    const sum = (La + Lb) / 2;
+    return (La - sum) / 2;
+  },
+  'em1-ind-parallel': ({ L1, L2, M, aid }) => parallelL(L1, L2, aid ? M : -M),
+  'em1-ind-mutual-emf': ({ M, I1, I2, t }) => (M / 1000) * ((I2 - I1) / (t / 1000)),
+  'em1-ind-coax': ({ a, b, len }) => integ((s) => MU0 / (2 * PI * s), a / 1000, b / 1000, 2000) * len * 1000 * 1000,
+  'em1-ind-internal': ({ len, mu }) => {
+    // 단위 길이 도선(반지름 1) 내부 자기 에너지를 적분: W = ½LI²
+    const I = 1;
+    const W = integ((s) => 0.5 * mu * MU0 * (s * I / (2 * PI)) ** 2 * 2 * PI * s, 0, 1);
+    return ((2 * W) / (I * I)) * len * 1e6;
+  },
+  'em1-ind-sin-emf': ({ L, Im, f }) => {
+    const i = (t) => Im * Math.sin(2 * PI * f * t);
+    const h = 1e-6 / f;
+    return (L / 1000) * ((i(h) - i(-h)) / (2 * h)); // t = 0 에서 변화율이 최대
+  },
+  'em1-ind-coupled-energy': ({ L1, L2, M, I1, I2, aid }) => {
+    const m = aid ? M : -M;
+    // 전류를 0 에서 최종값까지 함께 올리며 공급 전력을 적분
+    return integ((s) => I1 * s * (L1 * I1 + m * I2) + I2 * s * (L2 * I2 + m * I1), 0, 1, 10);
+  },
+  // ── 전자파 ──
+  'em1-wave-field-from-power': ({ P, d }) => bisect((E) => (E * E * 4 * PI * (d * 1000) ** 2) / 377 - P * 1000, 0, 1e5),
+  'em1-wave-er-from-eh': ({ E, H }) => bisect((er) => 377 / Math.sqrt(er) - E / H, 0.5, 1000),
+  'em1-wave-displacement': ({ er, Em, f }) => {
+    // 페이저: D = εE, i = jωD
+    const w = 2 * PI * f * 1e6;
+    const D = er * EPSv * Em;
+    return Math.hypot(0, w * D);
+  },
+  'em1-wave-critical': ({ sig, er }) => bisect((f) => sig - 2 * PI * f * er * EPSv, 0, 1e13),
+  'em1-wave-skin': ({ f, sig }) => {
+    // 전파상수 γ = √(jωμσ) 의 감쇠정수 α 의 역수
+    const x = 2 * PI * f * MU0 * sig;
+    const alpha = Math.sqrt(x) * Math.cos(PI / 4);
+    return 1000 / alpha;
+  },
+  'em1-wave-skin-scale': ({ a, b, c }) => {
+    const d = (f, s, m) => 1 / Math.sqrt(PI * f * m * s);
+    return d(50 * a, 1e7 * b, MU0 * c) / d(50, 1e7, MU0);
+  },
+  'em1-wave-expression': ({ w, b, ask }) => {
+    const v = (w * 1e8) / b;
+    if (ask === 'er') return bisect((er) => 3e8 / Math.sqrt(er) - v, 0.5, 1000);
+    const f = (w * 1e8) / (2 * PI);
+    return ask === 'lam' ? v / f : f / 1e6;
+  },
+});
