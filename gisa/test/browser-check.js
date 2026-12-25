@@ -2555,8 +2555,18 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     // 폰을 직접 만지는 동안은 멈춤
     await b.click('#tab-stats');
     await a.click('#tab-review');
-    await b.waitForTimeout(2500);
+    await b.waitForTimeout(900);
     check((await b.evaluate(() => GISA.ui._view.tab)) === 'stats', '폰을 직접 만지는 동안에는 PC가 화면을 옮겨도 끌려가지 않음');
+    await b.waitForFunction(() => GISA.ui._view.tab === 'review', null, { timeout: 4000 });
+    check(true, '손을 떼면 몇 초 안에 그 사이 바뀐 화면을 놓치지 않고 따라감');
+    // 반대로, 상대가 바꾼 뒤에 내가 이 기기를 만졌으면 옛 변화로 끌려가지 않음
+    await a.click('#tab-learn');
+    await b.waitForFunction(() => GISA.ui._view.tab === 'learn', null, { timeout: 6000 });
+    await a.click('#tab-review');
+    await b.waitForTimeout(30);
+    await b.click('#tab-stats');
+    await b.waitForTimeout(3500);
+    check((await b.evaluate(() => GISA.ui._view.tab)) === 'stats', '마지막에 만진 기기 기준: 상대가 바꾼 뒤 내가 만지면 안 끌려감');
 
     // 끄면 더 이상 따라가지 않음
     await b.click('#live-off');

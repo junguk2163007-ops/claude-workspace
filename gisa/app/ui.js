@@ -537,10 +537,10 @@
   // 학습 화면이 바뀔 때마다(탭·개념·문제·정답 고르기) 그 자리를 계정 문서 'live' 에 적고,
   // "따라가기"를 켠 다른 기기는 그 문서가 바뀔 때마다 같은 화면으로 옮겨 간다(PC에서 풀면 폰이 같이 움직임).
   //  - 적는 쪽은 이 기기를 직접 만진 뒤부터만 적는다(앱을 막 열어 복원된 화면이 다른 기기를 끌고 가지 않게).
-  //  - 따라가는 쪽은 이 기기를 만진 지 얼마 안 됐으면(ACTIVE_MS) 멈춘다. 따라가며 옮긴 화면은 다시 올리지 않는다(핑퐁 방지).
+  //  - "마지막에 만진 기기"를 따른다: 이 기기를 만지는 중(ACTIVE_MS)이면 잠깐 기다리고, 상대가 더 나중에 바꾼 것만 따라간다. 따라가며 옮긴 화면은 다시 올리지 않는다(핑퐁 방지).
   //  - 푼 기록(정답 수·익숙해짐)은 따라가는 기기의 "정답 고르기"로 세지 않고, 계정 동기화로 받아 온다.
   const FOLLOW_KEY = 'gisa-follow';
-  let ACTIVE_MS = 8000;
+  let ACTIVE_MS = 2000; // 이 기기를 만지는 중이라고 보는 시간. 지나면 바로 따라감
   const LIVE_FRESH_MS = 10 * 60 * 1000; // 켜는 순간 이보다 오래된 라이브 화면은 옮겨 가지 않음
   const live = { lagMs: -1, err: '', on: false, auto: false, seenAt: 0, unsub: null, poll: null, retry: null, tries: 0, seen: '', from: null, note: '', pull: null, theme: null };
   live.on = lsGet(FOLLOW_KEY) === true;
@@ -751,10 +751,17 @@
     if (d.dev === devInfo().id) return;
     const key = liveKey(d) + '|' + d.t;
     if (key === live.seen) return;
+    if (!initial) {
+      if ((d.t || 0) < lastTouch) {
+        live.seen = key; // 상대가 바꾼 뒤에 내가 이 기기를 만졌음: 이쪽이 최신이라 안 따라감
+        return;
+      }
+      if (Date.now() - lastTouch < ACTIVE_MS) return; // 만지는 중: 다음 확인 때 다시(손을 떼면 바로 따라감)
+    }
     live.seen = key;
     live.seenAt = Date.now();
     if (d.t) live.lagMs = Math.max(0, Date.now() - d.t); // 상대가 올린 시각 → 이 기기가 받은 시각(두 기기 시계가 맞으면 거의 정확)
-    if (initial ? Date.now() - (d.t || 0) > LIVE_FRESH_MS : Date.now() - lastTouch < ACTIVE_MS) return; // 최근 것이 아니거나, 내가 지금 이 기기를 쓰는 중
+    if (initial && Date.now() - (d.t || 0) > LIVE_FRESH_MS) return; // 켜는 순간: 오래된 화면으로는 안 옮겨 감
     live.from = { dn: d.dn || '다른 기기', lbl: d.lbl || '', at: Date.now() };
     live.note = '';
     if ((d.th === 'dark' || d.th === 'light') && live.theme !== d.th) {
@@ -829,7 +836,7 @@
   function liveObserve(d) {
     if (live.on || autoDeclined || !autoOn() || !d || typeof d !== 'object' || !d.tab || LIVE_TABS.indexOf(d.tab) === -1) return;
     if (d.dev === devInfo().id || Date.now() - (d.t || 0) > AUTO_FRESH_MS) return;
-    if (Date.now() - lastTouch < ACTIVE_MS) return; // 이 기기를 방금 만지고 있으면 끌고 가지 않음
+    if ((d.t || 0) < lastTouch || Date.now() - lastTouch < ACTIVE_MS) return; // 이 기기를 더 나중에 만졌거나 지금 만지는 중이면 끌고 가지 않음
     live.on = true; // 저장하지 않는 임시 켜짐(새로고침하면 사라짐)
     live.auto = true;
     live.src = 'self';
@@ -921,7 +928,8 @@
     }
     const poll = () => (document.hidden ? Promise.resolve() : Promise.resolve().then(() => doc.get()).then(onData).catch((e) => liveErr(e)));
     poll();
-    live.poll = setInterval(poll, live.on ? 1500 : 3000); // 따라가는 중엔 1.5초, 지켜보기만 할 땐 3초마다 확인(실시간 구독과 함께 씀)
+    live.pollNow = poll;
+    live.poll = setInterval(poll, 1500); // 1.5초마다 확인(실시간 구독과 함께 씀)
   }
   // 20초마다: 내 "공부 중" 표시가 바뀌었으면 올리고, 자동으로 따라가는 중에 상대 소식이 오래 끊겼으면 자동으로 끈다
   function liveBeat() {
@@ -935,6 +943,10 @@
     else if (!live.on && liveObs) liveObserve(liveObs); // 방금 만지던 기기가 잠잠해졌으면 지금이라도 따라감
   }
   setInterval(liveBeat, 20000);
+  // 다른 창에 갔다가 돌아오면 기다리지 않고 바로 확인
+  const liveCatchUp = () => !document.hidden && live.pollNow && (live.on || autoOn()) && live.pollNow();
+  document.addEventListener('visibilitychange', liveCatchUp);
+  window.addEventListener('focus', liveCatchUp);
   let lastStudying = false;
   function setFollow(on, src) {
     if (!on && live.auto && live.src === 'shared') lsSet('gisa-watch-off', true); // 구경을 직접 끄면 이 기기에서는 다시 자동으로 켜지 않음
@@ -1034,7 +1046,7 @@
             null,
             h('strong', null, '다른 기기에서 하는 화면을 그대로 따라가기'),
             h('br'),
-            h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면(밝게·어둡게 테마 포함)으로 옮겨 가. 이 기기를 직접 만지는 동안(약 8초)은 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
+            h('span', { class: 'muted small' }, canUse ? '같은 계정으로 열어 둔 PC·폰에서 개념을 보거나 문제를 풀어 화면이 바뀔 때마다 이 기기도 같은 화면(밝게·어둡게 테마 포함)으로 옮겨 가. 이 기기를 만지고 있는 동안(약 2초)만 멈춰. 켜고 끄는 건 기기마다 따로야.' : 'claude.ai에 로그인해서 열었을 때만 쓸 수 있어(지금은 계정 연결이 안 돼 있어).')
           )
         ),
         notOwner ? null : h('p', { class: 'small muted' }, '푼 기록(정답 수·익숙해짐)은 몇 초 뒤 계정 동기화로 같이 맞춰져. 따라가는 기기에서 정답이 두 번 세어지지는 않아.'),
@@ -1042,7 +1054,7 @@
           'label',
           { class: 'switch field', for: 'autofollow-switch' },
           h('input', { type: 'checkbox', id: 'autofollow-switch', checked: autoOn(), disabled: !canUse, onchange: (e) => { lsSet(AUTO_KEY, e.target.checked); autoDeclined = false; if (!e.target.checked && live.auto) autoEnd(''); else liveStart(); if (view.tab === 'settings') render(); } }),
-          h('span', null, h('strong', null, '다른 기기를 만지면 바로 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '같은 계정의 다른 기기에서 화면을 바꾸면 이 기기가 스위치를 켜지 않아도 바로 그 화면을 따라가. 이 기기를 방금 만지고 있으면 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번 접속 동안은 다시 켜지지 않아. 기기마다 따로 켜고 꺼.'))
+          h('span', null, h('strong', null, '다른 기기를 만지면 바로 자동으로 따라가기'), h('br'), h('span', { class: 'muted small' }, '같은 계정의 다른 기기에서 화면을 바꾸면 이 기기가 스위치를 켜지 않아도 바로 그 화면을 따라가. 이 기기를 만지는 중(약 2초)에는 끌려가지 않아. 따라가는 동안 위 띠의 "끄기"를 누르면 이번 접속 동안은 다시 켜지지 않아. 기기마다 따로 켜고 꺼.'))
         ),
         h(
           'label',
