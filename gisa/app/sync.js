@@ -45,6 +45,7 @@
     return json;
   }
 
+  let lastSeen = ''; // 마지막으로 본 계정 기록(같으면 다시 합치지 않음)
   function enabled() {
     const st = hooks && hooks.getState();
     return !!st && st.settings.syncOn !== false;
@@ -62,6 +63,7 @@
       if (snap.exists) {
         const body = snap.data() || {};
         remoteJson = typeof body.json === 'string' ? body.json : '';
+        lastSeen = remoteJson;
         try {
           remote = P.normalize(JSON.parse(remoteJson));
         } catch (e) {
@@ -76,6 +78,7 @@
       const out = changedHere ? merged : local;
       const outJson = encode(out);
       if (!remote || outJson !== remoteJson) {
+        lastSeen = outJson;
         await withRetry(() => ref.set({ json: outJson, t: Date.now() }));
       }
       set('ok');
@@ -91,6 +94,51 @@
   function syncNow() {
     chain = chain.then(runOnce, runOnce);
     return chain;
+  }
+
+  // 받기 전용: 다른 기기가 바꾼 것을 켜 둔 화면에도 반영한다. 올리지는 않아서 기기끼리 서로 되쓰는 일이 없다
+  async function pullOnce() {
+    if (!ref || !enabled()) return;
+    try {
+      const snap = await ref.get();
+      const body = snap && snap.exists ? snap.data() || {} : {};
+      const json = typeof body.json === 'string' ? body.json : '';
+      if (!json || json === lastSeen) return;
+      const remote = P.normalize(JSON.parse(json));
+      const local = hooks.getState();
+      const merged = P.merge(local, remote);
+      lastSeen = json;
+      if (P.canon(P.syncView(merged)) !== P.canon(P.syncView(local))) hooks.apply(merged, { background: true });
+    } catch (e) {
+      /* 다음에 다시 */
+    }
+  }
+  function pull() {
+    chain = chain.then(pullOnce, pullOnce);
+    return chain;
+  }
+  let pullTimer = null;
+  function watchRemote() {
+    if (typeof ref.onSnapshot === 'function') {
+      try {
+        ref.onSnapshot(
+          (snap) => {
+            const body = snap && snap.exists ? snap.data() || {} : {};
+            if (!body.json || body.json === lastSeen) return;
+            clearTimeout(pullTimer);
+            pullTimer = setTimeout(pull, 800);
+          },
+          () => {}
+        );
+      } catch (e) {
+        /* 실시간 알림을 못 쓰면 아래 방법으로 */
+      }
+    }
+    // 알림이 늦거나 없는 환경 대비: 창을 누를 때와 켜 둔 동안 45초마다
+    window.addEventListener('focus', pull);
+    setInterval(() => {
+      if (!document.hidden) pull();
+    }, 45000);
   }
 
   // 기록이 바뀔 때마다 부르면, 잠깐 모았다가 한 번만 동기화한다
@@ -193,6 +241,7 @@
     } else {
       await syncNow();
     }
+    watchRemote(); // 켜 둔 채로도 다른 기기에서 바꾼 것을 받아 옴
     // 다른 기기에서 쓰다 돌아왔을 때 최신 기록을 받아 온다
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && enabled()) syncNow();

@@ -1340,7 +1340,8 @@
     const off = lsGet('gisa-tabs-off');
     const order = lsGet('gisa-tabs-order');
     const has = (Array.isArray(off) && off.length) || Array.isArray(order);
-    return has ? { off: Array.isArray(off) ? off : [], order: Array.isArray(order) ? order : null, t: 1 } : null; // t=1: 계정에 이미 있으면 계정 것이 우선
+    // t 는 아주 작게: 계정에서 직접 바꾼 것이 우선. 옛 설정끼리는 메뉴를 숨겨 둔 쪽(2)이 순서만 바꾼 쪽(1)보다 우선
+    return has ? { off: Array.isArray(off) ? off : [], order: Array.isArray(order) ? order : null, t: Array.isArray(off) && off.length ? 2 : 1 } : null;
   };
   const menuNow = () => S.settings.menu || legacyMenu() || {};
   function adoptLocalMenu() {
@@ -4719,9 +4720,19 @@
         getState: () => S,
         // 서버 기록과 합친 결과를 이 기기에 적용(로컬 저장만 하고, 다시 올리는 건 동기화가 알아서 함)
         apply(merged, info) {
+          const before = info && info.background ? P.canon(P.syncView(S).settings) : null;
           S = merged;
           G.store.save(S);
           applyTheme();
+          if (info && info.background) {
+            // 켜 둔 화면에 조용히 반영: 위 메뉴·설정이 바뀌었거나 기록을 보는 화면이면 다시 그리고, 아니면 위쪽만(읽던 화면은 그대로)
+            const a = document.activeElement;
+            const typing = !!a && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(a.type)));
+            const redraw = before !== P.canon(P.syncView(S).settings) || ['stats', 'plan', 'review'].indexOf(view.tab) >= 0;
+            if (redraw && !typing) render();
+            else renderBar();
+            return;
+          }
           if (!live.on && info && info.hadLocal && info.hadRemote) toast('다른 기기의 기록과 합쳤어');
           render();
         },

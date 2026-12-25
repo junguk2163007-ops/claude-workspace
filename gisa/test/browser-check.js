@@ -3406,7 +3406,17 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
             set: async (d) => {
               await window.__dbSet(path, JSON.parse(JSON.stringify(d)));
             },
-            onSnapshot: () => () => {},
+            onSnapshot: (cb) => {
+              let last = null;
+              const t = setInterval(async () => {
+                const v = await window.__dbGet(path);
+                const j = JSON.stringify(v);
+                if (j === last) return;
+                last = j;
+                cb({ exists: v !== null, data: () => v || undefined });
+              }, 300);
+              return () => clearInterval(t);
+            },
           }),
         };
         window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u-menu', isOwner: async () => true } : null) };
@@ -3443,6 +3453,16 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(!(await ids(B.page)).split(',').includes('units'), '숨김이 다른 기기에도 적용');
     await B.page.click('#tab-settings');
     check((await ids(B.page)) === want, '순서까지 똑같음: ' + (await ids(B.page)) + ' / ' + want);
+    // 두 화면을 켜 둔 채로: 폰에서 바꾸면 PC 는 아무것도 안 눌러도 바뀜
+    await A.page.click('#tab-stats');
+    const savedBefore = () => server.get('data/users/u-menu/save').t;
+    await B.page.click('#tabshow-exam');
+    await A.page.waitForFunction(() => !document.getElementById('tab-exam'), null, { timeout: 15000 });
+    check(!(await ids(A.page)).split(',').includes('exam'), '켜 둔 PC 화면에도 폰에서 숨긴 메뉴가 바로 반영');
+    const t1 = savedBefore();
+    await new Promise((r) => setTimeout(r, 4500));
+    check(savedBefore() === t1, '받기만 한 기기는 계정에 되쓰지 않음');
+    check(!(await A.page.evaluate(() => { const t = document.getElementById('toast'); return !!t && !t.hidden && t.textContent.includes('합쳤어'); })), '조용히 반영(합쳤다는 알림 없음)');
     check(errors.length === 0, '메뉴 동기화 콘솔 오류: ' + errors.join(' | '));
     await A.ctx.close();
     await B.ctx.close();
