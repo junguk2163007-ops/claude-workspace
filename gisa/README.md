@@ -198,4 +198,5 @@
 - 묶음 하나 = `subjects/<과목>/bank-X.js`(템플릿·이론형) + `lessons/bank-X.js`(문제 포인트) + `calc-guides/bank-X.js`(계산기 가이드) + `test/reference-bank-X.js`(독립 검산기). 묶음: mc1·mc2(전기기기), em1(전기자기학), pw1·pw2(전력공학), cd1(기술기준).
 - `node tools/check-batch.js X [시드 수]`: 그 묶음만 읽어 문제·보기·해설·검산기·포인트·계산기 가이드를 검사한다.
 - `node tools/blind.js dump X 파일.txt` 는 정답·해설을 가린 문제를 뽑고, `node tools/blind.js grade X 답.json` 이 푼 답과 앱 정답을 대조한다. 새 템플릿은 검산기와 별개로 이 방식의 "다시 풀기"를 거친다.
+- 2026-12 확장: 템플릿 278개(전기기기 97 · 전력공학 95 · 전기자기학 69 · 기술기준 17)와 이론형 35개. 전체는 템플릿 510개, 이론형 136개.
 - 전체 검사는 템플릿이 많아 오래 걸린다(1개 프로세스 10분 이상). `SHARD=0/4 node test/run-tests.js` … `SHARD=3/4` 를 동시에 돌리면 나눠서 검사한다(`test/calc-guide-tests.js` 도 같음).

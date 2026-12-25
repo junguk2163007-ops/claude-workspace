@@ -1712,12 +1712,12 @@
       const [Vl, Vh] = r.pick([[3000, 3300], [6000, 6600], [3000, 3600], [2000, 2400], [5000, 6000], [200, 250]]);
       const x = (Vh - Vl) / Vh;
       const ratios = { Y: x, V: (2 / Math.sqrt(3)) * x, D: (Vh * Vh - Vl * Vl) / (Math.sqrt(3) * Vh * Vl) };
-      const nm = { Y: '단권변압기 3대를 Y결선', V: '단권변압기 2대를 V결선', D: '단권변압기 3대의 권선을 고압 쪽 선간에 Δ로 잇고, 세 권선 모두 같은 방향·같은 비율의 도중 한 점에서 뽑은 탭을 저압 단자로 쓰는 Δ결선을' };
+      const nm = { Y: '단권변압기 3대를 Y결선', V: '단권변압기 2대를 V결선', D: '단권변압기 3대의 권선을 고압 쪽 선간에 Δ로 잇고, 각 권선에서 같은 방향·같은 비율의 지점에서 뽑은 탭을 저압 단자로 써' };
       const ans = ratios[conn];
       const others = ['Y', 'V', 'D'].filter((k) => k !== conn);
       return {
         params: { conn, Vl, Vh },
-        text: nm[conn] + (conn === 'D' ? ' 써서 3상 ' : '해서 3상 ') + q(Vl, 'V') + '를 ' + q(Vh, 'V') + '로 승압해. 자기용량/부하용량은 약 얼마야?',
+        text: nm[conn] + (conn === 'D' ? '서 3상 ' : '해서 3상 ') + q(Vl, 'V') + '를 ' + q(Vh, 'V') + '로 승압해. 자기용량/부하용량은 약 얼마야?',
         formula: 'Y: (Vh−Vl)/Vh,  V: (2/√3)(Vh−Vl)/Vh,  Δ: (Vh²−Vl²)/(√3·Vh·Vl)',
         unit: '',
         decimals: 4,
