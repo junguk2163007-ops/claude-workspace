@@ -88,4 +88,64 @@ module.exports = {
     return after / before;
   },
   'cd1-tov': (p) => (p.t > 5 ? p.U0 + 250 : p.U0 + 1200),
+
+  // S² k² = I² t 를 이분법으로 푼다(열적 균형)
+  'cd1-pe-calc': (p) => {
+    let lo = 0;
+    let hi = 1e5;
+    for (let i = 0; i < 200; i++) {
+      const s = (lo + hi) / 2;
+      if (p.k * s * (p.k * s) < p.I * p.I * p.t) lo = s;
+      else hi = s;
+    }
+    return hi;
+  },
+  'cd1-pe-diff': (p) => {
+    let same = p.S;
+    if (p.S > 35) same = p.S * 0.5;
+    else if (p.S > 16) same = 16;
+    return (same * p.k1) / p.k2;
+  },
+  'cd1-wire-tension': (p) => {
+    const tenfold = p.key.startsWith('cu') ? 22 : 25;
+    return (p.B * 10) / tenfold;
+  },
+  // 연직 무게와 수평 풍압력의 벡터 합
+  'cd1-wire-load': (p) => Math.hypot(p.w, (p.temp === 'min' ? 372 : 745) * (p.d * 1e-3)),
+  // 지름 방향으로 잘게 나눈 띠(폭 0.001 mm)마다 풍압을 더한다
+  'cd1-wind-span': (p) => {
+    let pa;
+    let dia = p.d;
+    if (p.key.endsWith('hot')) pa = 745;
+    else if (p.key === 'snow-cold') {
+      pa = 372;
+      dia = p.d + 2 * 6;
+    } else pa = 745 * 0.5;
+    const um = Math.round(dia * 1000);
+    return pa * (um / 1e6) * p.S;
+  },
+  // 지지물을 하나씩 세워 가며 끝까지 덮는 개수를 센다
+  'cd1-span-count': (p) => {
+    const table = p.sec ? { a: 100, b: 150, t: 400 } : { a: 150, b: 250, t: 600 };
+    let poles = 1;
+    let covered = 0;
+    while (covered < p.L) {
+      covered += table[p.kind];
+      poles++;
+    }
+    return poles;
+  },
+  'cd1-span-cut': (p) => {
+    let cut = 0;
+    const limit = p.kind === 'a' ? 100 : p.kind === 'b' ? 150 : 400;
+    while (p.L - cut > limit) cut++;
+    return cut;
+  },
+  // 가닥을 하나씩 늘려 가며 수평 성분 기준으로 안전율 2.5가 되는지 확인
+  'cd1-guy-strands': (p) => {
+    const theta = Math.atan2(p.h, p.a); // 지면과 지지선의 각
+    let k = 3;
+    while ((k * p.B * Math.cos(theta)) / p.P < 2.5 - 1e-9) k++;
+    return k;
+  },
 };
