@@ -255,4 +255,12 @@ module.exports = {
     const I2 = p.W / (Math.sqrt(3) * 110);
     return (Math.sqrt(3) * ((110 * p.V1) / 110) * ((I2 * p.I1) / 5)) / 1000;
   },
+
+  // 세 선 전류 페이저(영상분은 같은 위상)가 각각 통신선에 유도하는 전압의 합
+  'pw1-neutral-induced': (p) => {
+    const w = 2 * Math.PI * p.f;
+    let E = C(0, 0);
+    for (let k = 0; k < 3; k++) for (let km = 0; km < p.l; km++) E = add(E, mul(C(0, w * p.M * 1e-3), C(p.I0)));
+    return mag(E);
+  },
 };

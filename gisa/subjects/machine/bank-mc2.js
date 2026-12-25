@@ -805,7 +805,7 @@
       const others = Object.keys(RECT).filter((k) => k !== type);
       return {
         params: { type, Ed, e },
-        text: C.name + ' 다이오드 정류회로(저항 부하)에서 직류 평균전압 ' + q(Ed, 'V') + '를 얻으려고 해. ' + (e ? '다이오드의 순방향 전압강하가 ' + q(e, 'V') + '일 때 ' : '(다이오드 강하 무시) ') + '교류 쪽 ' + C.src + '은 약 몇 V여야 해?',
+        text: C.name + ' 다이오드 정류회로(저항 부하)에서 직류 평균전압 ' + q(Ed, 'V') + '를 얻으려고 해. ' + (e ? '다이오드 전압강하 때문에 평균전압이 ' + q(e, 'V') + ' 낮아진다고 보고(Ed = 0.45E − 강하) ' : '(다이오드 강하 무시) ') + '정류기에 넣는 ' + C.src + '은 약 몇 V여야 해?',
         formula: e ? 'Ed = 0.45E − e → E = (Ed + e)/0.45' : 'E = Ed / (정류 계수)',
         unit: 'V',
         decimals: 1,
@@ -994,7 +994,7 @@
       const ans = ratio * Ed;
       return {
         params: { m, Ed },
-        text: name + ' 회전변류기의 직류 쪽 전압이 ' + q(Ed, 'V') + '야. 이웃한 두 슬립링 사이의 교류 전압(실효값)은 약 몇 V야? (전압강하 무시)',
+        text: name + ' 회전변류기의 직류 쪽 전압이 ' + q(Ed, 'V') + '야. ' + (m === 2 ? '두' : '이웃한 두') + ' 슬립링 사이의 교류 전압(실효값)은 약 몇 V야? (전압강하 무시)',
         formula: 'Ea/Ed = sin(π/m)/√2  (m: 슬립링 수)',
         unit: 'V',
         decimals: 1,
@@ -1090,5 +1090,846 @@
     steps: ['코일은 전류가 갑자기 끊기는 걸 싫어해서 큰 역전압을 만들어.', '부하와 병렬로 다이오드를 두면 그 전류가 다이오드를 돌아서 흘러.', '출력의 음(−) 전압 구간이 없어지고 전류가 매끄러워져.'],
     check: '환류 구간에는 출력 전압이 거의 0 V라서 평균전압이 음(−) 부분만큼 깎이지 않아.',
     traps: ['평활 콘덴서와 역할이 달라. 환류 다이오드는 코일 부하용이야.'],
+  });
+
+  // ═════════ 유도전동기: 전력 흐름 · 토크 ═════════
+  T({
+    id: 'mc2-imp-slip-from-loss',
+    concept: 'mc-im-power',
+    gen(r) {
+      const mode = r.pick(['in', 'out']);
+      const s = r.pick([2, 3, 4, 5, 6, 8]);
+      const P2 = r.pick([10, 20, 25, 50, 100]);
+      const Pc = Number(((s / 100) * P2).toFixed(3));
+      const Po = Number((P2 - Pc).toFixed(3));
+      return {
+        params: { mode, x: mode === 'in' ? P2 : Po, Pc },
+        text: '유도전동기의 ' + (mode === 'in' ? '2차 입력이 ' + q(P2, 'kW') : '기계적 출력(기계손 포함)이 ' + q(Po, 'kW')) + '이고 2차 동손이 ' + q(Pc, 'kW') + '야. 슬립은 몇 %야?',
+        formula: mode === 'in' ? 's = Pc₂/P₂' : 's = Pc₂/(Po + Pc₂)',
+        unit: '%',
+        answer: s,
+        distractors: [
+          { v: mode === 'in' ? (Pc / (P2 - Pc)) * 100 : (Pc / Po) * 100, why: mode === 'in' ? '동손을 출력으로 나눴어. 슬립의 분모는 2차 입력이야.' : '동손을 출력으로만 나눴어. 분모는 2차 입력 = 출력 + 동손이야.' },
+          { v: mode === 'in' ? (Pc / (P2 + Pc)) * 100 : (Pc / (Po + 2 * Pc)) * 100, why: '2차 입력을 잘못 잡았어. 입력 안에 이미 동손이 들어 있어.' },
+          { v: 100 - s, why: '2차 효율(1 − s)을 구했어.' },
+          { v: s / 100, why: '%로 바꾸지 않았어.' },
+        ],
+        conclusion: mode === 'in' ? 's = ' + n(Pc) + '/' + n(P2) + ' × 100 = ' + q(s, '%') : 's = ' + n(Pc) + '/(' + n(Po) + ' + ' + n(Pc) + ') × 100 = ' + q(s, '%'),
+        steps: [
+          '2차 입력 P₂는 2차 동손(sP₂)과 기계적 출력((1 − s)P₂)으로 나뉘어.',
+          mode === 'in' ? '그래서 s = Pc₂ ÷ P₂ = ' + n(Pc) + ' ÷ ' + n(P2) + ' = ' + n(s / 100) + '.' : '먼저 P₂ = 출력 + 동손 = ' + n(Po) + ' + ' + n(Pc) + ' = ' + q(P2, 'kW') + '. 그다음 s = ' + n(Pc) + ' ÷ ' + n(P2) + ' = ' + n(s / 100) + '.',
+          '%로 바꾸면 ' + q(s, '%') + '.',
+        ],
+        check: 'sP₂ = ' + n(s / 100) + ' × ' + n(P2) + ' = ' + n(Pc) + ' kW로 동손과 같아.',
+        traps: ['"동손 = s × 2차 입력"이야. 출력에 s를 곱하면 안 돼.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-mech-loss',
+    concept: 'mc-im-power',
+    gen(r) {
+      const Pout = r.pick([5, 7.5, 10, 15, 20, 30]);
+      const Pm = r.pick([0.2, 0.3, 0.5, 0.8, 1]);
+      const s = r.pick([2, 3, 4, 5, 6]);
+      if (Pm > Pout * 0.1) return null;
+      const k = s / 100;
+      const ans = (k / (1 - k)) * (Pout + Pm) * 1000;
+      return {
+        params: { Pout, Pm, s },
+        text: '정격 출력 ' + q(Pout, 'kW') + '인 3상 유도전동기의 기계손이 ' + q(Pm, 'kW') + '야. 전부하 슬립이 ' + q(s, '%') + '일 때 2차 동손은 약 몇 W야?',
+        formula: 'P₂ : Pc₂ : Po = 1 : s : (1 − s),  Po = 정격출력 + 기계손',
+        unit: 'W',
+        decimals: 1,
+        answer: ans,
+        distractors: [
+          { v: (k / (1 - k)) * Pout * 1000, why: '기계손을 빠뜨렸어. 회전자가 만든 기계적 출력 Po는 축 출력에 기계손을 더한 값이야.' },
+          { v: k * (Pout + Pm) * 1000, why: '출력에 s만 곱했어. 동손 = s × 2차 입력 = s/(1 − s) × Po.' },
+          { v: (k / (1 - k)) * (Pout - Pm) * 1000, why: '기계손을 뺐어. 더해야 해.' },
+          { v: k * Pout * 1000, why: '정격 출력에 s만 곱했어.' },
+        ],
+        conclusion: 'Pc₂ = ' + n(k) + '/(1 − ' + n(k) + ') × (' + n(Pout) + ' + ' + n(Pm) + ') kW ≈ ' + q(ans, 'W', 1),
+        steps: [
+          '회전자가 만들어 낸 기계적 출력 Po = 축 출력 + 기계손(마찰·바람) = ' + n(Pout) + ' + ' + n(Pm) + ' = ' + q(Pout + Pm, 'kW') + '.',
+          'Po : Pc₂ = (1 − s) : s 이니까 Pc₂ = s/(1 − s) × Po.',
+          'Pc₂ = ' + n(k) + ' ÷ ' + n(1 - k) + ' × ' + n((Pout + Pm) * 1000) + ' W ≈ ' + q(ans, 'W', 1) + '.',
+        ],
+        check: 'P₂ = Po + Pc₂ ≈ ' + n((Pout + Pm) * 1000 + ans, 1) + ' W, 여기에 s를 곱하면 ' + n(ans, 1) + ' W.',
+        traps: ['"정격 출력"은 축에서 쓰는 값이라 기계손이 빠진 뒤의 값이야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-eff2',
+    concept: 'mc-im-power',
+    gen(r) {
+      const f = r.pick([50, 60]);
+      const P = r.pick([4, 6, 8]);
+      const s = r.pick([3, 4, 5, 6, 8, 10]);
+      const Ns = (120 * f) / P;
+      const N = Ns * (1 - s / 100);
+      if (!F.isNice(N, 1)) return null;
+      const ans = (N / Ns) * 100;
+      return {
+        params: { f, P, N },
+        text: f + ' Hz, ' + P + '극 3상 유도전동기가 ' + q(N, 'rpm') + '으로 운전 중이야. 2차 효율은 몇 %야?',
+        formula: 'η₂ = Po/P₂ = 1 − s = N/Ns',
+        unit: '%',
+        answer: ans,
+        minGap: 0.005,
+        distractors: [
+          { v: s, why: '슬립을 답했어. 2차 효율은 1 − s야.' },
+          { v: (Ns / N) * 100, why: '비율을 뒤집었어. 효율은 100%를 넘을 수 없어.' },
+          { v: (N / (Ns + (Ns - N))) * 100, why: '분모에 속도차를 더했어. η₂ = N/Ns야.' },
+          { v: (1 - (2 * s) / 100) * 100, why: '슬립을 두 번 뺐어.' },
+        ],
+        conclusion: 'η₂ = N/Ns × 100 = ' + n(N) + '/' + n(Ns) + ' × 100 = ' + q(ans, '%'),
+        steps: ['Ns = 120f/P = ' + q(Ns, 'rpm') + '.', '2차 효율 = 기계적 출력/2차 입력 = 1 − s = N/Ns.', 'η₂ = ' + n(N) + ' ÷ ' + n(Ns) + ' × 100 = ' + q(ans, '%') + '.'],
+        check: 's = ' + n(s) + '%이니까 1 − s = ' + n(100 - s) + '%. 같아.',
+        traps: ['전체 효율은 1차 손실·기계손까지 있어서 2차 효율보다 낮아.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-sync-watt',
+    concept: 'mc-im-power',
+    gen(r) {
+      const f = r.pick([50, 60]);
+      const P = r.pick([4, 6, 8]);
+      const P2 = r.pick([5, 10, 15, 20, 30, 50]);
+      const s = r.pick([3, 4, 5, 8]);
+      const Ns = (120 * f) / P;
+      const ans = (P2 * 1000 * 60) / (2 * PI * Ns);
+      return {
+        params: { f, P, P2, s },
+        text: f + ' Hz, ' + P + '극 3상 유도전동기의 2차 입력이 ' + q(P2, 'kW') + ', 슬립이 ' + q(s, '%') + '야. 발생 토크는 약 몇 N·m야?',
+        formula: 'T = P₂/ωs = 60·P₂/(2πNs)',
+        unit: 'N·m',
+        decimals: 2,
+        answer: ans,
+        minGap: 0.005,
+        distractors: [
+          { v: ans / (1 - s / 100), why: '2차 입력을 실제 회전속도로 나눴어. 2차 입력은 동기속도로, 출력은 실제 속도로 나눠.' },
+          { v: ans * (1 - s / 100), why: '출력((1 − s)P₂)을 동기속도로 나눴어.' },
+          { v: (P2 * 1000 * 60) / Ns, why: '2π를 빠뜨렸어.' },
+          { v: ans / 9.8, why: 'kg·m 단위 값이야. 문제는 N·m를 물었어.' },
+          { v: ans / 2, why: '동기속도를 2배로 잡았어. Ns = 120f/P야.' },
+        ],
+        conclusion: 'T = 60 × ' + n(P2 * 1000) + ' / (2π × ' + n(Ns) + ') ≈ ' + q(ans, 'N·m', 2),
+        steps: [
+          '2차 입력 P₂를 "동기와트 토크"라고 해. 토크 = P₂ ÷ 동기각속도.',
+          'Ns = 120f/P = ' + q(Ns, 'rpm') + ', ωs = 2πNs/60 ≈ ' + n((2 * PI * Ns) / 60, 2) + ' rad/s.',
+          'T = ' + n(P2 * 1000) + ' ÷ ' + n((2 * PI * Ns) / 60, 2) + ' ≈ ' + q(ans, 'N·m', 2) + '. (슬립은 여기선 필요 없어)',
+        ],
+        check: '출력/실제 각속도로도 (1 − s)P₂ ÷ ((1 − s)ωs) = P₂/ωs라 같아.',
+        traps: ['2차 입력 ↔ 동기속도, 기계적 출력 ↔ 실제 속도. 짝을 섞지 마.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-primary',
+    concept: 'mc-im-power',
+    gen(r) {
+      const P1 = r.pick([20, 25, 30, 40, 50, 60]);
+      const loss = r.pick([1, 1.5, 2, 2.5, 3]);
+      const s = r.pick([3, 4, 5, 6]);
+      const P2 = P1 - loss;
+      const ans = (1 - s / 100) * P2;
+      return {
+        params: { P1, loss, s },
+        text: '3상 유도전동기의 1차 입력이 ' + q(P1, 'kW') + ', 1차 쪽 손실(1차 동손 + 철손)이 ' + q(loss, 'kW') + '이고 슬립이 ' + q(s, '%') + '야. 기계적 출력은? (기계손을 빼기 전 값)',
+        formula: 'P₂ = P₁ − 1차 손실,  Po = (1 − s)P₂',
+        unit: 'kW',
+        decimals: 3,
+        answer: ans,
+        minGap: 0.005,
+        distractors: [
+          { v: (1 - s / 100) * P1, why: '1차 손실을 빼지 않았어. 1차 입력이 그대로 회전자에 가는 게 아니야.' },
+          { v: P2, why: '2차 입력에서 멈췄어. 슬립만큼 2차 동손이 더 빠져.' },
+          { v: (1 - s / 100) * P1 - loss, why: '순서가 틀렸어. 1차 손실을 먼저 빼고 (1 − s)를 곱해.' },
+          { v: P2 / (1 - s / 100), why: '(1 − s)로 나눴어. 출력은 2차 입력보다 작아.' },
+          { v: (s / 100) * P2, why: '2차 동손을 구했어.' },
+        ],
+        conclusion: 'Po = (1 − ' + n(s / 100) + ') × (' + n(P1) + ' − ' + n(loss) + ') = ' + q(ans, 'kW', 3),
+        steps: [
+          '전력은 1차 입력 → (1차 손실 빠짐) → 2차 입력 → (2차 동손 빠짐) → 기계적 출력 순서로 흘러.',
+          '2차 입력 P₂ = ' + n(P1) + ' − ' + n(loss) + ' = ' + q(P2, 'kW') + '.',
+          '출력 Po = (1 − s)P₂ = ' + n(1 - s / 100) + ' × ' + n(P2) + ' = ' + q(ans, 'kW', 3) + '.',
+        ],
+        check: '2차 동손 ' + n((s / 100) * P2, 3) + ' + 출력 ' + n(ans, 3) + ' + 1차 손실 ' + n(loss) + ' = ' + n(P1) + ' kW.',
+        traps: ['"1차 손실"과 "2차 동손"은 다른 단계에서 빠져.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-shift',
+    concept: 'mc-im-power',
+    gen(r) {
+      const mode = r.pick(['s', 'R']);
+      const r2 = r.pick([0.1, 0.2, 0.3, 0.4, 0.5]);
+      const k = r.pick([2, 3, 4, 5]);
+      const s1 = r.pick([2, 3, 4, 5]);
+      const R = Number(((k - 1) * r2).toFixed(3));
+      const s2 = s1 * k;
+      if (mode === 's')
+        return {
+          params: { mode, r2, s: s1, x: R },
+          text: '2차 저항이 ' + q(r2, 'Ω') + '인 권선형 유도전동기가 슬립 ' + q(s1, '%') + '로 돌고 있어. 2차에 ' + q(R, 'Ω') + '를 직렬로 더 넣으면 같은 토크를 내는 슬립은?',
+          formula: '비례추이: r₂/s₁ = (r₂ + R)/s₂',
+          unit: '%',
+          answer: s2,
+          distractors: [
+            { v: (s1 * R) / r2, why: '(r₂ + R)가 아니라 R만 비율에 넣었어.' },
+            { v: (s1 * r2) / (r2 + R), why: '비율을 뒤집었어. 저항을 넣으면 슬립은 커져.' },
+            { v: s1, why: '저항을 넣어도 슬립이 같다고 봤어. 비례추이로 곡선이 옮겨 가.' },
+            { v: s1 * (k + 1), why: '전체 저항 비를 하나 더 크게 잡았어.' },
+          ],
+          conclusion: 's₂ = ' + n(s1) + ' × (' + n(r2) + ' + ' + n(R) + ')/' + n(r2) + ' = ' + q(s2, '%'),
+          steps: ['권선형 전동기는 2차 저항과 슬립의 비 r₂/s가 같으면 토크가 같아(비례추이).', '전체 2차 저항 = ' + n(r2) + ' + ' + n(R) + ' = ' + q(r2 + R, 'Ω') + ', 처음의 ' + k + '배야.', '슬립도 ' + k + '배: ' + n(s1) + ' × ' + k + ' = ' + q(s2, '%') + '.'],
+          check: n(r2) + '/' + n(s1) + ' = ' + n(r2 / s1, 4) + ', ' + n(r2 + R) + '/' + n(s2) + ' = ' + n((r2 + R) / s2, 4) + '. 같아.',
+          traps: ['비례추이해도 최대 토크 크기는 변하지 않아.'],
+        };
+      return {
+        params: { mode, r2, s: s1, x: s2 },
+        text: '2차 저항 ' + q(r2, 'Ω') + '인 권선형 유도전동기가 슬립 ' + q(s1, '%') + '에서 내는 토크를 슬립 ' + q(s2, '%') + '에서 내게 하려면, 2차에 직렬로 넣어야 할 저항은?',
+        formula: 'r₂/s₁ = (r₂ + R)/s₂ → R = r₂(s₂/s₁ − 1)',
+        unit: 'Ω',
+        decimals: 3,
+        answer: R,
+        distractors: [
+          { v: k * r2, why: '전체 저항을 답했어. 원래 있던 r₂를 빼야 넣는 저항이야.' },
+          { v: r2 / k, why: '비를 뒤집었어.' },
+          { v: (k + 1) * r2, why: 'r₂를 빼지 않고 더했어.' },
+          { v: r2, why: '원래 2차 저항이야.' },
+          { v: (k - 1) * r2 * 2, why: '2배가 됐어. 식은 R = r₂(s₂/s₁ − 1).' },
+        ],
+        conclusion: 'R = ' + n(r2) + ' × (' + n(s2) + '/' + n(s1) + ' − 1) = ' + q(R, 'Ω', 3),
+        steps: ['토크가 같으려면 r₂/s₁ = (r₂ + R)/s₂.', 'r₂ + R = r₂ × s₂/s₁ = ' + n(r2) + ' × ' + k + ' = ' + q(k * r2, 'Ω') + '.', 'R = ' + n(k * r2) + ' − ' + n(r2) + ' = ' + q(R, 'Ω', 3) + '.'],
+        check: n(r2) + '/' + n(s1) + ' = ' + n(r2 / s1, 4) + ', (' + n(r2) + ' + ' + n(R) + ')/' + n(s2) + ' = ' + n((r2 + R) / s2, 4) + '.',
+        traps: ['"전체 저항"과 "추가 저항"을 구분해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-start-r',
+    concept: 'mc-im-power',
+    gen(r) {
+      const r2 = r.pick([0.02, 0.03, 0.04, 0.05, 0.1, 0.2]);
+      const s = r.pick([2, 4, 5, 8, 10]);
+      const ans = (r2 * (100 - s)) / s;
+      return {
+        params: { r2, s },
+        text: '2차 저항 ' + q(r2, 'Ω') + '인 권선형 유도전동기의 전부하 슬립이 ' + q(s, '%') + '야. 기동할 때 전부하 토크와 같은 토크를 내려면 2차에 직렬로 넣을 저항은?',
+        formula: 'r₂/s = (r₂ + R)/1 → R = r₂(1 − s)/s',
+        unit: 'Ω',
+        decimals: 3,
+        answer: ans,
+        distractors: [
+          { v: r2 / (s / 100), why: '전체 저항 r₂/s를 답했어. 원래의 r₂를 빼야 해.' },
+          { v: r2 * (1 - s / 100), why: 's로 나누지 않았어.' },
+          { v: (r2 * s) / (100 - s), why: '비를 뒤집었어.' },
+          { v: r2 * (s / 100), why: 'r₂에 s를 곱했어. 기동(s = 1)은 저항을 크게 늘려야 해.' },
+          { v: r2 * (1 + 100 / s), why: 'r₂를 빼지 않고 더했어.' },
+        ],
+        conclusion: 'R = ' + n(r2) + ' × (1 − ' + n(s / 100) + ')/' + n(s / 100) + ' = ' + q(ans, 'Ω', 3),
+        steps: ['기동 순간은 슬립 s = 1이야.', '비례추이: r₂/s가 같으면 토크가 같아. r₂/' + n(s / 100) + ' = (r₂ + R)/1.', 'R = r₂/s − r₂ = ' + n(r2 / (s / 100), 3) + ' − ' + n(r2) + ' = ' + q(ans, 'Ω', 3) + '.'],
+        check: 'r₂ + R = ' + n(r2 + ans, 3) + ' Ω ÷ 1 = ' + n(r2, 3) + ' ÷ ' + n(s / 100) + '. 같아.',
+        traps: ['이 저항 r₂(1 − s)/s는 등가회로에서 "기계적 출력을 대신하는 저항"과 같은 식이야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-max-torque',
+    concept: 'mc-im-power',
+    gen(r) {
+      const mode = r.pick(['sm', 'R']);
+      const r2 = r.pick([0.1, 0.2, 0.3, 0.4, 0.5]);
+      const k = r.pick([4, 5, 8, 10]);
+      const x2 = Number((r2 * k).toFixed(3));
+      const common = '1차 임피던스를 무시할 수 있는 권선형 유도전동기의 2차 1상 저항이 ' + q(r2, 'Ω') + ', 정지 시 리액턴스가 ' + q(x2, 'Ω') + '야. ';
+      if (mode === 'sm') {
+        const ans = 100 / k;
+        return {
+          params: { mode, r2, x2 },
+          text: common + '최대 토크가 생기는 슬립은 몇 %야?',
+          formula: 'sm = r₂/x₂',
+          unit: '%',
+          answer: ans,
+          distractors: [
+            { v: (r2 / (r2 + x2)) * 100, why: '분모에 r₂를 더했어. 최대 토크 슬립은 r₂/x₂야.' },
+            { v: (r2 / Math.hypot(r2, x2)) * 100, why: '임피던스로 나눴어. 그건 역률(cos)이야.' },
+            { v: 2 * ans, why: '2배를 더 곱했어.' },
+            { v: ans / 2, why: '절반으로 계산했어.' },
+            { v: r2 * x2 * 100, why: '곱했어. 나눠야 해.' },
+          ],
+          conclusion: 'sm = ' + n(r2) + '/' + n(x2) + ' × 100 = ' + q(ans, '%'),
+          steps: ['1차 임피던스를 무시하면 최대 토크는 r₂/s = x₂일 때 생겨.', 's = r₂/x₂ = ' + n(r2) + ' ÷ ' + n(x2) + ' = ' + n(1 / k, 4) + ' → ' + q(ans, '%') + '.'],
+          check: 'r₂/sm = ' + n(r2 / (ans / 100), 3) + ' Ω = x₂.',
+          traps: ['최대 토크의 크기는 r₂와 무관하고, 최대 토크가 생기는 슬립만 r₂에 비례해.'],
+        };
+      }
+      const ans = Number((x2 - r2).toFixed(3));
+      return {
+        params: { mode, r2, x2 },
+        text: common + '기동할 때 최대 토크를 내려면 2차 1상에 직렬로 넣을 저항은?',
+        formula: '기동(s = 1)에서 최대 토크: r₂ + R = x₂',
+        unit: 'Ω',
+        decimals: 3,
+        answer: ans,
+        distractors: [
+          { v: x2, why: '전체 저항(x₂)을 답했어. 원래의 r₂를 빼야 해.' },
+          { v: x2 + r2, why: 'r₂를 더했어. 빼야 해.' },
+          { v: r2 / k, why: 'r₂/x₂에 r₂를 곱한 꼴이야.' },
+          { v: Math.sqrt(x2 * x2 - r2 * r2), why: '제곱해서 뺐어. 크기 그대로 x₂ − r₂야.' },
+          { v: r2, why: '원래 2차 저항이야.' },
+        ],
+        conclusion: 'R = x₂ − r₂ = ' + n(x2) + ' − ' + n(r2) + ' = ' + q(ans, 'Ω', 3),
+        steps: ['최대 토크 조건은 (전체 2차 저항)/s = x₂.', '기동은 s = 1이니까 r₂ + R = x₂.', 'R = ' + n(x2) + ' − ' + n(r2) + ' = ' + q(ans, 'Ω', 3) + '.'],
+        check: 'sm = (r₂ + R)/x₂ = ' + n((r2 + ans) / x2, 3) + ' = 1. 기동 순간에 최대 토크야.',
+        traps: ['1차 임피던스를 고려하면 식이 달라져. 문제의 가정을 확인해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-ydelta',
+    concept: 'mc-im-power',
+    gen(r) {
+      const mode = r.pick(['I', 'T', 'back']);
+      const I = r.pick([90, 120, 150, 180, 210, 240, 300, 360]);
+      const Tq = r.pick([120, 150, 180, 240, 300, 360]);
+      if (mode === 'back') {
+        const Iy = I / 3;
+        return {
+          params: { mode, x: Iy },
+          text: 'Y-Δ 기동하는 농형 유도전동기의 Y 기동 때 선전류가 ' + q(Iy, 'A') + '야. 처음부터 Δ로 전전압 기동했다면 기동 선전류는?',
+          formula: 'I(Y 기동) = I(Δ 기동)/3',
+          unit: 'A',
+          answer: I,
+          distractors: [
+            { v: Iy * S3, why: '√3배로 계산했어. 선전류는 3배 차이야.' },
+            { v: Iy / 3, why: '거꾸로 나눴어. 전전압 기동이 더 커.' },
+            { v: Iy * 2, why: '2배로 계산했어.' },
+            { v: Iy, why: '기동법에 따라 전류가 달라져.' },
+          ],
+          conclusion: 'IΔ = 3 × ' + n(Iy) + ' = ' + q(I, 'A'),
+          steps: ['Y로 기동하면 권선에 V/√3만 걸리고, 선전류는 Δ 전전압 기동의 1/3이야.', '거꾸로 구하면 3배: ' + n(Iy) + ' × 3 = ' + q(I, 'A') + '.'],
+          check: n(I) + ' ÷ 3 = ' + n(Iy) + ' A.',
+          traps: ['Y-Δ 기동은 선전류 1/3, 토크 1/3.'],
+        };
+      }
+      const full = mode === 'I' ? I : Tq;
+      const unit = mode === 'I' ? 'A' : 'N·m';
+      const ans = full / 3;
+      return {
+        params: { mode, x: full },
+        text: 'Δ 결선 전전압 기동에서 기동 ' + (mode === 'I' ? '선전류가 ' : '토크가 ') + q(full, unit) + '인 농형 유도전동기를 Y-Δ 기동하면 기동 ' + (mode === 'I' ? '선전류' : '토크') + '는?',
+        formula: 'Y-Δ 기동: 기동 선전류 1/3, 기동 토크 1/3',
+        unit,
+        answer: ans,
+        distractors: [
+          { v: full / S3, why: '1/√3로 계산했어. √3은 권선 전압 비율이고, ' + (mode === 'I' ? '선전류' : '토크') + '는 1/3이야.' },
+          { v: full * 3, why: '3배로 키웠어. Y 기동은 줄이려고 하는 거야.' },
+          { v: full / 2, why: '절반으로 계산했어.' },
+          { v: full, why: '기동법을 바꿔도 같다고 봤어.' },
+        ],
+        conclusion: n(full) + ' × 1/3 = ' + q(ans, unit),
+        steps: ['Y 결선이면 상 권선 전압이 선간전압의 1/√3이야.', mode === 'I' ? '상전류도 1/√3, 거기에 Δ의 선전류 = √3 × 상전류 차이까지 더해져 선전류는 1/3.' : '토크는 권선 전압의 제곱에 비례: (1/√3)² = 1/3.', n(full) + ' ÷ 3 = ' + q(ans, unit) + '.'],
+        check: n(ans) + ' × 3 = ' + n(full) + '.',
+        traps: ['전류를 줄이는 대신 토크도 같이 1/3이 돼서 무거운 부하 기동에는 불리해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-start-tap',
+    concept: 'mc-im-power',
+    gen(r) {
+      const mode = r.pick(['T', 'Iline', 'Imotor']);
+      const tap = r.pick([50, 60, 65, 70, 80]);
+      const full = mode === 'T' ? r.pick([100, 150, 200, 300, 400]) : r.pick([200, 300, 400, 500, 600]);
+      const k = tap / 100;
+      const ans = mode === 'Imotor' ? k * full : k * k * full;
+      const unit = mode === 'T' ? 'N·m' : 'A';
+      const what = mode === 'T' ? '기동 토크' : mode === 'Iline' ? '전원 쪽 기동전류' : '전동기 권선 쪽 기동전류';
+      return {
+        params: { mode, tap, full },
+        text: '전전압 기동 때 기동 ' + (mode === 'T' ? '토크가 ' : '전류가 ') + q(full, unit) + '인 농형 유도전동기를 기동보상기(단권변압기)의 ' + tap + '% 탭으로 기동해. ' + what + '는? (보상기 손실·여자전류 무시)',
+        formula: '전동기 전류 k배, 전원 전류 k²배, 토크 k²배',
+        unit,
+        answer: ans,
+        distractors: [
+          { v: mode === 'Imotor' ? k * k * full : k * full, why: mode === 'Imotor' ? '전원 쪽 전류(k²배)를 구했어. 전동기에는 전압 k배가 걸려 전류도 k배야.' : mode === 'T' ? '토크를 전압에 비례로 봤어. 전압의 제곱이야.' : '전동기 쪽 전류(k배)를 구했어. 보상기 1차는 다시 k배 줄어.' },
+          { v: full, why: '전전압 값 그대로야.' },
+          { v: full / 3, why: '1/3은 Y-Δ 기동의 값이야.' },
+          { v: k * k * k * full, why: 'k를 세 번 곱했어.' },
+        ],
+        conclusion: what + ' = ' + (mode === 'Imotor' ? n(k) : n(k) + '²') + ' × ' + n(full) + ' = ' + q(ans, unit),
+        steps: [
+          '탭 ' + tap + '%면 전동기에 걸리는 전압이 k = ' + n(k) + '배야.',
+          '전동기 전류는 전압에 비례(k배), 토크는 전압의 제곱(k²배). 전원 쪽 전류는 단권변압기 때문에 한 번 더 k배가 돼서 k²배.',
+          what + ' = ' + (mode === 'Imotor' ? n(k) : n(k * k, 4)) + ' × ' + n(full) + ' = ' + q(ans, unit) + '.',
+        ],
+        check: 'k = 1(전전압)이면 ' + n(full) + ' ' + unit + '가 그대로 나와야 해. 맞아.',
+        traps: ['리액터 기동은 전원 전류가 k배, 기동보상기는 k²배. 기동법을 꼭 확인해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-start-need',
+    concept: 'mc-im-power',
+    gen(r) {
+      const Ts = r.pick([150, 200, 250, 300]);
+      const pct = r.pick([60, 70, 80, 90]);
+      const Treq = (Ts * pct * pct) / 10000;
+      return {
+        params: { Ts, Treq },
+        text: '전전압 기동 토크가 ' + q(Ts, '%') + '(전부하 토크 기준)인 유도전동기를 감전압 기동하려고 해. 기동 토크가 ' + q(Treq, '%') + ' 이상 필요하다면 전동기에 걸 전압은 정격의 최소 몇 %여야 해?',
+        formula: 'T ∝ V² → V/Vn = √(T/Ts)',
+        unit: '%',
+        answer: pct,
+        distractors: [
+          { v: (Treq / Ts) * 100, why: '√를 빠뜨렸어. 토크는 전압의 제곱에 비례해.' },
+          { v: (Treq / Ts) ** 2 * 100, why: '제곱을 했어. 거꾸로 구할 땐 제곱근이야.' },
+          { v: Math.sqrt(Ts / Treq) * 100, why: '비를 뒤집었어. 전압이 100%를 넘게 돼.' },
+          { v: 100 - (Treq / Ts) * 100, why: '100에서 뺐어.' },
+        ],
+        conclusion: 'V = √(' + n(Treq) + '/' + n(Ts) + ') × 100 = ' + q(pct, '%'),
+        steps: ['기동 토크는 전압의 제곱에 비례해: T/Ts = (V/Vn)².', 'V/Vn = √(' + n(Treq) + ' ÷ ' + n(Ts) + ') = √' + n(Treq / Ts, 4) + ' = ' + n(pct / 100) + '.', '그래서 정격의 ' + q(pct, '%') + '.'],
+        check: n(pct / 100) + '² × ' + n(Ts) + '% = ' + n(Treq) + '%.',
+        traps: ['감전압 기동은 전류를 줄이지만 토크는 더 크게 줄어.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-imp-slip-volt',
+    concept: 'mc-im-power',
+    gen(r) {
+      const s1 = r.pick([2, 3, 4, 5]);
+      const k = r.pick([80, 90, 110, 120]);
+      const ans = s1 / ((k / 100) * (k / 100));
+      return {
+        params: { s1, k },
+        text: '일정한 토크의 부하를 구동하는 유도전동기가 슬립 ' + q(s1, '%') + '로 돌고 있어. 공급 전압이 ' + k + '%가 되면 슬립은 약 몇 %야? (슬립이 작아 토크가 sV²에 비례한다고 봐)',
+        formula: 'T ∝ s·V² (일정) → s ∝ 1/V²',
+        unit: '%',
+        decimals: 2,
+        answer: ans,
+        distractors: [
+          { v: s1 * (k / 100) ** 2, why: '전압 제곱에 비례한다고 봤어. 토크가 일정하면 슬립은 V²에 반비례해.' },
+          { v: s1 / (k / 100), why: '전압에 반비례(1제곱)로 봤어.' },
+          { v: s1 * (k / 100), why: '전압에 비례한다고 봤어.' },
+          { v: s1, why: '전압이 변해도 슬립이 같다고 봤어.' },
+        ],
+        conclusion: 's₂ = ' + n(s1) + ' / ' + n(k / 100) + '² ≈ ' + q(ans, '%', 2),
+        steps: ['슬립이 작은 구간에서는 토크 T ∝ s·V²이야.', '부하 토크가 그대로면 s₁V₁² = s₂V₂².', 's₂ = ' + n(s1) + ' ÷ ' + n(k / 100) + '² ≈ ' + q(ans, '%', 2) + '.'],
+        check: '전압이 ' + (k < 100 ? '낮아지면 슬립이 커져야' : '높아지면 슬립이 작아져야') + ' 해. 맞아.',
+        traps: ['전압이 떨어지면 슬립이 커지고 2차 동손이 늘어 전동기가 뜨거워져.'],
+      };
+    },
+  });
+
+  // ═════════ 동기발전기 출력 · 단락비 ═════════
+  T({
+    id: 'mc2-so-angle',
+    concept: 'mc-sync-out',
+    gen(r) {
+      const V = r.pick([6, 10, 20, 30]);
+      const E = V * r.pick([1.2, 1.5]);
+      const Xs = r.pick([3, 4, 5, 6, 8, 10]);
+      const x = r.pick([0.5, 0.6, 0.8, 0.9]);
+      const P = (V * E * x) / Xs;
+      if (!F.isNice(P, 2)) return null;
+      const d = Math.asin(x) / DEG;
+      return {
+        params: { V, E, Xs, P },
+        text: '3상 비돌극형 동기발전기의 단자 선간전압 ' + q(V, 'kV') + ', 선간 유기기전력 ' + q(E, 'kV') + ', 1상 동기리액턴스 ' + q(Xs, 'Ω') + '이고 출력이 ' + q(P, 'MW') + '야. 부하각은 약 몇 도야? (전기자 저항 무시)',
+        formula: 'P = V·E·sinδ/Xs → δ = sin⁻¹(P·Xs/(V·E))',
+        unit: '°',
+        decimals: 1,
+        answer: d,
+        distractors: [
+          { v: Math.atan(x) / DEG, why: 'sin⁻¹ 대신 tan⁻¹을 썼어.' },
+          { v: x * 90, why: '출력이 각도에 비례한다고 봤어. sin δ에 비례해.' },
+          { v: Math.asin(x / 3) / DEG, why: '선간값 식에 3을 한 번 더 넣었어. 선간값이면 P = VE sinδ/Xs야.' },
+          { v: 90 - d, why: 'cos⁻¹로 구한 값이야. 식은 sinδ야.' },
+          { v: Math.asin(x / S3) / DEG, why: '√3을 잘못 넣었어.' },
+        ],
+        conclusion: 'sinδ = ' + n(x) + ' → δ ≈ ' + q(d, '°', 1),
+        steps: ['3상 출력 P = V·E·sinδ/Xs (V, E가 선간값이면 kV·kV÷Ω = MW).', 'sinδ = P·Xs/(V·E) = ' + n(P) + ' × ' + n(Xs) + ' ÷ (' + n(V) + ' × ' + n(E) + ') = ' + n(x) + '.', 'δ = sin⁻¹' + n(x) + ' ≈ ' + q(d, '°', 1) + '.'],
+        check: '최대 출력 VE/Xs = ' + n((V * E) / Xs, 2) + ' MW보다 지금 출력이 작아서 δ < 90°야.',
+        traps: ['계산기 각도 단위가 DEG(도)인지 확인해.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-so-ratio',
+    concept: 'mc-sync-out',
+    gen(r) {
+      const d1 = r.pick([20, 30]);
+      const d2 = r.pick([45, 60, 90]);
+      const P1 = r.pick([1000, 2000, 3000, 4000, 5000, 6000]);
+      const ans = (P1 * Math.sin(d2 * DEG)) / Math.sin(d1 * DEG);
+      const toMax = d2 === 90;
+      return {
+        params: { d1, d2, P1 },
+        text: '비돌극형 동기발전기가 부하각 ' + d1 + '°에서 ' + q(P1, 'kW') + '를 내고 있어. 전압과 여자가 그대로일 때 ' + (toMax ? '낼 수 있는 최대 출력' : '부하각이 ' + d2 + '°가 되면 출력') + '은 약 몇 kW야?',
+        formula: 'P ∝ sinδ → P₂ = P₁·sinδ₂/sinδ₁',
+        unit: 'kW',
+        decimals: 1,
+        answer: ans,
+        distractors: [
+          { v: (P1 * d2) / d1, why: '출력이 각도에 비례한다고 봤어. sinδ에 비례해.' },
+          { v: (P1 * Math.sin(d1 * DEG)) / Math.sin(d2 * DEG), why: '비를 뒤집었어. 부하각이 커지면 출력이 커져.' },
+          { v: P1 * Math.sin(d2 * DEG), why: '처음 출력이 최대 출력이라고 착각했어. 먼저 최대값 P₁/sinδ₁을 구해.' },
+          { v: (P1 * Math.cos(d2 * DEG)) / Math.cos(d1 * DEG), why: 'cos 비를 썼어.' },
+          { v: P1 / Math.cos(d1 * DEG), why: 'cos으로 나눴어.' },
+        ],
+        conclusion: 'P₂ = ' + n(P1) + ' × sin' + d2 + '°/sin' + d1 + '° ≈ ' + q(ans, 'kW', 1),
+        steps: ['비돌극형 출력 P = (VE/Xs)·sinδ. 전압·여자·Xs가 같으면 VE/Xs는 그대로야.', '그래서 P₂/P₁ = sin δ₂/sin δ₁.', 'P₂ = ' + n(P1) + ' × ' + n(Math.sin(d2 * DEG), 4) + ' ÷ ' + n(Math.sin(d1 * DEG), 4) + ' ≈ ' + q(ans, 'kW', 1) + '.'],
+        check: 'δ₂ > δ₁이니까 출력이 늘어야 해. ' + n(ans, 1) + ' > ' + n(P1) + '.',
+        traps: ['δ = 30°의 출력은 최대 출력의 절반이야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-so-scr-ohm',
+    concept: 'mc-sync-out',
+    gen(r) {
+      const V = r.pick([3.3, 6.6, 11]);
+      const kVA = r.pick([2000, 3000, 5000, 7500, 10000]);
+      const Z = r.pick([2, 3, 4, 5, 6, 8, 10, 12]);
+      const pz = (kVA * Z) / (10 * V * V);
+      if (pz < 50 || pz > 180) return null;
+      const K = 100 / pz;
+      return {
+        params: { V, kVA, Z },
+        text: '정격 ' + q(kVA, 'kVA') + ', ' + q(V, 'kV') + '인 3상 동기발전기의 1상 동기임피던스가 ' + q(Z, 'Ω') + '야. 단락비는 약 얼마야?',
+        formula: '%Zs = P[kVA]·Z / (10·V²[kV]),  Ks = 100/%Zs',
+        unit: '',
+        decimals: 3,
+        answer: K,
+        distractors: [
+          { v: pz / 100, why: '%Zs를 단위법으로 바꾼 값(Zs[pu])에서 멈췄어. 단락비는 그 역수야.' },
+          { v: K / 3, why: '전압에 상전압(V/√3)을 넣었어. %Z 식의 V는 선간전압(kV)이야.' },
+          { v: 3 * K, why: '3상 용량 대신 1상 용량 식에 선간전압을 섞었어.' },
+          { v: K / S3, why: '√3으로 나눴어.' },
+          { v: K * S3, why: '√3을 곱했어.' },
+        ],
+        conclusion: '%Zs = ' + n(pz, 2) + '% → Ks = 100/' + n(pz, 2) + ' ≈ ' + n(K, 3),
+        steps: ['%Zs = (정격용량 kVA × Z) ÷ (10 × 선간전압 kV²) = ' + n(kVA) + ' × ' + n(Z) + ' ÷ (10 × ' + n(V) + '²) ≈ ' + n(pz, 2) + '%.', '단락비 Ks = 100 ÷ %Zs ≈ ' + n(K, 3) + '.'],
+        check: '정격전류 In = ' + n((kVA) / (S3 * V), 1) + ' A, 단락전류 = (V/√3)/Z = ' + n((V * 1000) / S3 / Z, 1) + ' A. 비가 ' + n(K, 3) + '로 같아.',
+        traps: ['kVA, kV 단위 그대로 넣는 공식이야. V를 [V]로 넣으면 100만 배 틀려.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-so-zs',
+    concept: 'mc-sync-out',
+    gen(r) {
+      const V = r.pick([3.3, 6.6, 11]);
+      const kVA = r.pick([2000, 3000, 5000, 10000]);
+      const K = r.pick([0.6, 0.8, 1, 1.2, 1.25]);
+      const Zb = (V * V * 1000) / kVA;
+      const ans = Zb / K;
+      return {
+        params: { V, kVA, K },
+        text: '정격 ' + q(kVA, 'kVA') + ', ' + q(V, 'kV') + ', 단락비 ' + n(K) + '인 3상 동기발전기의 1상 동기임피던스는 약 몇 Ω이야?',
+        formula: 'Zs[pu] = 1/Ks,  Zs[Ω] = Zs[pu] × V²/P',
+        unit: 'Ω',
+        decimals: 3,
+        answer: ans,
+        distractors: [
+          { v: Zb * K, why: '단락비를 곱했어. 단위법 임피던스는 1/Ks야.' },
+          { v: Zb, why: '단락비를 빠뜨렸어. 이건 100% 임피던스(기준 임피던스)야.' },
+          { v: ans / 3, why: '상전압의 제곱(V²/3)과 3상 용량을 섞었어.' },
+          { v: ans * 3, why: '1상 용량(P/3)에 선간전압을 넣었어.' },
+          { v: ans * S3, why: '√3을 곱했어.' },
+        ],
+        conclusion: 'Zs = (' + n(V) + '²×1000/' + n(kVA) + ') / ' + n(K) + ' ≈ ' + q(ans, 'Ω', 3),
+        steps: ['단위법 동기임피던스 Zs[pu] = 1/Ks = ' + n(1 / K, 4) + '.', '기준 임피던스 = V²/P = (' + n(V * 1000) + ')² ÷ ' + n(kVA * 1000) + ' ≈ ' + q(Zb, 'Ω', 3) + '.', 'Zs = ' + n(Zb, 3) + ' × ' + n(1 / K, 4) + ' ≈ ' + q(ans, 'Ω', 3) + '.'],
+        check: '단락전류 (V/√3)/Zs ≈ ' + n((V * 1000) / S3 / ans, 1) + ' A = Ks × 정격전류 ' + n(kVA / (S3 * V), 1) + ' A.',
+        traps: ['단락비가 크면 Zs가 작아.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-so-isc',
+    concept: 'mc-sync-out',
+    gen(r) {
+      const V = r.pick([3.3, 6.6, 11]);
+      const kVA = r.pick([1000, 2000, 3000, 5000, 10000]);
+      const K = r.pick([0.6, 0.8, 0.9, 1.2, 1.5]);
+      const In = kVA / (S3 * V);
+      const ans = K * In;
+      return {
+        params: { V, kVA, K },
+        text: '정격 ' + q(kVA, 'kVA') + ', ' + q(V, 'kV') + ', 단락비 ' + n(K) + '인 3상 동기발전기를 무부하 정격전압 상태의 여자 그대로 3상 단락하면 지속 단락전류는 약 몇 A야?',
+        formula: 'Is = Ks × In,  In = P/(√3·V)',
+        unit: 'A',
+        decimals: 1,
+        answer: ans,
+        distractors: [
+          { v: In, why: '정격전류에서 멈췄어. 단락전류는 정격전류의 Ks배야.' },
+          { v: In / K, why: '단락비로 나눴어. 단락비가 클수록 단락전류가 커.' },
+          { v: (K * kVA) / V, why: '√3을 빠뜨렸어.' },
+          { v: (K * kVA) / (3 * V), why: '√3 대신 3으로 나눴어.' },
+          { v: ans * S3, why: '√3을 한 번 더 곱했어.' },
+        ],
+        conclusion: 'Is = ' + n(K) + ' × ' + n(kVA) + '/(√3 × ' + n(V) + ') ≈ ' + q(ans, 'A', 1),
+        steps: ['정격전류 In = P/(√3V) = ' + n(kVA) + ' ÷ (√3 × ' + n(V) + ') ≈ ' + q(In, 'A', 1) + '.', '단락비의 뜻: 무부하 정격전압 여자에서 흐르는 단락전류가 정격전류의 몇 배인가.', 'Is = ' + n(K) + ' × ' + n(In, 1) + ' ≈ ' + q(ans, 'A', 1) + '.'],
+        check: 'Is/In = ' + n(K) + ' = 단락비.',
+        traps: ['돌발(순간) 단락전류는 누설 리액턴스만으로 제한돼서 훨씬 커. 여기선 지속 단락전류야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-so-test',
+    concept: 'mc-sync-out',
+    gen(r) {
+      const V = r.pick([3300, 6600, 11000]);
+      const I = r.pick([200, 250, 300, 400, 500, 600, 800]);
+      const ans = V / S3 / I;
+      return {
+        params: { V, I },
+        text: '3상 동기발전기 시험에서 어떤 계자전류일 때 무부하 선간전압이 ' + q(V, 'V') + '였고, 같은 계자전류로 3상 단락하면 단락전류가 ' + q(I, 'A') + '였어. 1상 동기임피던스는 약 몇 Ω이야? (Y결선)',
+        formula: 'Zs = (V/√3)/Is',
+        unit: 'Ω',
+        decimals: 3,
+        answer: ans,
+        distractors: [
+          { v: V / I, why: '선간전압을 그대로 나눴어. 1상 값은 V/√3이야.' },
+          { v: (S3 * V) / I, why: '√3을 곱했어. 나눠야 해.' },
+          { v: V / (3 * I), why: '3으로 나눴어. 상전압은 V/√3이야.' },
+          { v: I / (V / S3), why: '어드미턴스를 구했어. Z = 전압/전류야.' },
+        ],
+        conclusion: 'Zs = (' + n(V) + '/√3)/' + n(I) + ' ≈ ' + q(ans, 'Ω', 3),
+        steps: ['단락하면 1상의 유기기전력이 그대로 동기임피던스에 걸려.', '1상 기전력 = 무부하 선간전압 ÷ √3 = ' + n(V / S3, 1) + ' V.', 'Zs = ' + n(V / S3, 1) + ' ÷ ' + n(I) + ' ≈ ' + q(ans, 'Ω', 3) + '.'],
+        check: 'Zs × Is × √3 ≈ ' + n(V) + ' V.',
+        traps: ['무부하 시험(전압)과 단락 시험(전류)은 같은 계자전류에서 짝지어야 해.'],
+      };
+    },
+  });
+
+  // ═════════ 사이리스터 ═════════
+  T({
+    id: 'mc2-thy-angle',
+    concept: 'mc-thyristor',
+    gen(r) {
+      const load = r.pick(['R', 'L']);
+      const pct = load === 'R' ? r.pick([75, 50, 25]) : r.pick([86.6, 70.7, 50]);
+      const k = pct / 100;
+      const al = load === 'R' ? Math.round(Math.acos(2 * k - 1) / DEG) : Math.round(Math.acos(k) / DEG);
+      return {
+        params: { load, pct },
+        text: (load === 'R' ? '저항 부하' : '인덕턴스가 매우 커서 전류가 끊어지지 않는 부하') + '의 단상 전파 위상제어 정류회로에서 평균 출력전압을 제어각 0°일 때의 약 ' + n(pct) + '%로 하려면 제어각은 몇 도여야 해?',
+        formula: load === 'R' ? 'Ed(α)/Ed(0) = (1 + cosα)/2' : 'Ed(α)/Ed(0) = cosα',
+        unit: '°',
+        decimals: 0,
+        answer: al,
+        distractors: [
+          { v: Math.round(Math.acos(load === 'R' ? k : Math.max(-1, 2 * k - 1)) / DEG), why: load === 'R' ? '유도성 부하 식(cosα)을 썼어.' : '저항 부하 식((1 + cosα)/2)을 썼어.' },
+          { v: Math.round(90 * (1 - k)), why: '출력이 각도에 직선으로 줄어든다고 봤어. cos을 따라 줄어.' },
+          { v: Math.round(Math.asin(k) / DEG), why: 'sin⁻¹로 계산했어.' },
+          { v: 180 - al, why: '보각을 답했어. 그러면 출력이 훨씬 ' + (al < 90 ? '작아' : '커') + '져.' },
+          { v: 30, why: '30°면 출력이 ' + (load === 'R' ? '약 93%' : '약 87%') + '야.' },
+          { v: 150, why: '150°면 ' + (load === 'R' ? '약 7%밖에 안 나와.' : '출력 평균이 음(−)이 돼.') },
+        ],
+        conclusion: (load === 'R' ? 'cosα = 2 × ' + n(k, 3) + ' − 1' : 'cosα = ' + n(k, 3)) + ' → α ≈ ' + q(al, '°', 0),
+        steps: [
+          '제어각 α가 클수록 늦게 켜져서 평균 전압이 줄어. α = 0°일 때를 100%로 두고 비교해.',
+          load === 'R' ? '저항 부하: (1 + cosα)/2 = ' + n(k) + ' → cosα = ' + n(2 * k - 1, 3) + '.' : '전류 연속(유도성): cosα = ' + n(k, 3) + '.',
+          'α = cos⁻¹' + n(load === 'R' ? 2 * k - 1 : k, 3) + ' ≈ ' + q(al, '°', 0) + '.',
+        ],
+        check: 'α = ' + al + '°를 식에 다시 넣으면 ' + n((load === 'R' ? (1 + Math.cos(al * DEG)) / 2 : Math.cos(al * DEG)) * 100, 1) + '%.',
+        traps: ['같은 비율이라도 저항 부하와 유도성 부하는 제어각이 달라.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-thy-ratio',
+    concept: 'mc-thyristor',
+    gen(r) {
+      const load = r.pick(['R', 'L']);
+      const set = load === 'R' ? [0, 30, 60, 90, 120] : [0, 30, 45, 60];
+      const a1 = r.pick(set);
+      const a2 = r.pick(set);
+      if (a1 === a2) return null;
+      const f = (a) => (load === 'R' ? 1 + Math.cos(a * DEG) : Math.cos(a * DEG));
+      const g = (a) => (load === 'R' ? Math.cos(a * DEG) : 1 + Math.cos(a * DEG));
+      const ans = f(a2) / f(a1);
+      return {
+        params: { load, a1, a2 },
+        text: (load === 'R' ? '저항 부하' : '전류가 연속인 큰 유도성 부하') + '의 단상 전파 위상제어 정류회로에서 전원은 그대로 두고 제어각을 ' + a1 + '°에서 ' + a2 + '°로 바꿨어. 평균 출력전압은 처음의 약 몇 배야?',
+        formula: load === 'R' ? 'Ed ∝ 1 + cosα' : 'Ed ∝ cosα',
+        unit: '배',
+        label: times,
+        answer: ans,
+        distractors: [
+          { v: g(a2) / g(a1), why: load === 'R' ? '유도성 부하 식(cosα)을 썼어.' : '저항 부하 식(1 + cosα)을 썼어.' },
+          { v: 1 / ans, why: '비를 뒤집었어.' },
+          { v: (180 - a2) / (180 - a1), why: '켜져 있는 각도의 비로 계산했어. 평균은 파형의 넓이라서 cos을 써.' },
+          { v: ans * ans, why: '비를 제곱했어. 전압은 1제곱이야(전력은 제곱).' },
+          { v: Math.abs(1 - ans), why: '변화량을 답했어. 몇 배인지를 물었어.' },
+        ],
+        conclusion: load === 'R' ? '(1 + cos' + a2 + '°)/(1 + cos' + a1 + '°) ≈ ' + times(ans) : 'cos' + a2 + '°/cos' + a1 + '° ≈ ' + times(ans),
+        steps: [load === 'R' ? '저항 부하 단상 전파: Ed = 0.9E(1 + cosα)/2.' : '유도성(전류 연속) 단상 전파: Ed = 0.9E·cosα.', '전원이 같으니 0.9E는 약분돼.', '비 = ' + n(f(a2), 4) + ' ÷ ' + n(f(a1), 4) + ' ≈ ' + times(ans) + '.'],
+        check: '제어각이 ' + (a2 > a1 ? '커졌으니 1배보다 작아야' : '작아졌으니 1배보다 커야') + ' 해. ' + n(ans, 3) + '.',
+        traps: ['출력 "전력"은 저항 부하에서 전압 실효값의 제곱으로 따져서 평균전압 비의 제곱과는 달라.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-thy-three',
+    concept: 'mc-thyristor',
+    gen(r) {
+      const type = r.pick(['full', 'half']);
+      const V = r.pick([200, 220, 380, 440]);
+      const al = type === 'full' ? r.pick([30, 45, 60]) : r.pick([30, 45, 60]);
+      const kF = (3 * S2) / PI;
+      const kH = (3 * Math.sqrt(6)) / (2 * PI);
+      const k = type === 'full' ? kF : kH;
+      const other = type === 'full' ? kH : kF;
+      const c = Math.cos(al * DEG);
+      const ans = k * V * c;
+      return {
+        params: { type, V, al },
+        text: '전류가 끊어지지 않는 큰 유도성 부하의 3상 ' + (type === 'full' ? '전파(브리지)' : '반파') + ' 위상제어 정류회로야. ' + (type === 'full' ? '선간전압' : '상전압') + ' 실효값 ' + q(V, 'V') + ', 제어각 ' + al + '°일 때 평균 출력전압은 약 몇 V야?',
+        formula: type === 'full' ? 'Ed = 1.35·V(선간)·cosα' : 'Ed = 1.17·E(상)·cosα',
+        unit: 'V',
+        decimals: 1,
+        answer: ans,
+        distractors: [
+          { v: k * V, why: '제어각을 빠뜨렸어. 이건 α = 0° 값이야.' },
+          { v: other * V * c, why: (type === 'full' ? '3상 반파' : '3상 전파') + '의 계수를 썼어.' },
+          { v: (k * V * (1 + c)) / 2, why: '단상 저항부하 식 (1 + cosα)/2를 썼어. 전류 연속이면 cosα야.' },
+          { v: k * V * Math.sin(al * DEG), why: 'cos 대신 sin을 썼어.' },
+          { v: ((2 * S2) / PI) * V * c, why: '단상 전파 계수 0.9를 썼어.' },
+        ],
+        conclusion: 'Ed = ' + (type === 'full' ? '1.35' : '1.17') + ' × ' + n(V) + ' × cos' + al + '° ≈ ' + q(ans, 'V', 1),
+        steps: ['3상 ' + (type === 'full' ? '전파는 선간전압에 1.35(= 3√2/π)' : '반파는 상전압에 1.17(= 3√6/2π)') + '를 곱해.', '전류가 연속이면 제어각은 cosα배로 반영돼.', 'Ed = ' + n(k, 4) + ' × ' + n(V) + ' × ' + n(c, 4) + ' ≈ ' + q(ans, 'V', 1) + '.'],
+        check: 'α = 0°의 ' + n(k * V, 1) + ' V보다 작아야 해. 맞아.',
+        traps: ['3상 전파는 선간전압, 3상 반파는 상전압 기준이야.'],
+      };
+    },
+  });
+
+  T({
+    id: 'mc2-thy-power',
+    concept: 'mc-thyristor',
+    gen(r) {
+      const mode = r.pick(['I', 'P']);
+      const E = r.pick([100, 200, 220]);
+      const al = r.pick([30, 45, 60]);
+      const R = r.pick([5, 10, 20]);
+      const k = (2 * S2) / PI;
+      const Ed = k * E * Math.cos(al * DEG);
+      const ans = mode === 'I' ? Ed / R : (Ed * Ed) / R / 1000;
+      const unit = mode === 'I' ? 'A' : 'kW';
+      const f = (v) => (mode === 'I' ? v / R : (v * v) / R / 1000);
+      return {
+        params: { mode, E, al, R },
+        text: '교류 실효값 ' + q(E, 'V') + '의 단상 전파 사이리스터 정류회로에 저항 ' + q(R, 'Ω') + '과 아주 큰 인덕턴스를 직렬로 연결했어. 제어각 ' + al + '°일 때 부하 ' + (mode === 'I' ? '직류 전류는 약 몇 A야?' : '소비 전력은 약 몇 kW야?') + ' (전류는 맥동 없이 일정하다고 봐)',
+        formula: 'Ed = 0.9E·cosα,  Id = Ed/R' + (mode === 'P' ? ',  P = Id²R' : ''),
+        unit,
+        decimals: 2,
+        answer: ans,
+        distractors: [
+          { v: f(k * E), why: '제어각을 빠뜨렸어.' },
+          { v: f((k * E * (1 + Math.cos(al * DEG))) / 2), why: '저항 부하 식 (1 + cosα)/2를 썼어. 인덕턴스가 커서 전류가 연속이야.' },
+          { v: f(Ed / 2), why: '반파 계수 0.45를 썼어.' },
+          { v: f(E * Math.cos(al * DEG)), why: '0.9 계수를 빠뜨렸어.' },
+          { v: f(E), why: '교류 실효값을 그대로 직류처럼 썼어.' },
+        ],
+        conclusion: (mode === 'I' ? 'Id = ' + n(Ed, 1) + '/' + n(R) : 'P = ' + n(Ed, 1) + '²/' + n(R)) + ' ≈ ' + q(ans, unit, 2),
+        steps: ['Ed = 0.9E·cosα ≈ ' + n(k, 4) + ' × ' + n(E) + ' × cos' + al + '° ≈ ' + q(Ed, 'V', 1) + '.', '인덕턴스는 직류 평균전압을 먹지 않아서 Id = Ed/R ≈ ' + q(Ed / R, 'A', 2) + '.', mode === 'P' ? '전류가 일정하니까 P = Id²R ≈ ' + q(ans, 'kW', 2) + '.' : '그래서 직류 전류는 ' + q(ans, 'A', 2) + '.'],
+        check: 'α = 0°일 때보다 작아야 해: ' + n(f(k * E), 2) + ' ' + unit + ' > ' + n(ans, 2) + ' ' + unit + '.',
+        traps: ['인덕턴스는 전류를 매끄럽게 할 뿐, 직류 평균 전압강하는 0이야.'],
+      };
+    },
+  });
+
+  const DEVICE = {
+    scr: { label: 'SCR', desc: '게이트 신호로 켜고, 한 방향으로만 전류를 흘리는 3단자 소자야. 게이트 신호만으로는 끌 수 없어', tip: 'SCR은 단방향 3단자고 게이트로 끌 수 없어.' },
+    gto: { label: 'GTO', desc: '사이리스터 계열인데 게이트에 음(−)의 전류를 흘려 스스로 끌 수 있어', tip: 'GTO는 게이트로 끌 수 있는(자기 소호) 사이리스터야.' },
+    triac: { label: 'TRIAC', desc: '게이트가 있는 3단자 소자로, 교류처럼 양방향으로 전류를 흘릴 수 있어', tip: 'TRIAC은 양방향 3단자야.' },
+    diac: { label: 'DIAC', desc: '게이트 없이 2단자만 있고 양방향으로 도통해서, 주로 트리거 신호를 만드는 데 써', tip: 'DIAC은 양방향 2단자 트리거 소자야.' },
+    scs: { label: 'SCS', desc: '게이트 단자가 2개인 4단자 단방향 소자야', tip: 'SCS는 게이트가 2개인 단방향 4단자야.' },
+    lascr: { label: 'LASCR', desc: '빛을 비춰서 켜는(점호하는) 사이리스터야', tip: 'LASCR은 빛으로 점호해.' },
+    igbt: { label: 'IGBT', desc: 'MOSFET처럼 게이트 전압으로 구동하면서 BJT처럼 큰 전류를 흘리는 복합 소자야', tip: 'IGBT는 전압 구동 + 대전류의 복합 소자야.' },
+  };
+  T({
+    id: 'mc2-thy-device',
+    concept: 'mc-thyristor',
+    gen(r) {
+      const keys = Object.keys(DEVICE);
+      const key = r.pick(keys);
+      const D = DEVICE[key];
+      const code = (k) => keys.indexOf(k) + 1;
+      return {
+        params: { desc: key },
+        kind: 'expr',
+        text: '다음 설명에 맞는 전력용 반도체 소자는? "' + D.desc + '."',
+        formula: '방향(단방향/양방향), 단자 수, 켜고 끄는 방법으로 구분',
+        answer: opt(D.label, code(key)),
+        distractors: r.shuffle(keys.filter((k) => k !== key)).map((k) => opt(DEVICE[k].label, code(k), DEVICE[k].tip)),
+        conclusion: '설명에 맞는 소자는 ' + D.label,
+        steps: ['소자는 ① 전류 방향(단방향/양방향) ② 단자 수 ③ 켜고 끄는 방법으로 구분해.', D.tip],
+        check: '다른 보기의 특징(' + keys.filter((k) => k !== key).slice(0, 2).map((k) => DEVICE[k].label).join(', ') + ' 등)과 겹치지 않는지 확인해.',
+        traps: ['TRIAC(양방향 3단자)과 DIAC(양방향 2단자)을 헷갈리기 쉬워.'],
+      };
+    },
+  });
+
+  S({
+    id: 'st-mc2-holding',
+    concepts: ['mc-thyristor'],
+    text: '켜져 있는 SCR을 끄는(소호하는) 방법으로 옳은 것은?',
+    choices: [
+      { label: '애노드 전류를 유지전류 아래로 줄이거나 역전압을 건다', why: '정답이야. 게이트를 떼는 것만으로는 안 꺼져.' },
+      { label: '게이트 신호를 없앤다', why: 'SCR은 한 번 켜지면 게이트 신호가 없어져도 계속 도통해.' },
+      { label: '게이트 전류를 더 크게 흘린다', why: '이미 켜진 상태라 게이트를 더 흘려도 꺼지지 않아.' },
+      { label: '애노드 전압을 순방향으로 높인다', why: '순방향 전압을 높이면 계속 켜져 있어.' },
+    ],
+    answer: 0,
+    formula: '소호: Ia < 유지전류(holding current) 또는 역전압 인가',
+    conclusion: 'SCR은 전류를 유지전류 아래로 낮춰야 꺼져.',
+    steps: ['SCR은 게이트로 켜기만 할 수 있어.', '도통 중에는 게이트가 영향이 없어.', '전류를 유지전류 아래로 낮추거나 역전압을 걸면 차단 상태로 돌아가. 교류 회로는 전류가 0을 지날 때 저절로 꺼져.'],
+    check: '게이트로 끌 수 있는 건 GTO야. SCR과 구분해.',
+    traps: ['래칭전류(켜지는 데 필요한 최소 전류)는 유지전류보다 커.'],
+  });
+
+  S({
+    id: 'st-mc2-alpha',
+    concepts: ['mc-thyristor'],
+    text: '사이리스터 위상제어 정류회로에서 평균 출력전압을 낮추려면 어떻게 해야 해?',
+    choices: [
+      { label: '제어각(점호각) α를 크게 한다', why: '정답이야. 늦게 켤수록 평균이 작아져.' },
+      { label: '제어각 α를 작게 한다', why: 'α를 줄이면 일찍 켜져서 출력이 커져.' },
+      { label: '게이트 전류의 크기를 줄인다', why: '게이트 전류는 켜는 신호일 뿐이라 크기로 출력 전압을 조절하지 않아.' },
+      { label: '전원 주파수를 2배로 한다', why: '평균전압 식에 주파수는 없어.' },
+    ],
+    answer: 0,
+    formula: 'Ed ∝ (1 + cosα)/2 (저항 부하)',
+    conclusion: 'α를 키우면 평균 출력전압이 낮아져.',
+    steps: ['점호(켜는) 시점을 늦추면 파형의 앞부분이 잘려.', '잘린 만큼 평균 전압이 줄어.', 'α = 0°이면 다이오드 정류와 같고 α가 180°에 가까울수록 0에 가까워(저항 부하).'],
+    check: 'cosα가 α에 따라 감소하니까 식과 일치해.',
+    traps: ['게이트 신호의 "크기"가 아니라 "시점"으로 조절해.'],
   });
 })(globalThis.GISA);

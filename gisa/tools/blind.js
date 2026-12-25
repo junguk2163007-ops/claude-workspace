@@ -15,18 +15,18 @@ const oldT = new Set(G.templateList.map((t) => t.id));
 const oldS = new Set(G.staticBank.map((s) => s.id));
 all.filter((f) => f.endsWith('/bank-' + name + '.js')).forEach((f) => require(path.join(ROOT, f)));
 
-// 템플릿마다 시드 4개: 문장 모양(숫자를 뺀 글)이 다른 것부터 골라 갈래를 고루 본다
+// 템플릿마다 시드 3개: 문장 모양(숫자를 뺀 글)이 다른 것부터 골라 갈래를 고루 본다
 function seedsFor(id) {
   const picked = [];
   const shapes = new Set();
-  for (let s = 11; s <= 400 && picked.length < 4; s++) {
+  for (let s = 11; s <= 400 && picked.length < 3; s++) {
     const shape = G.generate(id, s).text.replace(/[\d.,]+/g, '#');
     if (!shapes.has(shape)) {
       shapes.add(shape);
       picked.push(s);
     }
   }
-  for (let s = 1001; picked.length < 4; s += 37) picked.push(s);
+  for (let s = 1001; picked.length < 3; s += 37) picked.push(s);
   return picked;
 }
 const questions = [];

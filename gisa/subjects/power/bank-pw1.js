@@ -43,7 +43,6 @@
           { v: inst / M, why: '수용률을 곱하지 않고 설비용량 합계를 썼어. 분자는 "각 부하의 최대전력" 합이야.' },
           { v: inst / tot, why: '합성 최대전력을 쓰지 않고 설비 합계를 최대전력 합으로 나눴어.' },
           { v: k - 1, why: '(합 − 합성) ÷ 합성 을 구했어. 부등률은 비율 그대로야.' },
-          { v: k * k, why: '부등률을 두 번 곱한 값이야. 나눗셈은 한 번이면 돼.' },
         ],
         conclusion: '부등률 = ' + n(tot) + ' / ' + n(M) + ' = ' + q(k, '', 3),
         steps: [
@@ -292,8 +291,8 @@
         distractors: [
           { v: STD[i - 1], why: '계산값보다 작은 용량이야. 모자라면 과부하가 돼.' },
           { v: STD[i + 1], why: '한 단계 큰 용량이야. 들어가긴 하지만 "가장 작은 것"이 아니야.' },
-          { v: STD[i + 2], why: '부등률을 곱하는 식으로 계산하면 이렇게 크게 나와. 부등률은 나눠.' },
-          { v: STD[i - 2 >= 0 ? i - 2 : i + 2], why: '수용률이나 역률을 잘못 적용하면 이런 값이 나와.' },
+          { v: STD[i + 2], why: '필요한 값보다 두 단계나 큰 용량이야. 부등률과 역률로 나눴는지 확인해.' },
+          { v: STD[i - 2 >= 0 ? i - 2 : i + 2], why: '계산값과 두 단계 차이 나는 용량이야. 수용률과 역률을 제대로 적용했는지 확인해.' },
         ],
         conclusion: '필요 용량 ≈ ' + n(kva, 1) + ' kVA → 표준 용량 ' + q(ans, 'kVA', 0),
         steps: [
@@ -546,7 +545,7 @@
       const dv = r.pick([3, 6, 7, 9, 12]);
       const Vs = Vr * (1 + eps / 100);
       const V0 = Vr * (1 + dv / 100);
-      if (!F.isNice(Vs, 0) || !F.isNice(V0, 0) || dv === eps) return null;
+      if (!F.isNice(Vs, 0) || !F.isNice(V0, 0) || dv >= eps) return null; // 무부하 수전단 전압이 송전단 전압을 넘지 않게
       return {
         params: { Vs, V0, eps },
         text: '송전단 전압이 ' + q(Vs, 'V') + '일 때 전부하에서 전압강하율이 ' + n(eps) + '%야. 부하를 모두 끊으면 수전단 전압이 ' + q(V0, 'V') + '가 돼. 전압변동률은 몇 %야?',
@@ -1222,22 +1221,22 @@
       const [H1, H2] = r.pick([[100, 81], [100, 121], [100, 64], [100, 144], [64, 100]]);
       const x = Math.sqrt(H2 / H1);
       const what = r.pick(['P', 'N', 'Q']);
-      const NAME = { P: ['출력', 'kW', [1000, 5000, 10000, 20000], 3], N: ['회전수', 'rpm', [180, 300, 360, 600], 1], Q: ['유량', 'm³/s', [20, 50, 80, 100], 1] };
-      const [nm, unit, set, pow] = NAME[what];
+      const NAME = { P: [['출력', '이', '은'], 'kW', [1000, 5000, 10000, 20000], 3], N: [['회전수', '가', '는'], 'rpm', [180, 300, 360, 600], 1], Q: [['유량', '이', '은'], 'm³/s', [20, 50, 80, 100], 1] };
+      const [[nm, iga, eun], unit, set, pow] = NAME[what];
       const a = r.pick(set);
       const ans = a * Math.pow(x, pow);
       if (!F.isNice(ans, 2)) return null;
       const lawTxt = what === 'P' ? 'P ∝ H^(3/2)' : (what === 'N' ? 'N' : 'Q') + ' ∝ √H';
       return {
         params: { H1, H2, a, what },
-        text: '유효낙차 ' + q(H1, 'm') + '에서 ' + nm + '이(가) ' + q(a, unit) + '인 수차의 낙차가 ' + q(H2, 'm') + '로 바뀌었어. 안내날개 개도와 효율이 같다면 ' + nm + '은(는) 몇 ' + unit + '가 될까?',
+        text: '유효낙차 ' + q(H1, 'm') + '에서 ' + nm + iga + ' ' + q(a, unit) + '인 수차가 있어. 낙차가 ' + q(H2, 'm') + '로 바뀌고 안내날개 개도와 효율이 같다면 바뀐 ' + nm + eun + ' 몇 ' + unit + '일까?',
         formula: 'Q ∝ √H,  N ∝ √H,  P ∝ H^(3/2)',
         unit,
         decimals: 2,
         answer: ans,
         distractors: [
           { v: (a * H2) / H1, why: '낙차에 정비례한다고 봤어. ' + lawTxt + '야.' },
-          { v: a * Math.pow(x, what === 'P' ? 1 : 3), why: what === 'P' ? '출력은 유량 × 낙차라 √H × H = H^(3/2)야.' : nm + '은(는) √H에 비례해. 3/2승은 출력이야.' },
+          { v: a * Math.pow(x, what === 'P' ? 1 : 3), why: what === 'P' ? '출력은 유량 × 낙차라 √H × H = H^(3/2)야.' : nm + eun + ' √H에 비례해. 3/2승은 출력이야.' },
           { v: a * Math.pow(H2 / H1, 2), why: '낙차비를 제곱했어.' },
           { v: a / Math.pow(x, pow), why: '비율을 뒤집었어.' },
         ],
@@ -1258,7 +1257,7 @@
     id: 'pw1-neutral-residual',
     concept: 'pw-neutral',
     gen(r) {
-      const Vk = r.pick([22.9, 66, 154]);
+      const Vk = r.pick([6.6, 22, 33, 66]);
       const set = [0.4, 0.5, 0.6, 0.8, 1];
       const Ca = r.pick(set);
       const Cb = r.pick(set);
@@ -1405,7 +1404,7 @@
     id: 'pw1-neutral-resistance',
     concept: 'pw-neutral',
     gen(r) {
-      const Vk = r.pick([6.6, 22.9, 66, 154]);
+      const Vk = r.pick([6.6, 22, 33, 66]);
       const I = r.pick([100, 200, 300, 400, 600]);
       const Rn = r.pick([20, 40, 100, 200, 400]);
       const mode = r.pick(['R', 'I']);
@@ -1562,8 +1561,8 @@
         distractors: [
           { v: STD[i - 1], why: '필요한 값보다 작아. 정상 부하에서도 CT가 포화되거나 오동작할 수 있어.' },
           { v: STD[i + 1], why: '한 단계 큰 값이야. "가장 작은 것"을 골라야 해.' },
-          { v: STD[i + 2], why: '√3을 나누지 않고 계산하면 이렇게 크게 나와.' },
-          { v: STD[i - 2 >= 0 ? i - 2 : i + 2], why: '여유배수를 빠뜨리면 이런 작은 값이 나와.' },
+          { v: STD[i + 2], why: '필요한 값보다 두 단계나 커. 정격전류를 구할 때 √3으로 나눴는지 확인해.' },
+          { v: STD[i - 2 >= 0 ? i - 2 : i + 2], why: '필요한 값과 두 단계 차이가 나. 정격전류와 여유배수를 다시 계산해 봐.' },
         ],
         conclusion: '필요 ' + n(need, 1) + ' A → CT 1차 ' + q(STD[i], 'A', 0),
         steps: ['정격 전류 = ' + n(kVA) + ' ÷ (√3 × ' + n(Vk) + ') ≈ ' + n(I, 2) + ' A.', '여유를 곱하면 ' + n(I, 2) + ' × ' + n(k) + ' ≈ ' + n(need, 1) + ' A.', '이 값 이상의 첫 표준값은 ' + q(STD[i], 'A', 0) + '.'],
@@ -1796,7 +1795,7 @@
     formula: '직접접지: 전압상승 ↓(절연 경감), 지락전류 ↑, 유도장해 ↑',
     conclusion: '직접접지는 건전상 전압 상승이 작아.',
     steps: ['중성점을 땅에 바로 묶으면 지락이 나도 중성점 전위가 거의 그대로야.', '대신 고장전류가 크게 흘러 보호계전기가 확실히 동작해.'],
-    check: '우리나라 154 kV 이상 송전선과 22.9 kV 배전선에서 쓰는 방식이야.',
+    check: '우리나라 154 kV 이상 송전선에서 쓰는 방식이야. 22.9 kV 배전선은 중성점 다중 접지를 써.',
     traps: ['직접접지: 절연 경감·전류 큼. 비접지·소호리액터: 전압 상승 큼·전류 작음.'],
   });
 
@@ -1852,5 +1851,41 @@
     steps: ['비접지 계통은 지락전류가 작아서 영상 성분을 따로 검출해야 해.', 'SGR은 영상전압을 기준으로 각 회선 영상전류의 방향을 비교해 고장 회선을 골라.'],
     check: '회선이 하나뿐이면 지락 계전기(GR)만으로도 돼.',
     traps: ['ZCT = 영상전류, GPT = 영상전압.'],
+  });
+
+  T({
+    id: 'pw1-neutral-induced',
+    concept: 'pw-neutral',
+    gen(r) {
+      const M = r.pick([0.02, 0.04, 0.05, 0.06, 0.08]);
+      const l = r.pick([10, 20, 30, 40, 50]);
+      const I0 = r.pick([20, 30, 50, 80, 100]);
+      const f = 60;
+      const w = 2 * PI * f;
+      const Em = w * M * 1e-3 * l * 3 * I0;
+      return {
+        params: { M, l, I0, f },
+        text: '전력선과 통신선이 ' + q(l, 'km') + ' 나란히 가. 전력선 한 가닥과 통신선 사이의 상호 인덕턴스는 모두 1 km당 ' + q(M, 'mH') + '이고, 지락 사고로 영상전류 I₀ = ' + q(I0, 'A') + '가 흘러(' + n(f) + ' Hz). 통신선에 생기는 전자유도전압은 약 몇 V야?',
+        formula: 'Em = ω M l (3I₀)',
+        unit: 'V',
+        decimals: 1,
+        answer: Em,
+        distractors: [
+          { v: Em / 3, why: '영상전류 I₀는 한 선 몫이야. 대지로 돌아오는 전체는 3I₀.' },
+          { v: Em / S3, why: '3이 아니라 √3을 곱했어. 같은 위상의 전류 3개를 더하니 3배야.' },
+          { v: Em / (2 * PI), why: 'ω = 2πf 대신 f를 썼어.' },
+          { v: Em / l, why: '나란히 가는 길이를 곱하지 않았어.' },
+          { v: Em * 1000, why: 'mH를 H로 바꾸지 않았어.' },
+        ],
+        conclusion: 'Em = 2π×' + n(f) + ' × ' + n(M) + '×10⁻³ × ' + n(l) + ' × 3×' + n(I0) + ' ≈ ' + q(Em, 'V', 1),
+        steps: [
+          '전자유도는 전류가 만드는 자속이 통신선을 지나며 생겨: E = ωM × 길이 × 전류.',
+          '세 선의 영상전류는 크기·위상이 같아서 합치면 3I₀ = ' + n(3 * I0) + ' A.',
+          'ω ≈ ' + n(w, 2) + ', 상호 인덕턴스 전체 = ' + n(M) + ' × ' + n(l) + ' = ' + n(M * l, 2) + ' mH → Em ≈ ' + q(Em, 'V', 1) + '.',
+        ],
+        check: '평형 상태(Ia + Ib + Ic = 0)라면 유도전압이 거의 0이야. 지락 때만 크게 생겨.',
+        traps: ['전자유도는 영상"전류"(M), 정전유도는 영상"전압"(C) 때문이야.'],
+      };
+    },
   });
 })(globalThis.GISA);

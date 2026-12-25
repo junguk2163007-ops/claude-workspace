@@ -85,4 +85,5 @@
   g('pw1-relay-ct-delta', () => [{ say: '√3 × 정격전류 ÷ CT비', expr: 'sqrt(3)*(MVA*1000/(sqrt(3)*Vk))/(a/5)' }]);
   g('pw1-relay-ct-cross', (p) => (p.conn === 'cross' ? [{ say: '1차 = 전류계 ÷ √3 × CT비', expr: 'Am/sqrt(3)*(a/5)' }] : [{ say: '1차 = 전류계 × CT비', expr: 'Am*(a/5)' }]));
   g('pw1-relay-metering', () => [{ say: 'P₁[kW] = P₂ × PT비 × CT비 ÷ 1000', expr: 'W*(V1/110)*(I1/5)/1000' }]);
+  g('pw1-neutral-induced', () => [{ say: 'Em = 2πf × M[H/km] × 길이 × 3I₀', expr: '2*pi*f*M*1e-3*l*3*I0' }]);
 })(globalThis.GISA);

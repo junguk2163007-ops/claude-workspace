@@ -68,4 +68,54 @@
   g('mc2-rect-ripple-freq', (p) => [{ say: '펄스 수 × 전원 주파수', expr: 'k*f', vars: { k: { h1: 1, f1: 2, h3: 3, f3: 6 }[p.type] } }]);
   g('mc2-rect-ripple', (p) => [p.mode === 'ac' ? { say: '맥동률 = 교류분 ÷ 직류분 × 100', expr: 'b/a*100' } : { say: '교류분 √(Vrms² − Vd²)를 직류분으로 나눠 ×100', expr: 'sqrt(b^2-a^2)/a*100' }]);
   g('mc2-rect-rotary', () => [{ say: 'Ea = Ed × sin(180°/m) ÷ √2', expr: 'Ed*sin(180/m)/sqrt(2)' }]);
+
+  // ── 유도전동기 전력·토크 ──
+  g('mc2-imp-slip-from-loss', (p) => [p.mode === 'in' ? { say: 's = 2차 동손 ÷ 2차 입력 × 100', expr: 'Pc/x*100' } : { say: 's = 동손 ÷ (출력 + 동손) × 100', expr: 'Pc/(x+Pc)*100' }]);
+  g('mc2-imp-mech-loss', () => [{ say: 'Pc₂ = s/(1−s) × (출력 + 기계손), kW를 W로 ×1000', expr: '(s/100)/(1-s/100)*(Pout+Pm)*1000' }]);
+  g('mc2-imp-eff2', () => [
+    { say: '동기속도 Ns = 120f ÷ P', expr: '120*f/P' },
+    { say: 'η₂ = N ÷ Ns × 100', expr: 'N/Ans*100' },
+  ]);
+  g('mc2-imp-sync-watt', () => [
+    { say: '동기속도 Ns = 120f ÷ P', expr: '120*f/P' },
+    { say: 'T = 60 × P₂(W) ÷ (2π × Ns)', expr: 'P2*1000*60/(2*pi*Ans)' },
+  ]);
+  g('mc2-imp-primary', () => [
+    { say: '2차 입력 = 1차 입력 − 1차 손실', expr: 'P1-loss' },
+    { say: '출력 = (1 − s) × 2차 입력', expr: '(1-s/100)*Ans' },
+  ]);
+  g('mc2-imp-shift', (p) => [p.mode === 's' ? { say: 's₂ = s₁ × (r₂ + R) ÷ r₂', expr: 's*(r2+x)/r2' } : { say: 'R = r₂ × s₂ ÷ s₁ − r₂', expr: 'r2*x/s-r2' }]);
+  g('mc2-imp-start-r', () => [{ say: 'R = r₂(100 − s) ÷ s (s는 % 숫자)', expr: 'r2*(100-s)/s' }]);
+  g('mc2-imp-max-torque', (p) => [p.mode === 'sm' ? { say: 'sm = r₂ ÷ x₂ × 100', expr: 'r2/x2*100' } : { say: 'R = x₂ − r₂', expr: 'x2-r2' }]);
+  g('mc2-imp-ydelta', (p) => [p.mode === 'back' ? { say: '전전압 전류 = Y 기동 전류 × 3', expr: 'x*3' } : { say: 'Y 기동 값 = 전전압 값 ÷ 3', expr: 'x/3' }]);
+  g('mc2-imp-start-tap', (p) => [p.mode === 'Imotor' ? { say: '전동기 전류는 k배', expr: 'tap/100*full' } : { say: '토크·전원 전류는 k²배', expr: '(tap/100)^2*full' }]);
+  g('mc2-imp-start-need', () => [{ say: '전압 비율 = √(필요 토크 ÷ 전전압 토크) × 100', expr: 'sqrt(Treq/Ts)*100' }]);
+  g('mc2-imp-slip-volt', () => [{ say: 's₂ = s₁ ÷ (전압 비)²', expr: 's1/(k/100)^2' }]);
+
+  // ── 동기발전기 출력 · 단락비 ──
+  g('mc2-so-angle', () => [{ say: 'δ = sin⁻¹(P × Xs ÷ (V × E))', expr: 'asin(P*Xs/(V*E))' }]);
+  g('mc2-so-ratio', () => [{ say: 'P₂ = P₁ × sin δ₂ ÷ sin δ₁', expr: 'P1*sin(d2)/sin(d1)' }]);
+  g('mc2-so-scr-ohm', () => [
+    { say: '%Zs = kVA × Z ÷ (10 × kV²)', expr: 'kVA*Z/(10*V^2)' },
+    { say: '단락비 = 100 ÷ %Zs', expr: '100/Ans' },
+  ]);
+  g('mc2-so-zs', () => [{ say: 'Zs = (kV² × 1000 ÷ kVA) ÷ 단락비', expr: 'V^2*1000/kVA/K' }]);
+  g('mc2-so-isc', () => [{ say: 'Is = 단락비 × kVA ÷ (√3 × kV)', expr: 'K*kVA/(sqrt(3)*V)' }]);
+  g('mc2-so-test', () => [{ say: 'Zs = (선간전압 ÷ √3) ÷ 단락전류', expr: 'V/sqrt(3)/I' }]);
+
+  // ── 사이리스터 ──
+  g('mc2-thy-angle', (p) => {
+    const k = p.pct / 100;
+    const al = Math.round((Math.acos(p.load === 'R' ? 2 * k - 1 : k) * 180) / Math.PI);
+    return [
+      { say: p.load === 'R' ? 'α = cos⁻¹(2 × 비율 − 1) — 소수점은 반올림해서 읽어' : 'α = cos⁻¹(비율) — 소수점은 반올림해서 읽어', expr: p.load === 'R' ? 'acos(2*pct/100-1)' : 'acos(pct/100)' },
+      { say: '가장 가까운 정수 각도', expr: 'al', vars: { al } },
+    ];
+  });
+  g('mc2-thy-ratio', (p) => [p.load === 'R' ? { say: '(1 + cos α₂) ÷ (1 + cos α₁)', expr: '(1+cos(a2))/(1+cos(a1))' } : { say: 'cos α₂ ÷ cos α₁', expr: 'cos(a2)/cos(a1)' }]);
+  g('mc2-thy-three', (p) => [p.type === 'full' ? { say: '3상 전파: (3√2/π) × 선간전압 × cos α', expr: '3*sqrt(2)/pi*V*cos(al)' } : { say: '3상 반파: (3√6/2π) × 상전압 × cos α', expr: '3*sqrt(6)/(2*pi)*V*cos(al)' }]);
+  g('mc2-thy-power', (p) => [
+    { say: 'Ed = (2√2/π) × E × cos α', expr: '2*sqrt(2)/pi*E*cos(al)' },
+    p.mode === 'I' ? { say: 'Id = Ed ÷ R', expr: 'Ans/R' } : { say: 'P = Ed² ÷ R, W를 kW로 ÷1000', expr: 'Ans^2/R/1000' },
+  ]);
 })(globalThis.GISA);
