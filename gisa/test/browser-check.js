@@ -3415,7 +3415,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       return { ctx, page };
     };
     const ids = (p) => p.$$eval('#bar .tab', (els) => els.map((e) => e.id.slice(4)).join());
-    const saved = () => server.get('data/users/u-menu/save');
+    const saved = () => (server.has('data/users/u-menu/save') ? JSON.parse(server.get('data/users/u-menu/save').json) : null); // 저장 문서는 { json, t }
     const until = async (fn) => {
       for (let i = 0; i < 100 && !fn(); i++) await new Promise((r) => setTimeout(r, 100));
     };
