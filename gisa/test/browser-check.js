@@ -3479,8 +3479,19 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await A.page.waitForFunction(() => !document.getElementById('tab-exam'), null, { timeout: 15000 });
     check(!(await ids(A.page)).split(',').includes('exam'), '켜 둔 PC 화면에도 폰에서 숨긴 메뉴가 바로 반영');
     const t1 = savedBefore();
+    const snap = JSON.parse(server.get('data/users/u-menu/save').json);
     await new Promise((r) => setTimeout(r, 4500));
-    check(savedBefore() === t1, '받기만 한 기기는 계정에 되쓰지 않음');
+    // 실패하면 무엇이 다시 써졌는지 알 수 있게 바뀐 항목 이름을 함께 적는다
+    const changed = [];
+    const walk = (x, y, k) => {
+      if (JSON.stringify(x) === JSON.stringify(y)) return;
+      if (x && y && typeof x === 'object' && typeof y === 'object') new Set([...Object.keys(x), ...Object.keys(y)]).forEach((n) => walk(x[n], y[n], k + '.' + n));
+      else changed.push(k + ': ' + String(JSON.stringify(x)).slice(0, 60) + ' → ' + String(JSON.stringify(y)).slice(0, 60));
+    };
+    if (savedBefore() !== t1) walk(snap, JSON.parse(server.get('data/users/u-menu/save').json), '');
+    // 이 기기 자신의 공부 시간 자동 기록(.study)은 조작하면 올라가는 게 맞으니 빼고 본다
+    const echoed = changed.filter((c) => c.indexOf('.study.') !== 0 && c.indexOf('.updatedAt') !== 0);
+    check(echoed.length === 0, '받기만 한 기기는 계정에 되쓰지 않음' + (echoed.length ? ' [' + echoed.slice(0, 6).join(', ') + ']' : ''));
     check(!(await A.page.evaluate(() => { const t = document.getElementById('toast'); return !!t && !t.hidden && t.textContent.includes('합쳤어'); })), '조용히 반영(합쳤다는 알림 없음)');
     // 다크 모드도 계정에 저장: 한 번 고르면 다른 기기에도, 브라우저 저장소가 비워져도 그대로
     const theme = (p) => p.evaluate(() => document.documentElement.getAttribute('data-theme'));
