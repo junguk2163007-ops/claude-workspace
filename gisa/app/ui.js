@@ -295,6 +295,7 @@
     if (tab === 'learn' && view.tab === 'learn') view.lessonId = null;
     if (tab === 'units' && view.tab === 'units') { view.unitCid = null; view.restTopic = null; }
     if (tab !== 'settings') {
+      view.tutorOpen = false;
       view.ulogOpen = false;
       view.ulogItems = {};
     }
@@ -960,6 +961,19 @@
     if (!T || !T.names || !T.supported || !T.supported()) return;
     const today = T.today();
     root.appendChild(h('h3', { class: 'group-title eyebrow' }, 'AI 선생님 요일별 이름·사진'));
+    // 평소에는 오늘 선생님 한 줄만. "자세히 보기"를 눌러야 요일별 목록이 펼쳐짐
+    const open = !!view.tutorOpen;
+    const fold = h(
+      'div',
+      { class: 'tutor-fold' },
+      h('img', { class: 'tutor-thumb', src: T.photoFor(today), alt: T.nameFor(today) + ' 사진', width: 48, height: 48 }),
+      h('div', { class: 'tutor-info' }, h('strong', null, '오늘은 ' + T.nameFor(today))),
+      h('button', { class: 'btn small', type: 'button', id: 'tutor-toggle', 'aria-expanded': String(open), onclick: () => { view.tutorOpen = !open; render(); } }, open ? '접기' : '자세히 보기')
+    );
+    if (!open) {
+      root.appendChild(h('div', { class: 'rows' }, fold));
+      return;
+    }
     const many = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, id: 'tutor-photos-many' });
     many.onchange = () => {
       const n = T.setPhotos(many.files);
@@ -991,6 +1005,7 @@
       h(
         'div',
         { class: 'rows' },
+        fold,
         h('div', { class: 'field' }, h('p', { class: 'small muted' }, 'AI 선생님은 요일마다 이름과 사진이 바뀌어. 이름은 칸에 직접 적으면 그 이름으로 보이고(비우면 기본 이름), 사진은 내가 고른 것만 써(안 넣은 요일은 기본 사진). 이름과 사진은 이 계정에만 저장돼서 앱 파일이나 공개 링크에는 들어가지 않아. AI는 이 이름을 쓰지 않고 항상 기본 이름의 선생님으로 말해.'), h('div', { class: 'inline' }, h('button', { class: 'btn', type: 'button', id: 'tutor-many-btn', onclick: () => many.click() }, '7장 한꺼번에 넣기 (월→일 순서)'), many)),
         rows
       )

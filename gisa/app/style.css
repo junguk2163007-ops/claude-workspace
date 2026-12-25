@@ -5089,3 +5089,15 @@ details.point-card:not([open]) {
 #tabs-reset {
   justify-self: start;
 }
+
+/* 설정의 AI 선생님: 접혀 있을 때 보이는 한 줄 */
+.tutor-fold {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.tutor-fold .tutor-info {
+  flex: 1;
+  min-width: 0;
+}

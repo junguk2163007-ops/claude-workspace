@@ -2729,7 +2729,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.getAttribute('#ai-side-input', 'placeholder')).length > 0, '입력칸 안내문이 있음');
     // 설정: 요일별 이름·사진 목록, 7장 한꺼번에 넣기
     await page.click('#tab-settings');
-    check((await page.$$('.tutor-row')).length === 7, '설정에 요일별 이름·사진 7줄');
+    check((await page.$$('.tutor-row')).length === 0 && (await page.textContent('.tutor-fold')).includes('오늘은 ') && (await page.getAttribute('#tutor-toggle', 'aria-expanded')) === 'false', 'AI 선생님 설정은 접혀 있고 오늘 선생님 한 줄만 보임');
+    await page.click('#tutor-toggle');
+    check((await page.$$('.tutor-row')).length === 7, '"자세히 보기"를 누르면 요일별 이름·사진 7줄');
     check((await page.textContent('.tutor-row[data-day="1"]')).includes('월요일') && (await page.getAttribute('#tutor-name-1', 'placeholder')) === names[1] && (await page.getAttribute('#tutor-name-0', 'placeholder')) === '한서아', '월요일부터 요일이 보이고 이름 칸에 기본 이름이 안내로 보임(일요일은 가상 멤버 한서아)');
     // 이름은 내가 직접 적을 수 있고(이 계정에만 저장), 비우면 기본 이름. AI 에게는 기본 이름만 알려 줌
     await page.fill('#tutor-name-2', '내가정한이름');
@@ -2757,6 +2759,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate(() => GISA.aiTutor._setDay(2));
     await page.click('#tab-stats');
     await page.click('#tab-settings');
+    check((await page.$$('.tutor-row')).length === 0, '설정을 나갔다 오면 다시 접힘');
+    await page.click('#tutor-toggle');
     check((await page.$$('.tutor-row .state.open')).length === 1 && (await page.textContent('.tutor-row[data-day="2"] .state')).includes('오늘'), '오늘 요일에 "오늘" 표시');
     const def = await page.evaluate(() => GISA.aiTutor.defaultPhoto);
     check((await page.evaluate(() => [0, 1, 2, 3, 4, 5, 6].every((i) => GISA.aiTutor.photoFor(i) === GISA.aiTutor.defaultPhoto))), '사진을 안 넣은 요일은 모두 기본 사진');
