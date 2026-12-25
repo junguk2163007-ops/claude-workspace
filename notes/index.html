@@ -461,6 +461,36 @@ body.tagdrag #tagList .tg.drag{opacity:.35}
    <div class="msg" id="fbMsg"></div>
   </div>
 
+  <div id="gdBox" hidden>
+   <h3>구글 드라이브 백업</h3>
+   <p class="disc">노트 전체를 내 구글 드라이브에 백업해요. 하루 한 번 자동으로 하고, 버튼으로 바로 할 수도 있어요. 백업 파일은 설정 → 가져오기로 되살릴 수 있어요.</p>
+   <p class="disc" id="gdLast"></p>
+   <div class="row"><button class="pri" id="gdNow">지금 백업</button></div>
+   <details id="snPxBox" style="margin-top:10px"><summary style="cursor:pointer">구글 도우미 설정하기 (처음 한 번, PC에서)</summary>
+    <ol><li>PC에서 script.google.com 을 열고 "새 프로젝트"를 만들어요.</li><li>코드 칸을 비우고 아래 코드를 붙여 넣은 뒤 저장해요.</li><li>배포 → 새 배포 → 유형 "웹 앱", 실행 "나", 액세스 "모든 사용자"로 배포해요. 처음엔 구글 권한 허용 창이 떠요.</li><li>나온 웹 앱 주소(…/exec)를 아래 칸에 넣고 저장해요.</li></ol>
+    <p class="disc">내 구글 계정에서 무료로 돌아가요. 도우미는 드라이브의 "Simplenote 백업" 폴더에 백업 파일을 저장하고, 심플노트 바로 연결이 막힐 때 대신 연결해 줘요. 연결 정보는 저장하지 않아요.</p>
+    <textarea id="snPxCode" readonly rows="6" spellcheck="false" style="width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:12px/1.4 ui-monospace,monospace;padding:8px"></textarea>
+    <div class="row"><button class="sec" id="snPxCopy">코드 복사</button></div>
+    <input id="snPx" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;margin:8px 0">
+    <div class="row"><button class="sec" id="snPxSave">도우미 주소 저장</button></div>
+   </details>
+   <div class="msg" id="gdMsg"></div>
+  </div>
+
+  <div id="snBox" hidden>
+   <h3>심플노트와 맞추기</h3>
+   <p class="disc">기존 심플노트 앱(1)에서 쓴 노트를 이 앱(2)으로 자동으로 가져와요. "2 → 1 보내기"를 켜면 2에서 고친 노트도 1에 반영돼요. 양쪽에서 같은 노트를 고치면 둘 다 남기고, 지운 노트는 휴지통으로만 보내요. 연결 정보는 이 기기에만 저장돼요.</p>
+   <div id="snOff">
+    <ol><li>아래 버튼으로 심플노트 로그인 페이지를 열고 로그인해요.</li><li>로그인하면 <b>이메일:코드</b> 모양의 글자가 보여요. 5분 안에 통째로 복사해요.</li><li>아래 칸에 붙여 넣고 "연결"을 눌러요.</li></ol>
+    <div class="row"><button class="sec" id="snOpen">심플노트 로그인 열기</button></div>
+    <input id="snCode" placeholder="you@example.com:ABC123" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;margin:8px 0">
+    <div class="row"><button class="pri" id="snLink">연결</button></div>
+   </div>
+   <div id="snOn" hidden><p id="snWho"></p><p class="disc" id="snLast"></p><div class="row"><button class="pri" id="snNow">지금 맞추기</button><button class="sec" id="snOut">연결 끊기</button></div>
+    <p class="disc" id="snWrLine"></p><div class="row"><button class="sec" id="snWrOn">2 → 1 보내기 켜기</button><button class="sec" id="snWrOff" hidden>2 → 1 보내기 끄기</button></div></div>
+   <div class="msg" id="snMsg"></div>
+  </div>
+
   <h3>화면</h3>
   <div class="sech">앱 테마<small>메뉴·목록·버튼 색</small></div><div id="skins" role="radiogroup" aria-label="앱 테마"></div>
   <div class="sech">노트 배경<small id="wpName">모든 노트에 적용</small></div><div id="ntBg" role="radiogroup" aria-label="노트 배경"></div>
@@ -586,7 +616,7 @@ function ask(t,s,yes='확인',danger=false){return new Promise(res=>{const d=$('
 let persistQ=new Set(),persistT=null,lastType=0,reloading=false,importing=0,verT=0;
 async function newestVer(){const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ver');const j=await r.json();return j&&j.v?String(j.v):''}
 async function checkVer(){if(!STANDALONE||APP_VER==='dev'||Date.now()-verT<20000)return;verT=Date.now();try{const v=await newestVer();if(v&&v!==APP_VER)safeReload()}catch(e){}}
-const APP_VER='14';
+const APP_VER='15';
 let lastKey=0;document.addEventListener('keydown',()=>{lastKey=Date.now()},true);document.addEventListener('input',()=>{lastKey=Date.now()},true);
 function dlgBusy(){const d=document.querySelector('dialog[open]');if(!d)return false;if(d.id==='dCfm')return true;const a=document.activeElement;return !!(a&&d.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='range'&&Date.now()-lastKey<15000)}
 async function safeReload(force){if(reloading)return;reloading=true;const go=async()=>{
@@ -959,7 +989,7 @@ document.querySelectorAll('dialog [data-close]').forEach(b=>b.onclick=()=>b.clos
 /* ---------- settings ---------- */
 function verText(){const el=$('verLine');if(el)el.textContent='앱 버전 '+(APP_VER==='dev'?'개발판':APP_VER)}
 $('verChk').onclick=async()=>{const b=$('verChk');b.disabled=true;b.textContent='확인 중…';try{const v=await newestVer();if(v&&v!==APP_VER){b.textContent='새 버전 '+v+'으로 바꾸는 중…';toast('새 버전으로 바꿀게요');safeReload(true);return}toast('최신 버전이에요')}catch(e){toast('확인하지 못했어요. 인터넷 연결을 확인해 주세요.')}b.disabled=false;b.textContent='업데이트 확인'};
-function openSet(){verText();try{renderWps()}catch(e){}updateSyncLabel();try{$('dSet').showModal()}catch(e){}}
+function openSet(){verText();try{snRender();gdRender()}catch(e){}try{renderWps()}catch(e){}updateSyncLabel();try{$('dSet').showModal()}catch(e){}}
 $('nvSet').onclick=openSet;
 for(const [id,key] of [['segTheme','theme'],['segDens','dens'],['segLine','line']])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;S[key]=b.dataset.v;LS.set(key,S[key]);applyLook()};
 function setFs(v){S.fs=Math.min(30,Math.max(12,Math.round(v)));LS.set('fs',S.fs);applyLook();renderEditor(true);toast('글자 크기 '+S.fs+'px',1200)}
@@ -1182,10 +1212,10 @@ async function migrateLegacy(){
   if(put.length){renderListSoon();toast('이전 버전에 저장된 노트 '+put.length+'개를 새 저장 방식으로 옮겼어요')}
  }catch(e){}
 }
-function fromRemote(id,d){const n={id,c:String(d.c??''),tags:Array.isArray(d.t)?d.t.map(String):[],pin:!!d.p,md:!!d.md,del:!!d.d,cr:+d.cr||+d.m||Date.now(),m:+d.m||0,dirty:0,synced:1,err:''};if(d.pub)n.pub=String(d.pub);if(Array.isArray(d.col))n.col=d.col.map(String);if(typeof d.bg==='string'&&d.bg)n.bg=d.bg.slice(0,20);return n}
+function fromRemote(id,d){const n={id,sk:typeof d.sk==='string'?d.sk:undefined,sv:+d.sv||0,sa:+d.sa||0,c:String(d.c??''),tags:Array.isArray(d.t)?d.t.map(String):[],pin:!!d.p,md:!!d.md,del:!!d.d,cr:+d.cr||+d.m||Date.now(),m:+d.m||0,dirty:0,synced:1,err:''};if(d.pub)n.pub=String(d.pub);if(Array.isArray(d.col))n.col=d.col.map(String);if(typeof d.bg==='string'&&d.bg)n.bg=d.bg.slice(0,20);return n}
 const enc=new TextEncoder(),bytes=s=>enc.encode(s).length;
 function stamp(o){if(Sync.mode==='fb')o.st=window.firebase.firestore.FieldValue.serverTimestamp();return o}
-function toRemote(n){const o={c:n.c,t:n.tags,p:!!n.pin,md:!!n.md,d:!!n.del,cr:n.cr,m:n.m,v:1};if(n.pub)o.pub=n.pub;if(n.col)o.col=n.col;if(n.bg)o.bg=n.bg;return o}
+function toRemote(n){const o={c:n.c,t:n.tags,p:!!n.pin,md:!!n.md,d:!!n.del,cr:n.cr,m:n.m,v:1};if(n.sk)o.sk=n.sk;if(n.sv)o.sv=n.sv;if(n.sa)o.sa=n.sa;if(n.pub)o.pub=n.pub;if(n.col)o.col=n.col;if(n.bg)o.bg=n.bg;return o}
 function toRemoteDocs(n){
  const main=toRemote(n);
  if(bytes(JSON.stringify(main))<=240000)return {main:stamp(main),parts:[]};
@@ -1289,6 +1319,199 @@ function startFb(uid){
  },e=>{clearTimeout(timer);setSync('error',e&&e.code);fbMsg('동기화가 멈췄어요 ('+(e&&e.code||'오류')+'). Firebase 보안 규칙과 로그인을 확인해 주세요.')}));
 }
 const authErr=c=>({'auth/invalid-credential':'이메일이나 비밀번호가 맞지 않아요.','auth/wrong-password':'비밀번호가 맞지 않아요.','auth/user-not-found':'이 이메일로 만든 계정이 없어요.','auth/email-already-in-use':'이미 있는 계정이에요. 로그인을 눌러 주세요.','auth/weak-password':'비밀번호는 6자 이상이어야 해요.','auth/invalid-email':'이메일 형식을 확인해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/operation-not-allowed':'Firebase 콘솔에서 이메일/비밀번호 로그인을 켜 주세요.','auth/too-many-requests':'시도가 너무 많아요. 잠시 뒤 다시 해 주세요.'}[c]||('로그인하지 못했어요 ('+(c||'오류')+')'));
+/* ---------- automatic one-way import from the original Simplenote (read only) ---------- */
+const SN_APP='https://app.simplenote.com',SN_API='https://api.simperium.com/1/chalk-bump-f49';
+const SN_PX_CODE=`// Simplenote 구글 도우미 (내 구글 계정에서 실행)\n// 1) 노트 백업을 내 드라이브 'Simplenote 백업' 폴더에 저장 (최근 60개 보관)\n// 2) 심플노트 바로 연결이 막힐 때 대신 연결 (노트를 지우는 기능은 없음)
+const APP='https://app.simplenote.com', API='https://api.simperium.com/1/chalk-bump-f49';
+function doPost(e){
+  var b; try{ b=JSON.parse(e.postData.contents); }catch(x){ return out({error:'bad request'}); }
+  try{
+    if(b.op==='backup'){
+      var raw=String(b.data||''); if(raw.length>40*1024*1024) return out({error:'too big'});
+      var it=DriveApp.getFoldersByName('Simplenote 백업'), f=it.hasNext()?it.next():DriveApp.createFolder('Simplenote 백업');
+      var name='simplenote-backup-'+Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd_HHmm')+'.json';
+      f.createFile(name,raw,'application/json');
+      var all=[],fs=f.getFiles(); while(fs.hasNext()){var x=fs.next(); if(/^simplenote-backup-/.test(x.getName())) all.push(x);}
+      all.sort(function(a,c){return c.getDateCreated()-a.getDateCreated();});
+      for(var i=60;i<all.length;i++) all[i].setTrashed(true); // 최근 60개만 두고 오래된 것은 드라이브 휴지통으로
+      return out({ok:true,name:name,count:Math.min(all.length,60)});
+    }
+    if(b.op==='login'){
+      var r=UrlFetchApp.fetch(APP+'/account/complete-login',{method:'post',contentType:'application/json',payload:JSON.stringify({username:String(b.username),auth_code:String(b.code)}),muteHttpExceptions:true});
+      return out({status:r.getResponseCode(),body:r.getContentText()});
+    }
+    var h={'X-Simperium-Token':String(b.token)};
+    if(b.op==='index'){
+      var q='data='+(b.data?'true':'false')+'&limit='+(b.data?100:1000)+(b.mark?'&mark='+encodeURIComponent(b.mark):'');
+      var r2=UrlFetchApp.fetch(API+'/note/index?'+q,{headers:h,muteHttpExceptions:true});
+      return out({status:r2.getResponseCode(),body:r2.getContentText()});
+    }
+    if(b.op==='get'){
+      var ids=(b.ids||[]).slice(0,40);
+      var rs=UrlFetchApp.fetchAll(ids.map(function(id){return {url:API+'/note/i/'+encodeURIComponent(id),headers:h,muteHttpExceptions:true};}));
+      return out({items:rs.map(function(r,i){return {id:ids[i],status:r.getResponseCode(),v:ver(r),body:r.getContentText()};})});
+    }
+    if(b.op==='put'){
+      var r3=UrlFetchApp.fetch(API+'/note/i/'+encodeURIComponent(String(b.id))+'?ccid='+Utilities.getUuid(),{method:'post',contentType:'application/json',payload:JSON.stringify(b.data),headers:h,muteHttpExceptions:true});
+      return out({status:r3.getResponseCode(),v:ver(r3),body:r3.getContentText()});
+    }
+  }catch(x){ return out({error:String(x)}); }
+  return out({error:'unknown op'});
+}
+function ver(r){ var x=r.getHeaders(); return String(x['X-Simperium-Version']||x['x-simperium-version']||''); }
+function out(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
+let snBusy=false,snAutoAt=0;
+const snTok=()=>{const t=LS.get('sn:tok',null);return t&&t.t?t:null};
+const snPx=()=>{const u=LS.get('sn:px','');return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)?u:''};
+function snMsg(t){const m=$('snMsg');if(!m)return;m.textContent=t||'';m.classList.toggle('show',!!t)}
+class SnErr extends Error{constructor(k,m){super(m);this.k=k}}
+async function snPost(o){const r=await fetch(snPx(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o),redirect:'follow'});if(!r.ok)throw new SnErr('px','도우미가 응답하지 않았어요 ('+r.status+').');const j=await r.json();if(j.error)throw new SnErr('px','도우미 오류: '+j.error);return j}
+async function snReq(kind,args){
+ try{
+  if(snPx()){
+   if(kind==='login')return await snPost({op:'login',username:args.u,code:args.c});
+   if(kind==='index')return await snPost({op:'index',token:args.t,data:args.data,mark:args.mark});
+   if(kind==='get')return await snPost({op:'get',token:args.t,ids:args.ids});
+   if(kind==='put')return await snPost({op:'put',token:args.t,id:args.id,data:args.data});
+  }
+  if(kind==='login'){const r=await fetch(SN_APP+'/account/complete-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:args.u,auth_code:args.c})});return {status:r.status,body:await r.text()}}
+  const h={'X-Simperium-Token':args.t};
+  if(kind==='index'){const q=new URLSearchParams({data:args.data?'true':'false',limit:args.data?'100':'1000'});if(args.mark)q.set('mark',args.mark);const r=await fetch(SN_API+'/note/index?'+q,{headers:h});return {status:r.status,body:await r.text()}}
+  if(kind==='put'){const r=await fetch(SN_API+'/note/i/'+encodeURIComponent(args.id)+'?ccid='+(crypto.randomUUID?crypto.randomUUID():Date.now()+''+Math.random()),{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(args.data)});return {status:r.status,v:r.headers.get('X-Simperium-Version')||'',body:await r.text()}}
+  if(kind==='get'){const items=[];let i=0;const ids=args.ids;await Promise.all(Array.from({length:6},async()=>{while(i<ids.length){const id=ids[i++];const r=await fetch(SN_API+'/note/i/'+encodeURIComponent(id),{headers:h});items.push({id,status:r.status,v:r.headers.get('X-Simperium-Version')||'',body:await r.text()})}}));return {items}}
+ }catch(e){if(e instanceof SnErr)throw e;throw new SnErr(snPx()?'net':'blocked',snPx()?'도우미에 연결하지 못했어요. 인터넷 연결이나 도우미 주소를 확인해 주세요.':'이 브라우저에서는 심플노트에 바로 연결이 막혀 있어요. 위의 "구글 드라이브 백업"에서 구글 도우미를 한 번 설정해 주세요.')}
+}
+function snCheck(r,ctx){if(r.status===401||r.status===403)throw new SnErr('auth','심플노트 연결이 끊겼어요. 다시 연결해 주세요.');if(r.status===429)throw new SnErr('rate','잠시 뒤 다시 시도해 주세요 (요청이 많아요).');if(r.status<200||r.status>=300)throw new SnErr('http',ctx+' 실패 ('+r.status+')');let j;try{j=JSON.parse(r.body)}catch(e){throw new SnErr('bad',ctx+' 응답을 읽지 못했어요.')}return j}
+async function snLink(){
+ const raw=$('snCode').value.trim().replace(/\s+/g,'');const i=raw.lastIndexOf(':');
+ if(i<1||i===raw.length-1||!raw.slice(0,i).includes('@')){snMsg('로그인 페이지에 보이는 "이메일:코드"를 통째로 붙여 넣어 주세요.');return}
+ const u=raw.slice(0,i),c=raw.slice(i+1);snMsg('연결 중…');$('snLink').disabled=true;
+ try{const r=await snReq('login',{u,c});
+  if(r.status===400||r.status===401||r.status===403){snMsg('코드가 맞지 않거나 지났어요. 로그인 페이지에서 새 코드를 받아 5분 안에 넣어 주세요.');return}
+  const j=snCheck(r,'로그인');const t=j.sync_token||j.syncToken||j.token;if(typeof t!=='string'||!t){snMsg('로그인 응답에 연결 정보가 없어요.');return}
+  LS.set('sn:tok',{u:typeof j.username==='string'&&j.username?j.username:u,t});$('snCode').value='';snRender();
+  if(!LS.get('sn:based',false)){
+   snMsg('연결했어요. 1(심플노트)을 기준으로 2를 맞추는 중… 2에만 있는 노트는 그대로 두고, 바뀌는 노트의 예전 내용은 노트 기록(시계 버튼)에 남아요.')}
+  else snMsg('연결했어요. 노트를 맞추는 중…');
+  await snSync(true)}
+ catch(e){snMsg(e.message||'연결하지 못했어요.')}
+ finally{$('snLink').disabled=false}
+}
+function snFields(d){const sys=Array.isArray(d.systemTags)?d.systemTags.map(String):[];let tags=Array.isArray(d.tags)?d.tags.map(t=>String(t).trim()).filter(Boolean):[];tags=[...new Set(tags.filter(t=>!isEmailTag(t)))];
+ return {c:String(d.content??'').replace(/\r\n?/g,'\n'),tags,pin:sys.includes('pinned'),md:sys.includes('markdown'),del:!!d.deleted,cr:Math.round((+d.creationDate||0)*1000),m:Math.round((+d.modificationDate||0)*1000)}}
+const snSame=(n,f)=>n.c===f.c&&n.tags.join('\n')===f.tags.join('\n')&&!!n.pin===f.pin&&!!n.md===f.md&&!!n.del===f.del;
+
+function snSys(old,n){const a=(Array.isArray(old)?old:[]).filter(t=>typeof t==='string'&&t!=='pinned'&&t!=='markdown');if(n.pin)a.push('pinned');if(n.md)a.push('markdown');return a}
+async function snWrite(tok,key,data){const r=await snReq('put',{t:tok.t,id:key,data});if(r.status===401||r.status===403)throw new SnErr('auth','심플노트 연결이 끊겼어요. 다시 연결해 주세요.');if(r.status===429)throw new SnErr('rate','심플노트가 잠시 쉬어 가래요. 조금 뒤 이어서 보내요.');if(r.status<200||r.status>=300)throw new SnErr('http','심플노트에 보내기 실패 ('+r.status+')');return +r.v||0}
+async function snFresh(tok,key){const r=await snReq('get',{t:tok.t,ids:[key]});const it=(r.items||[])[0];if(!it)return null;if(it.status===401||it.status===403)throw new SnErr('auth','심플노트 연결이 끊겼어요. 다시 연결해 주세요.');if(it.status===404)return {gone:true};if(it.status!==200)return null;try{return {d:JSON.parse(it.body),v:+it.v||0}}catch(e){return null}}
+const SN_MAXW=5;
+async function snPush(tok,st){
+ const wr=LS.get('sn:wr',null);if(!wr||!wr.ok)return;const hold=LS.get('sn:hold',{});let n_=0;st.sent=st.sent||0;st.held=st.held||0;
+ const typingId=Date.now()-lastType<4000?S.sel:null;
+ const list=[...S.notes.values()].filter(n=>!isSys(n)&&!n.gone&&n.id!==typingId&&hold[n.id]!==n.m&&(n.sv||n.sk?(n.m>(n.sa||0)+500&&n.m>wr.on):(n.cr>=wr.on&&n.c.trim()))).sort((a,b)=>a.m-b.m);
+ st.waiting=Math.max(0,list.length-SN_MAXW);
+ for(const n of list){if(n_>=SN_MAXW)break;const key=n.sk||n.id;
+  if(n.sv||n.sk){const fr=await snFresh(tok,key);if(!fr)continue;
+   if(fr.gone){hold[n.id]=n.m;st.held++;continue}
+   if(fr.v&&n.sv&&fr.v!==n.sv)continue; // changed in Simplenote meanwhile: the next read handles it (both kept)
+   const ex=fr.d||{};const exC=typeof ex.content==='string'?ex.content:'';
+   if(!n.del&&exC.length>500&&n.c.length<exC.length*0.5){hold[n.id]=n.m;st.held++;continue}
+   if(!!ex.deleted&&n.del){n.sa=n.m;persist(n);continue}
+   const data={...ex,content:n.c,tags:n.tags,systemTags:snSys(ex.systemTags,n),deleted:!!n.del,modificationDate:Math.floor(n.m/1000)};
+   const v=await snWrite(tok,key,data);n_++;if(v)n.sv=v;n.sa=n.m;persist(n);st.sent++}
+  else{const key2=(crypto.randomUUID?crypto.randomUUID():('n'+Date.now()+Math.random().toString(36).slice(2))).replace(/-/g,'');
+   const data={content:n.c,creationDate:Math.floor(n.cr/1000),modificationDate:Math.floor(n.m/1000),deleted:!!n.del,publishURL:'',shareURL:'',systemTags:snSys([],n),tags:n.tags};
+   const v=await snWrite(tok,key2,data);n_++;n.sk=key2;n.sv=v||0;n.sa=n.m;persist(n);st.sent++}}
+ LS.set('sn:hold',hold)}
+async function snWrOn(){
+ const tok=snTok();if(!tok)return;
+ if(!await ask('2에서 고친 노트를 1에도 보낼까요?','먼저 심플노트(1)에서 백업을 내보내 두세요 (1의 설정 → 내보내기). 켜면 지금부터 2에서 고치거나 새로 만든 노트가 1에도 반영돼요. 2에서 지운 노트는 1의 휴지통으로만 가요. 켜기 전에 있던 노트를 한꺼번에 1로 다시 보내지는 않아요. 켜면 먼저 시험 노트 1개를 1에 만들어 확인해요.','백업했어요, 켜기'))return;
+ snMsg('시험 노트를 1에 보내는 중…');$('snWrOn').disabled=true;
+ const now=Date.now(),txt='Simplenote 연결 시험\n2에서 1로 보낸 시험 노트예요. 1에서 보이면 지워도 돼요. ('+new Date(now).toLocaleString('ko-KR')+')';
+ try{const key=(crypto.randomUUID?crypto.randomUUID():('t'+now)).replace(/-/g,'');
+  const v=await snWrite(tok,key,{content:txt,creationDate:Math.floor(now/1000),modificationDate:Math.floor(now/1000),deleted:false,publishURL:'',shareURL:'',systemTags:[],tags:[]});
+  const fr=await snFresh(tok,key);if(!fr||fr.gone||!fr.d||fr.d.content!==txt)throw new SnErr('verify','시험 노트를 1에서 다시 읽지 못했어요. 보내기는 꺼 둘게요.');
+  const id=cleanId(key);const x={id,c:txt,tags:[],pin:false,md:false,del:false,cr:now,m:now,dirty:1,synced:0,err:'',sv:v||fr.v||0,sa:now};if(id!==key)x.sk=key;S.notes.set(id,x);persist(x);flush();pushSoon(800);renderListSoon();
+  LS.set('sn:wr',{on:Date.now(),ok:true});snMsg('1에 시험 노트를 만들었어요. 1(심플노트)에서 "Simplenote 연결 시험" 노트가 보이는지 확인해 주세요. 이제 2에서 고친 노트도 1분 안팎으로 1에 반영돼요.');snAutoAt=0}
+ catch(e){LS.set('sn:wr',null);snMsg(e.message||'시험 노트를 보내지 못했어요. 보내기는 꺼 둘게요.')}
+ finally{$('snWrOn').disabled=false;snRender()}}
+async function snSync(manual){
+ const tok=snTok();if(!tok||snBusy)return;snBusy=true;const st={at:Date.now(),add:0,upd:0,trash:0,conf:0};
+ try{
+  if(!LS.get('sn:based',false)&&snPx()){const l=LS.get('gd:last',null);if(!l||Date.now()-l.at>10*60e3){snMsg('처음 맞추기 전에 구글 드라이브에 백업하는 중…');if(!await gdBackup(false))throw new SnErr('bk','드라이브 백업이 안 돼서 처음 맞추기를 멈췄어요. 백업 문제를 해결한 뒤 "지금 맞추기"를 눌러 주세요.');snMsg('백업했어요. 1(심플노트)을 기준으로 2를 맞추는 중…')}}
+  // 1) versions only
+  let idx=[],mark='';for(let k=0;k<50;k++){const j=snCheck(await snReq('index',{t:tok.t,data:false,mark}),'목록 읽기');if(!Array.isArray(j.index))throw new SnErr('bad','목록 형식이 달라요.');idx.push(...j.index);if(!j.mark||j.mark===mark)break;mark=j.mark}
+  const seen=new Set(LS.get('sn:seen',[])),baseline=!LS.get('sn:based',false);
+  // 2) find what changed
+  const byKey=new Map();for(const n of S.notes.values()){if(isSys(n))continue;byKey.set(n.sk||n.id,n)}
+  const want=idx.filter(e=>e&&typeof e.id==='string'&&!/^zz-simplenote-layout/.test(e.id)).filter(e=>{const n=byKey.get(e.id);return !n||(!n.gone&&(+n.sv||0)!==(+e.v||0))});
+  let got=[];
+  if(want.length>60){const need=new Set(want.map(e=>e.id)),ver=new Map(want.map(e=>[e.id,+e.v||0]));mark='';
+   for(let k=0;k<200;k++){const j=snCheck(await snReq('index',{t:tok.t,data:true,mark}),'노트 읽기');for(const e of j.index||[])if(e&&need.has(e.id)&&e.d)got.push({id:e.id,v:+e.v||ver.get(e.id)||0,d:e.d});if(!j.mark||j.mark===mark)break;mark=j.mark}}
+  else if(want.length){const ver=new Map(want.map(e=>[e.id,+e.v||0]));const ids=want.map(e=>e.id);
+   for(let i=0;i<ids.length;i+=40){const r=await snReq('get',{t:tok.t,ids:ids.slice(i,i+40)});for(const it of r.items||[]){if(it.status===401||it.status===403)throw new SnErr('auth','심플노트 연결이 끊겼어요. 다시 연결해 주세요.');if(it.status!==200)continue;try{got.push({id:it.id,v:ver.get(it.id)||0,d:JSON.parse(it.body)})}catch(e){}}}}
+  // 3) merge (Simplenote is never written to)
+  const fb=new Map(),fc=new Map();for(const n of S.notes.values())if(!isSys(n)&&!n.gone&&!n.sv&&!n.sk){fb.set(Math.floor((n.cr||0)/1000)+'|'+n.c.slice(0,300),n);fc.set(n.c,fc.has(n.c)?null:n)}
+  const linked=new Set();
+  const typingId=Date.now()-lastType<15000?S.sel:null;let selHit=false;const wrOk=!!(LS.get('sn:wr',null)||{}).ok;
+  for(const e of got){if(!e.d||typeof e.d!=='object')continue;const f=snFields(e.d);let n=byKey.get(e.id);
+   if(!n){n=fb.get(Math.floor(f.cr/1000)+'|'+f.c.slice(0,300))||(f.c.trim()?fc.get(f.c):null)||null;if(n&&linked.has(n))n=null;if(n){linked.add(n);if(n.id!==e.id)n.sk=e.id}}
+   if(!n&&f.del&&seen.has(e.id))continue;
+   if(n&&n.gone)continue;
+   if(!n){const id=cleanId(e.id);if(S.notes.has(id))continue;const x={id,c:f.c,tags:f.tags,pin:f.pin,md:f.md,del:f.del,cr:f.cr||f.m||Date.now(),m:f.m||Date.now(),dirty:1,synced:0,err:'',sv:e.v};if(id!==e.id)x.sk=e.id;x.sa=x.m;S.notes.set(id,x);persist(x);f.del?st.trash++:st.add++;continue}
+   if(n.id===typingId)continue;
+   const edited=n.sa?n.m>n.sa+500:(baseline?false:n.m>f.m+1000);
+   if(snSame(n,f)){n.sv=e.v;n.sa=n.m;persist(n);continue}
+   if(edited){
+    if(n.sa||wrOk){const cid=cleanId(e.id+'-sn'+e.v);if(!S.notes.has(cid)){const x={id:cid,c:f.c,tags:[...new Set([...f.tags,'심플노트 충돌'])],pin:false,md:f.md,del:f.del,cr:Date.now(),m:Math.max(f.m,Date.now()),dirty:1,synced:0,err:''};S.notes.set(cid,x);persist(x);st.conf++}}
+    n.sv=e.v;persist(n);continue}
+   await histRecord(n.id,'sn');
+   const wasDel=!!n.del;n.c=f.c;n.tags=f.tags;n.pin=f.pin;n.md=f.md;n.del=f.del;n.m=Math.max(f.m,n.m+1);n.sv=e.v;n.sa=n.m;n.dirty=1;n.err='';persist(n);
+   histRecord(n.id,'sn');if(f.del&&!wasDel)st.trash++;else st.upd++;if(n.id===S.sel)selHit=true}
+  LS.set('sn:seen',idx.map(e=>e&&e.id).filter(Boolean));
+  // 4) send this app's edits to Simplenote (only when turned on)
+  await snPush(tok,st);
+  flush();pushSoon(800);renderListSoon();
+  if(selHit){const ed=$('ed'),sc=$('edsc'),a=ed.selectionStart,b=ed.selectionEnd,top=sc.scrollTop;renderEditor();try{ed.setSelectionRange(Math.min(a,ed.value.length),Math.min(b,ed.value.length))}catch(_){}sc.scrollTop=top}
+  st.ok=true;st.total=idx.length;LS.set('sn:st',st);if(baseline)LS.set('sn:based',true);
+  const sum=[st.add&&'새 노트 '+st.add+'개',st.upd&&'바뀐 노트 '+st.upd+'개',st.trash&&'휴지통 '+st.trash+'개',st.conf&&'양쪽에서 고친 노트 '+st.conf+'개(둘 다 남김)'].filter(Boolean).join(', ');
+  const sent=[st.sent&&'1에 보낸 노트 '+st.sent+'개',st.waiting&&'보낼 차례를 기다리는 노트 '+st.waiting+'개',st.held&&'1에 안 보내고 남겨 둔 노트 '+st.held+'개(내용이 절반 넘게 줄었거나 1에서 사라짐)'].filter(Boolean).join(', ');
+  if(sent&&(manual||st.held))toast(sent);
+  if(sum)toast('1에서 가져왔어요: '+sum);else if(manual)toast('심플노트와 같아요. 새로 가져올 게 없어요.');
+  snMsg(manual?((sum?'가져왔어요: '+sum:'새로 가져올 게 없어요.')+(sent?' · '+sent:'')):'');
+ }catch(e){st.ok=false;st.err=e.message;LS.set('sn:st',st);if(e.k==='auth'){LS.set('sn:tok',null);LS.set('sn:wr',null)}if(manual||e.k==='auth'||e.k==='bk')snMsg(e.message)}
+ finally{snBusy=false;snRender()}
+}
+function snRender(){const box=$('snBox');if(!box)return;box.hidden=!STANDALONE;const t=snTok();$('snOff').hidden=!!t;$('snOn').hidden=!t;
+ if(t){const wr=LS.get('sn:wr',null),wo=!!(wr&&wr.ok);$('snWho').textContent=t.u+(wo?' 계정과 양쪽으로 맞추고 있어요.':' 계정의 노트를 자동으로 가져와요.');$('snWrLine').textContent=wo?'2 → 1 보내기 켜짐: 2에서 고친 노트가 1분 안팎으로 1에 반영돼요. 한 번에 5개씩 보내요.':'2 → 1 보내기 꺼짐: 1에서 2로 가져오기만 해요.';$('snWrOn').hidden=wo;$('snWrOff').hidden=!wo;const s=LS.get('sn:st',null);$('snLast').textContent=s?(s.ok?'마지막 확인: '+new Date(s.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})+' · 심플노트 노트 '+(s.total||0).toLocaleString()+'개':'마지막 시도 실패: '+(s.err||'')):'아직 가져오지 않았어요.'}
+}
+function snAuto(){if(!STANDALONE||!snTok()||snBusy||!navigator.onLine||document.visibilityState!=='visible')return;const wrOn=!!(LS.get('sn:wr',null)||{}).ok;if(Date.now()-snAutoAt<(wrOn?45e3:3*60e3))return;if(Sync.mode==='fb'&&!Sync.ready)return;snAutoAt=Date.now();snSync(false)}
+if(STANDALONE){
+ $('snOpen').onclick=()=>{window.open(SN_APP+'/login/?source=mcp','_blank','noopener')};
+ $('snLink').onclick=snLink;$('snNow').onclick=()=>{snMsg('가져오는 중…');snSync(true)};
+ $('snWrOn').onclick=snWrOn;$('snWrOff').onclick=()=>{LS.set('sn:wr',null);snRender();snMsg('2 → 1 보내기를 껐어요. 가져오기는 계속해요.')};
+ $('snOut').onclick=async()=>{if(!await ask('심플노트 연결을 끊을까요?','이미 가져온 노트는 양쪽에 그대로 남아요. 자동으로 맞추기만 멈춰요.','연결 끊기'))return;LS.set('sn:tok',null);LS.set('sn:wr',null);snRender();snMsg('연결을 끊었어요.')};
+ $('snPxCopy').onclick=async()=>{try{await navigator.clipboard.writeText(SN_PX_CODE);toast('도우미 코드를 복사했어요')}catch(e){$('snPxCode').select();toast('복사가 막혔어요. 칸을 길게 눌러 복사해 주세요.')}};
+ $('snPxSave').onclick=()=>{gdMsg('');const u=$('snPx').value.trim();if(u&&!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)){gdMsg('웹 앱 주소는 https://script.google.com/macros/s/…/exec 모양이에요.');return}LS.set('sn:px',u);gdMsg(u?'도우미 주소를 저장했어요. 바로 백업해 볼게요.':'도우미를 쓰지 않아요.');gdRender();if(u)gdBackup(true)};
+ setTimeout(snAuto,8000);setInterval(snAuto,60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(snAuto,2000)});
+}
+
+/* ---------- Google Drive backup through the user's own Apps Script helper ---------- */
+let gdBusy=false;
+function gdMsg(t){const m=$('gdMsg');if(!m)return;m.textContent=t||'';m.classList.toggle('show',!!t)}
+function gdPayload(){const ex=toSNExport();const L=S.notes.get(LID);ex.app={name:'Simplenote (my notes app)',ver:APP_VER,at:new Date().toISOString(),layout:L&&!L.gone?L.c:''};return JSON.stringify(ex)}
+async function gdBackup(manual){
+ if(!snPx()){if(manual)gdMsg('먼저 아래 "구글 도우미 설정하기"를 한 번 해 주세요.');return false}
+ if(gdBusy)return false;gdBusy=true;if(manual)gdMsg('구글 드라이브에 백업하는 중…');
+ try{const data=gdPayload();const j=await snPost({op:'backup',data});if(!j.ok)throw new SnErr('px','백업 응답이 이상해요.');
+  LS.set('gd:last',{at:Date.now(),name:String(j.name||''),n:[...S.notes.values()].filter(n=>!n.gone&&!isSys(n)).length});if(manual)gdMsg('드라이브 "Simplenote 백업" 폴더에 저장했어요: '+(j.name||''));return true}
+ catch(e){const msg=e instanceof SnErr?e.message:'도우미에 연결하지 못했어요. 인터넷 연결이나 도우미 주소를 확인해 주세요.';LS.set('gd:err',{at:Date.now(),msg});if(manual)gdMsg(msg);else toast('드라이브 자동 백업 실패: '+msg);return false}
+ finally{gdBusy=false;gdRender()}}
+function gdRender(){const box=$('gdBox');if(!box)return;box.hidden=!STANDALONE;const l=LS.get('gd:last',null);
+ $('gdLast').textContent=!snPx()?'아직 설정 전이에요. 아래 "구글 도우미 설정하기"를 한 번 하면 그다음부터 자동으로 백업해요.':(l?'마지막 백업: '+new Date(l.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})+' · 노트 '+(l.n||0).toLocaleString()+'개':'아직 백업하지 않았어요.');
+ if(!$('snPxCode').value)$('snPxCode').value=SN_PX_CODE;if(!$('snPx').value)$('snPx').value=LS.get('sn:px','')}
+function gdAuto(){if(!STANDALONE||!snPx()||gdBusy||!navigator.onLine||document.visibilityState!=='visible')return;if(Sync.mode==='fb'&&!Sync.ready)return;const l=LS.get('gd:last',null),e=LS.get('gd:err',null);if(l&&Date.now()-l.at<20*3600e3)return;if(e&&Date.now()-e.at<3600e3)return;if(![...S.notes.values()].some(n=>!n.gone&&!isSys(n)))return;gdBackup(false)}
+if(STANDALONE){$('gdNow').onclick=()=>gdBackup(true);setTimeout(gdAuto,15000);setInterval(gdAuto,30*60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(gdAuto,5000)})}
 let lgShown=false;
 function maybeLogin(){if(lgShown||FB.user||!fbCfg()||!STANDALONE)return;if(document.querySelector('dialog[open]')){setTimeout(maybeLogin,1500);return}lgShown=true;try{$('dLogin').showModal();setTimeout(()=>{try{$('lgEmail').focus()}catch(e){}},100)}catch(e){}}
 async function fbAuth(kind){
