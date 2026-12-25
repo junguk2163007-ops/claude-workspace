@@ -1617,7 +1617,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     };
     const news3 = [1, 2, 3].map((i) => ({ title: '변압기 소식 ' + i, date: '2026-12-02', source: '전기신문', url: 'https://example.com/n' + i, summary: '요약 ' + i, point: '현업 포인트 ' + i }));
     const { ctx, page, errors } = await open({ now: '2026-12-02T01:00:00+09:00', news: { '2026-12-02': news3 } });
-    check((await page.getAttribute('#tab-today', 'aria-selected')) === 'true' && (await page.textContent('#tab-today')) === '오늘의 전기', '"오늘의 전기" 탭이 있고 눌리면 선택됨');
+    check((await page.getAttribute('#tab-today', 'aria-selected')) === 'true' && (await page.textContent('#tab-today')) === '오늘의 전기' && (await page.isVisible('#tab-today .tab-ico svg')) && (await page.evaluate(() => { const t = document.getElementById('tab-today').getBoundingClientRect(); const o = document.getElementById('tab-learn').getBoundingClientRect(); return t.width < 60 && Math.abs(t.height - o.height) <= 2; })), '오늘의 전기 탭은 이름 대신 작은 아이콘(화면 읽기용 이름은 있음, 다른 탭과 높이 같음)');
     check(await page.evaluate(() => { const t = document.querySelector('.tabs'); const a = document.querySelector('.tab[aria-selected="true"]').getBoundingClientRect(); const r = t.getBoundingClientRect(); return a.left >= r.left - 1 && a.right <= r.right + 1; }), '폰에서 탭이 많아도 지금 보는 탭이 화면 안에 보임');
     check(await noOverflow(page), '오늘의 전기: 폰에서 가로 넘침 없음');
     check((await page.textContent('#today-date')).includes('2026년 12월 2일 (수)') && (await page.textContent('#today-subject')).startsWith('전기기기 · '), '날짜와 요일 과목(수요일=전기기기)');

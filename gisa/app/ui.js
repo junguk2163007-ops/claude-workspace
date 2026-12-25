@@ -1345,6 +1345,10 @@
     // t 는 아주 작게: 계정에서 직접 바꾼 것이 우선. 옛 설정끼리는 메뉴를 숨겨 둔 쪽(2)이 순서만 바꾼 쪽(1)보다 우선
     return has ? { off: Array.isArray(off) ? off : [], order: Array.isArray(order) ? order : null, t: Array.isArray(off) && off.length ? 2 : 1 } : null;
   };
+  // 이름 대신 아이콘으로 보여 주는 메뉴(직접 그린 그림: 햇살 속 번개 = 오늘의 전기)
+  const TAB_ICONS = {
+    today: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 12.5h2.3M18.5 12.5h2.3M5 5.8l1.7 1.6M19 5.8l-1.7 1.6M5.2 19l1.6-1.5M18.8 19l-1.6-1.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path class="bolt" d="M13.9 1.8 6.9 13.4h4.3l-1.3 8.8 7.3-12.1h-4.4z" fill="#f5b820" stroke="#a86f0c" stroke-width="1" stroke-linejoin="round"/></svg>',
+  };
   const menuNow = () => S.settings.menu || legacyMenu() || {};
   // 화면 밝기: 예전에는 이 기기에만 저장해서 브라우저 저장소가 비면 풀렸음 → 고른 값을 계정 설정에도 둔다
   function setTheme(v) {
@@ -1431,6 +1435,7 @@
               'label',
               { class: 'tab-check' },
               h('input', { type: 'checkbox', id: 'tabshow-' + id, checked: off.indexOf(id) === -1, disabled: id === 'settings', onchange: (e) => setTabShown(id, e.target.checked) }),
+              TAB_ICONS[id] ? h('span', { class: 'tab-ico', html: TAB_ICONS[id] }) : null,
               h('span', null, label),
               id === 'settings' ? h('span', { class: 'muted small' }, '항상 보임') : null
             ),
@@ -1518,7 +1523,7 @@
             h(
               'button',
               { class: 'tab', role: 'tab', 'aria-selected': String(view.tab === id), onclick: () => goTab(id), id: 'tab-' + id },
-              label,
+              TAB_ICONS[id] ? [h('span', { class: 'tab-ico', html: TAB_ICONS[id] }), h('span', { class: 'sr-only' }, label)] : label,
               id === 'review' && due ? h('span', { class: 'badge' }, due) : null
             )
           )

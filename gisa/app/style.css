@@ -5101,3 +5101,41 @@ details.point-card:not([open]) {
   flex: 1;
   min-width: 0;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 아이콘으로 보여 주는 메뉴(오늘의 전기) */
+.tab-ico {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+}
+.tab-ico svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tab#tab-today {
+  flex: 0 0 auto;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.tab-check .tab-ico {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+}
+/* 선택된 탭에서는 바탕색에 묻히지 않게 번개를 글자색으로 */
+.tab[aria-selected="true"] .tab-ico .bolt {
+  fill: currentColor;
+  stroke: currentColor;
+}
