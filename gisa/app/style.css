@@ -5040,46 +5040,30 @@ details.point-card:not([open]) {
   }
 }
 
-/* 위 메뉴 줄 + 끝의 "편집"(메뉴 고르기) */
-.tabs-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-.tabs-row .tabs {
-  flex: 1;
-  min-width: 0;
-}
-.tabs-edit {
-  flex: 0 0 auto;
-  margin-top: 8px;
-  padding: 11px 9px;
-  border: 1.5px dashed var(--line);
-  border-radius: 11px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.5;
-  cursor: pointer;
-}
-.tabs-edit:hover,
-.tabs-edit[aria-expanded='true'] {
-  border-color: var(--accent);
-  color: var(--ink);
-}
-@media (max-width: 430px) {
-  .tabs-edit {
-    padding: 10px 7px;
-    font-size: 12px;
-  }
-}
-.tab-checks {
+/* 설정의 "위 메뉴": 보이기 체크 + 순서 바꾸기 */
+#tabs-settings {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+  padding: 14px;
+}
+#tabs-settings > p {
+  margin: 0;
+}
+.tab-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tab-item {
+  display: flex;
+  align-items: center;
   gap: 6px;
 }
 .tab-check {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -5096,4 +5080,12 @@ details.point-card:not([open]) {
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
+}
+.tab-item .tab-move {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 40px;
+}
+#tabs-reset {
+  justify-self: start;
 }
