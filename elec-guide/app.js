@@ -1,5 +1,6 @@
 // 화면 렌더링·상태·내비게이션. 흐름 내용은 flow.js에만 있다.
 import { BRAND, FLOW, START_ID, RECORD_ID, PAGES, FOOTER } from './flow.js';
+import { OPEN_STATUS, parseCases, filterCases, relatedCases, categories, dayLabel } from './history.js';
 
 /* ───────── 공통 도우미 ───────── */
 const $ = (sel) => document.querySelector(sel);
@@ -33,6 +34,7 @@ const store = {
 const KEY_STATE = 'sqelec:state:v1';
 const KEY_THEME = 'sqelec:theme';
 const KEY_DISPATCH = 'sqelec:dispatch';
+const KEY_CASES = 'sqelec:cases';
 
 /* ───────── 상태 ───────── */
 // stack: 지나온 화면 [{id, ans, ak, checks}] — 마지막 항목이 현재 화면
@@ -171,6 +173,8 @@ function render({ keepScroll = false } = {}) {
     window.scrollTo(0, 0);
     const hd = (inView ? viewEl : flowEl).querySelector('h1');
     if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); }
+    // 상세에서 목록으로 돌아오면 보던 자리로
+    if (views[views.length - 1] === 'history') window.scrollTo(0, histUI.y);
   }
 }
 
@@ -190,7 +194,8 @@ function updateTopbar() {
     name = nd.stage;
   }
   // 맨 위: 작은 부제(+ 단계) 아래에 큰 이름. 어느 화면에서나 같은 자리.
-  const where = views.length ? '메뉴' : mode === 'resume' ? '' : n;
+  const top = views[views.length - 1] || '';
+  const where = views.length ? (top === 'history' || top.startsWith('case:') ? '민원 이력' : '메뉴') : mode === 'resume' ? '' : n;
   label.replaceChildren(
     h('span', { class: 'tb-n' }, BRAND.sub, where ? ` · ${where}` : '', wakeLock ? h('span', { class: 'tb-wake', title: '화면 켜짐 유지 중' }, ' 🔆') : null),
     h('span', { class: 'tb-brand' }, BRAND.name, h('span', { class: 'tb-bolt', 'aria-hidden': 'true' }, '⚡')),
@@ -396,6 +401,7 @@ function renderFlow() {
   if (nd.note) parts.push(noteEl(nd.note));
   parts.push(actions);
 
+  if (state.stack.length === 1) parts.push(historyEntryBtn());
   flowEl.replaceChildren(h('article', { class: `screen enter t-${nd.type}` }, parts), pathEl());
 }
 
@@ -589,9 +595,10 @@ function viewShell(title, ...content) {
 }
 
 function renderView(name) {
+  if (name.startsWith('case:')) { viewEl.replaceChildren(viewCase(Number(name.slice(5)))); return; }
   const fn = {
     menu: viewMenu, checklist: viewChecklist, mistakes: viewMistakes, cases: viewCases,
-    equipment: viewEquipment, points: viewPoints, about: viewAbout,
+    equipment: viewEquipment, points: viewPoints, about: viewAbout, history: viewHistory,
   }[name] || viewMenu;
   viewEl.replaceChildren(fn());
 }
@@ -611,6 +618,7 @@ function viewMenu() {
       })) : null,
   );
   return viewShell('메뉴',
+    h('p', { class: 'sec-h' }, '기록'), historyEntryBtn(),
     h('p', { class: 'sec-h' }, '설정'), settings,
     h('p', { class: 'sec-h' }, '참고 자료'),
     h('div', { class: 'menu-list' }, MENU.map(([k, ic, label]) =>
@@ -709,8 +717,158 @@ function viewAbout() {
     h('div', { class: 'card body' },
       h('p', {}, '민원 접수부터 원인 판정, 복구, 당직일지 기록까지 "예 / 아니오"로 진행하는 현장 보조 가이드입니다.'),
       h('p', {}, '아이폰 Safari에서 공유 버튼 → "홈 화면에 추가"를 누르면 앱처럼 쓸 수 있고, 한 번 열어 두면 신호가 없어도 동작합니다.'),
-      h('p', {}, '진행 상태와 기록은 이 기기에만 저장되며 외부로 전송되지 않습니다.')),
+      h('p', {}, '진행 상태·기록·불러온 민원 이력은 이 기기에만 저장되며 외부로 전송되지 않습니다.')),
     h('p', { class: 'sub' }, FOOTER),
+  );
+}
+
+/* ───────── 민원 이력 ───────── */
+// 기록은 앱에 들어 있지 않다. 불러온 파일을 이 기기에만 저장해 보여 준다.
+let caseData;                                        // undefined: 아직 안 읽음, null: 없음
+const histUI = { q: '', cat: '', openOnly: false, y: 0 };
+
+function getCases() {
+  if (caseData === undefined) {
+    caseData = null;
+    try {
+      const raw = localStorage.getItem(KEY_CASES);
+      if (raw) caseData = parseCases(raw);
+    } catch { /* 저장소를 못 쓰거나 깨진 값 — 없는 것으로 */ }
+  }
+  return caseData;
+}
+function openHistory() {
+  histUI.y = 0;
+  openView('history');
+}
+function openCase(id) {
+  if (views[views.length - 1] === 'history') histUI.y = window.scrollY;
+  openView(`case:${id}`);
+}
+function historyEntryBtn() {
+  const d = getCases();
+  return h('button', { type: 'button', class: 'menu-item hist-entry', onclick: openHistory },
+    h('span', { class: 'mi-ic', 'aria-hidden': 'true' }, '🗂'),
+    h('span', {}, '최근 민원 이력', h('small', {}, d ? `${d.cases.length}건 · 최신순` : '이력 파일을 불러오면 볼 수 있습니다')));
+}
+
+function importButton(label, cls) {
+  const input = h('input', {
+    type: 'file', accept: '.json,application/json', class: 'sr', tabindex: '-1', 'aria-hidden': 'true',
+    onchange: async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const text = await file.text();
+        caseData = parseCases(text);
+        Object.assign(histUI, { q: '', cat: '', openOnly: false, y: 0 });
+        try { localStorage.setItem(KEY_CASES, text); toast(`✓ ${caseData.cases.length}건을 불러왔습니다`); }
+        catch { toast('불러왔지만 저장 공간이 없어 앱을 닫으면 사라집니다'); }
+        render();
+      } catch (err) { toast(`불러오기 실패 — ${err.message}`); }
+    },
+  });
+  return h('div', {},
+    input,
+    h('button', { type: 'button', class: cls, onclick: () => input.click() }, label));
+}
+
+const statusTag = (s) => (s ? h('span', { class: `tag st${OPEN_STATUS.includes(s) ? ' open' : ''}` }, s) : null);
+
+function caseButton(c, { showDate = false } = {}) {
+  return h('button', { type: 'button', class: 'hist-item', onclick: () => openCase(c.id) },
+    h('span', { class: 'hist-place' }, showDate ? `${dayLabel(c.date)} · ${c.place}` : c.place),
+    h('span', { class: 'hist-sym' }, c.symptom),
+    h('span', { class: 'hist-tags' },
+      h('span', { class: 'tag' }, c.cat),
+      statusTag(c.status),
+      c.nth > 1 ? h('span', { class: 'tag' }, `${c.nth}회차`) : null,
+      c.reports.length ? h('span', { class: 'tag doc' }, '상세 보고') : null),
+  );
+}
+
+function viewHistory() {
+  const d = getCases();
+  if (!d) {
+    return viewShell('민원 이력',
+      h('div', { class: 'card body' },
+        h('p', {}, '민원 기록에는 동료·입주사 이름이 들어 있어, 누구나 열 수 있는 이 앱에는 넣지 않았습니다.'),
+        h('p', {}, '받은 이력 파일(.json)을 한 번 불러오면 이 기기에만 저장되고, 신호가 없어도 볼 수 있습니다.')),
+      importButton('이력 파일 불러오기', 'btn btn-yes'));
+  }
+
+  const count = h('p', { class: 'progress', 'aria-live': 'polite' });
+  const list = h('div', { class: 'hist-list' });
+  const draw = () => {
+    const found = filterCases(d.cases, histUI);
+    count.textContent = `${found.length}건 · 최근 날짜부터`;
+    const out = [];
+    let day = '';
+    for (const c of found) {
+      if (c.date !== day) { day = c.date; out.push(h('h2', { class: 'hist-day' }, dayLabel(day))); }
+      out.push(caseButton(c));
+    }
+    if (!found.length) out.push(h('p', { class: 'sub' }, '조건에 맞는 기록이 없습니다.'));
+    list.replaceChildren(...out);
+  };
+  const tools = h('div', { class: 'hist-tools' },
+    h('input', {
+      type: 'search', class: 'hist-q', placeholder: '검색: 10F, 트립, 비상등…', 'aria-label': '이력 검색',
+      autocomplete: 'off', enterkeyhint: 'search', value: histUI.q,
+      oninput: (e) => { histUI.q = e.target.value; draw(); },
+    }),
+    h('select', {
+      class: 'hist-sel', 'aria-label': '분류',
+      onchange: (e) => { histUI.cat = e.target.value; draw(); },
+    },
+      h('option', { value: '' }, `모든 분류 (${d.cases.length})`),
+      categories(d.cases).map(([k, n]) => h('option', { value: k, selected: histUI.cat === k }, `${k} (${n})`))),
+    h('label', { class: 'chk' },
+      h('input', { type: 'checkbox', checked: histUI.openOnly, onchange: (e) => { histUI.openOnly = e.target.checked; draw(); } }),
+      h('span', {}, h('span', { class: 'chk-t' }, '안 끝난 것만'), h('span', { class: 'chk-d' }, '미결 · 확인필요 · 관찰'))),
+  );
+  draw();
+  return viewShell('민원 이력',
+    d.until ? h('p', { class: 'sub' }, `${d.until.replace(/-/g, '.')}까지의 기록`) : null,
+    tools, count, list,
+    importButton('새 이력 파일 불러오기', 'btn btn-alt btn-small'),
+    h('button', {
+      type: 'button', class: 'btn btn-alt btn-small',
+      onclick: async () => {
+        if (!(await confirmBox('이 기기의 이력을 지울까요?', '파일을 다시 불러오면 볼 수 있습니다.', '예, 지우기'))) return;
+        try { localStorage.removeItem(KEY_CASES); } catch { /* 무시 */ }
+        caseData = null;
+        render();
+      },
+    }, '이 기기에서 이력 지우기'));
+}
+
+function viewCase(id) {
+  const d = getCases();
+  const c = d?.cases.find((x) => x.id === id);
+  if (!c) return viewShell('민원 이력', h('p', { class: 'sub' }, '기록을 찾을 수 없습니다.'));
+  const related = relatedCases(d.cases, c);
+  const block = (title, text) => (text ? h('section', { class: 'card case-block' }, h('h2', {}, title), h('p', {}, text)) : null);
+  return h('article', { class: 'screen enter t-case' },
+    h('p', { class: 'eyebrow' }, `${c.date.slice(0, 4)}년 ${dayLabel(c.date)}`),
+    h('h1', { class: 'title' }, c.place),
+    h('div', { class: 'hist-tags' }, h('span', { class: 'tag' }, c.cat), statusTag(c.status),
+      c.group ? h('span', { class: 'tag' }, `${c.group} · ${c.nth}회차`) : null),
+    block('상황', c.symptom),
+    block('조치·경과', c.action),
+    block('확인할 것', c.todo),
+    block('보고·처리', c.by),
+    c.status === '확인필요' ? h('p', { class: 'sub' }, '"확인필요"는 팀방에 후속 기록이 없다는 뜻이며, 실제로는 끝났을 수 있습니다.') : null,
+    c.reports.map((r) => h('section', { class: 'card report' },
+      h('h2', {}, r.title || '상세 보고'),
+      r.sections.map((s) => h('div', {}, s.h ? h('h3', {}, s.h) : null, h('ul', {}, s.items.map((t) => h('li', {}, t))))),
+      r.url ? h('a', { class: 'btn btn-alt btn-small', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, '원본 문서 열기') : null)),
+    related.length ? h('div', { class: 'hist-list' },
+      h('h2', { class: 'hist-day' }, `같은 대상의 다른 기록 ${related.length}건`),
+      related.map((x) => caseButton(x, { showDate: true }))) : null,
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn btn-next btn-small', onclick: goBack }, '뒤로')),
   );
 }
 
@@ -829,6 +987,7 @@ $('#btnHome').addEventListener('click', async () => {
 $('#foot').textContent = FOOTER;
 
 (function init() {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; // 스크롤 위치는 render가 정한다
   const saved = loadSaved();
   let auto = false;
   try { auto = sessionStorage.getItem(KEY_AUTORESUME) === '1'; sessionStorage.removeItem(KEY_AUTORESUME); } catch { /* 무시 */ }

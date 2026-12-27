@@ -5,10 +5,11 @@
 // - 순환은 허용된 것(G_RETRY → G)뿐인가
 // - 층수는 F 표기만 쓰는가 (예: "23층" 금지)
 // - sw.js 캐시 목록의 파일이 실제로 있는가
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { FLOW, START_ID, RECORD_ID, PAGES } from './flow.js';
+import { parseCases, filterCases } from './history.js';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const ALLOWED_CYCLE_EDGES = [['G_RETRY', 'G']];
@@ -159,6 +160,24 @@ try {
 } catch (e) {
   err(`sw.js 읽기 실패: ${e.message}`);
 }
+
+// 8) 민원 이력 — 최신순 정렬·검색 동작, 그리고 실제 기록 파일이 저장소에 섞이지 않았는지
+try {
+  const sample = JSON.stringify({ app: 'sqelec-cases', v: 1, cases: [
+    { id: 1, date: '2026-01-01', place: '10F', cat: '전열', symptom: '예시 A', status: '완료' },
+    { id: 2, date: '2026-01-02', place: '23F', cat: '전등', symptom: '예시 B', status: '미결' },
+    { id: 3, date: '2026-01-02', place: 'B1F', cat: '전등', symptom: '예시 C', status: '완료' },
+  ] });
+  const { cases } = parseCases(sample);
+  if (cases.map((c) => c.id).join() !== '3,2,1') err('이력이 최신순으로 정렬되지 않음');
+  if (filterCases(cases, { openOnly: true }).length !== 1) err('이력 "안 끝난 것만" 거르기 오류');
+  if (filterCases(cases, { q: '23F 예시' }).length !== 1) err('이력 검색 오류');
+  ok.push('민원 이력 정렬·검색 정상');
+} catch (e) {
+  err(`민원 이력 검사 실패: ${e.message}`);
+}
+const leaked = readdirSync(ROOT).filter((f) => f.endsWith('.json') && /"app"\s*:\s*"sqelec-cases"/.test(readFileSync(join(ROOT, f), 'utf8')));
+if (leaked.length) err(`실제 이력 파일은 저장소에 넣지 않는다: ${leaked.join(', ')}`);
 
 for (const m of ok) console.log(`✔ ${m}`);
 if (errors.length) {
