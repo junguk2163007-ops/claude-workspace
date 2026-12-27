@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>꼬박꼬박 마을</title>
+<meta name="claude:search" content="현금흐름을 키우는 작은 마을 경영 게임. 주민은 출근해서 월급을 들고 오고, 은행은 1초마다 금화를 만든다. 집, 은행, 가게, 원룸을 지어 하루 수입을 늘리는 방치형 경제 게임.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="passbook">
+    <div class="row">
+      <h1>꼬박꼬박 마을</h1>
+      <span id="day">1일째</span>
+      <button id="mute" class="small" type="button">소리 끄기</button>
+    </div>
+    <div class="row money">
+      <span id="wallet" aria-hidden="true">₩</span>
+      <strong id="money">0원</strong>
+      <button id="flow" type="button">하루 <b id="net">+0원</b></button>
+    </div>
+    <div class="goal">
+      <span id="goalTitle"></span><span id="goalNum"></span>
+      <div class="bar"><i id="goalBar"></i></div>
+    </div>
+  </header>
+  <main id="stage">
+    <canvas id="town" tabindex="0" aria-label="마을. 방향키로 땅을 고른다."></canvas>
+    <div id="toast" role="status" hidden></div>
+  </main>
+  <section id="sheet" aria-live="polite"></section>
+</div>
+<canvas id="coins" aria-hidden="true"></canvas>
+<div id="modal" hidden>
+  <div class="card">
+    <h2 id="modalTitle"></h2>
+    <p id="modalText"></p>
+    <button id="modalOk" class="primary" type="button">받기</button>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

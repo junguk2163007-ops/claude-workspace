@@ -1,0 +1,79 @@
+/* 낮은 마을 풀색, 위아래는 종이 통장. 한 가지 테마로 고정. */
+:root {
+  --leaf: #2f5142;
+  --paper: #fbf3dd;
+  --rule: #e2d3ab;
+  --ink: #33291c;
+  --soft: #776a52;
+  --gold: #f6c445;
+  --in: #1f7a4d;
+  --out: #b8402f;
+  --display: 'Jua', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --body: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--leaf); color: var(--ink); font-family: var(--body); }
+body { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#app {
+  display: flex; flex-direction: column; height: 100%; max-width: 520px; margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+h1 { font: 17px var(--display); margin-right: auto; }
+h2 { font: 19px var(--display); }
+button {
+  font: 15px var(--display); color: var(--ink); background: #fffdf5; border: 2px solid var(--ink);
+  border-radius: 10px; padding: 8px 12px; min-height: 40px; box-shadow: 0 2px 0 var(--ink); cursor: pointer;
+}
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+button.primary { background: var(--gold); }
+button.small { min-height: 30px; padding: 2px 8px; font-size: 12px; }
+
+.passbook { background: var(--paper); border-bottom: 4px solid var(--rule); padding: 8px 14px 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+#day { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.money { margin: 4px 0 6px; }
+#wallet {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--gold); border: 3px solid #9a6b12;
+  display: grid; place-items: center; font: 16px var(--display); color: #6b4a08;
+}
+#wallet.bump { animation: bump 0.18s; }
+@keyframes bump { 50% { transform: scale(1.28); } }
+#money { font: 30px var(--display); font-variant-numeric: tabular-nums; margin-right: auto; }
+#net { font-weight: 400; color: var(--in); font-variant-numeric: tabular-nums; }
+#net.minus { color: var(--out); }
+.goal { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font-size: 13px; }
+#goalNum { color: var(--soft); font-variant-numeric: tabular-nums; }
+.bar { grid-column: 1 / -1; height: 7px; background: var(--rule); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--in); }
+
+#stage { position: relative; flex: 1; min-height: 0; }
+#town { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#toast {
+  position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92%;
+  background: var(--ink); color: var(--paper); border-radius: 10px; padding: 8px 14px; font: 14px var(--display); text-align: center;
+}
+
+#sheet { height: 222px; overflow-y: auto; background: var(--paper); border-top: 4px solid var(--rule); padding: 10px 14px 14px; }
+#sheet p { font-size: 13px; color: var(--soft); line-height: 1.5; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.head h2 { margin-right: auto; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pick { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
+.pick small { font: 12px var(--body); color: var(--soft); }
+.line {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-bottom: 1px solid var(--rule); padding: 6px 0; font-size: 14px; font-variant-numeric: tabular-nums;
+}
+.line small { display: block; color: var(--soft); font-size: 12px; }
+.plus { color: var(--in); }
+.minus { color: var(--out); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+#coins { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+#modal { position: fixed; inset: 0; background: rgba(20, 30, 22, 0.6); display: grid; place-items: center; padding: 24px; z-index: 3; }
+#modal[hidden], #toast[hidden] { display: none; }
+.card { background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; padding: 22px; max-width: 320px; text-align: center; display: grid; gap: 12px; }
+.card p { font-size: 15px; line-height: 1.6; }
