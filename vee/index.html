@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-title" content="Vee">
+<title>Vee</title>
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<style>
+html,body{margin:0;min-height:100%;background:#0b0d10;color:#f3f6ee;font:400 16px/1.6 -apple-system,"Apple SD Gothic Neo",sans-serif}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
+img{width:120px;height:120px;border-radius:27px;border:1px solid #252b2a}
+h1{margin:0;font-size:32px}
+a{display:block;min-width:220px;padding:14px 24px;border-radius:999px;background:#c6f751;color:#0e1112;font-weight:700;text-decoration:none}
+ol{margin:0;padding:0 0 0 20px;text-align:left;color:#9aa49b}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<img src="apple-touch-icon.png" alt="Vee 아이콘">
+<h1>Vee</h1>
+<a id="go" href="https://claude.ai/artifact/H9w8NcXSnmEGt8CtggWdj1">Vee 열기</a>
+<ol id="how" hidden>
+<li>아래 <b>공유</b> 버튼 → <b>Add to Home Screen</b></li>
+<li><b>Open as Web App</b>은 끄기</li>
+<li><b>Add</b> 누르기</li>
+</ol>
+</main>
+<script>
+/* 주소 끝이 #add 이면 홈 화면에 추가하는 안내를 보여 주고, 아니면 바로 Vee 로 넘어간다 */
+if(location.hash==='#add'){
+  document.getElementById('how').hidden=false;
+  history.replaceState(null,'',location.pathname);
+}else{
+  location.replace(document.getElementById('go').href);
+}
+</script>
+</body>
+</html>
