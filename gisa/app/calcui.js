@@ -8,6 +8,10 @@
   const DOCK_NARROW = 1000; // 오른쪽 AI 패널이 없을 때 왼쪽에 붙이는 최소 폭
   const DOCK_WIDE = 1280; // AI 패널이 있을 때(양쪽 패널) 최소 폭
   const FLOAT_MIN = 940; // 이보다 좁으면(폰) 계산기를 숨김
+  const BASE_W = 340; // 계산기 칸 폭(배율 1)
+  const BASE_H = 590; // 머리글·액정·키패드가 한 화면에 들어오는 데 필요한 높이(배율 1)
+  const SOLO_MAX = 1.35; // 계산기만 켰을 때 최대 배율
+  const CENTER_MIN = 720; // 붙여 놓을 때 가운데 본문에 남길 폭(머리글 버튼 줄이 안 넘치는 폭)
 
   const calc = new G.Calc();
   try {
@@ -411,6 +415,17 @@
     const on = !G.tools || G.tools.on('calc'); // 사용자가 계산기를 꺼 두면 자리도 비운다
     const dock = on && w >= (hasSide ? DOCK_WIDE : DOCK_NARROW);
     const canFloat = on && !dock && w >= FLOAT_MIN;
+    // 계산기만 켜 두면(AI 끔) 화면 폭·높이가 허락하는 만큼 크게. 메모판은 키우지 않고 넓어지기만 함
+    const solo = on && !!G.tools && !G.tools.on('ai');
+    let zoom = 1;
+    if (solo) {
+      zoom = Math.min(SOLO_MAX, window.innerHeight / BASE_H);
+      if (dock) zoom = Math.min(zoom, (w - CENTER_MIN) / BASE_W);
+      zoom = Math.max(1, Math.round(zoom * 100) / 100);
+    }
+    document.documentElement.style.setProperty('--calc-zoom', String(zoom));
+    document.documentElement.style.setProperty('--calc-w', Math.round(BASE_W * zoom) + 'px');
+    document.body.classList.toggle('calc-solo', zoom > 1);
     document.body.classList.toggle('calc-dock', dock);
     document.body.classList.toggle('calc-float', canFloat);
     document.body.classList.toggle('calc-open', canFloat && open);
@@ -457,7 +472,7 @@
   }
 
   const enabled = () => !G.tools || G.tools.on('calc');
-  if (G.tools) G.tools.onChange((n) => n === 'calc' && layout());
+  if (G.tools) G.tools.onChange(() => layout()); // AI를 켜고 끄면 계산기 크기도 바뀜
   G.calcUi = { enabled, calc, press, pressKeys, userPress, paint, paintKeys, save: persist, setOpen, layout, el: () => root, keyLabel, shiftLabel, markNext, flash };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();

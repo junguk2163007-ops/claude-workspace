@@ -2381,6 +2381,25 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.$$('.ai-box')).length === 0, 'AI 끄면 문제 아래 질문 상자도 없음');
     check(await page.evaluate(() => JSON.parse(localStorage.getItem('gisa-tools')).ai === false), '끈 상태가 이 기기에 저장됨');
 
+    // 계산기만 켜면 크게 (메모판은 확대하지 않음)
+    const calcBox = () => page.evaluate(() => ({ w: document.querySelector('#calc').getBoundingClientRect().width, key: document.querySelector('#calc [data-key="7"]').getBoundingClientRect().height, left: document.querySelector('#view').getBoundingClientRect().left, pad: getComputedStyle(document.querySelector('#calc .memo-pad')).zoom }));
+    const big = await calcBox();
+    check((await cls('calc-solo')) && big.w > 400 && big.key > 36 && big.left >= big.w && big.pad === '1', '계산기만 켜면 패널·키가 커지고 본문과 겹치지 않음 ' + JSON.stringify(big));
+    await page.click('#tool-ai');
+    const normal = await calcBox();
+    check(!(await cls('calc-solo')) && Math.round(normal.w) === 340 && normal.key < big.key, '둘 다 켜면 계산기는 원래 크기');
+
+    // 질문 창만 켜면 크게
+    const sideBox = () => page.evaluate(() => ({ w: document.querySelector('#side').getBoundingClientRect().width, font: parseFloat(getComputedStyle(document.querySelector('#side .side-head strong')).fontSize) }));
+    const both = await sideBox();
+    await page.click('#tool-calc');
+    const alone = await sideBox();
+    check((await cls('ai-solo')) && alone.w > both.w + 100 && alone.font > both.font, '질문 창만 켜면 더 넓고 글자가 큼 ' + JSON.stringify([both, alone]));
+    await page.click('#tool-calc');
+    const back = await sideBox();
+    check(!(await cls('ai-solo')) && back.w === both.w && back.font === both.font, '둘 다 켜면 질문 창은 원래 크기');
+    await page.click('#tool-ai');
+
     // 계산기 끄기
     await page.click('#tool-calc');
     check(!(await cls('calc-dock')) && !(await page.isVisible('#calc')), '계산기 끄면 왼쪽 계산기 사라짐');

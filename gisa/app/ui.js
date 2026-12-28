@@ -108,7 +108,9 @@
     if (t === 'system') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', t);
     const fs = Number(S.settings.fontScale);
-    document.documentElement.style.setProperty('--fs', String(fs >= 0.7 && fs <= 1.5 ? fs : 1)); // 글자 크기 배율(기기별 저장)
+    const scale = String(fs >= 0.7 && fs <= 1.5 ? fs : 1); // 글자 크기 배율(기기별 저장)
+    document.documentElement.style.setProperty('--fs', scale);
+    document.documentElement.style.setProperty('--fs-user', scale); // 질문 창만 켰을 때 여기에 곱해서 더 크게
     if (G.kigeum && G.kigeum.setRecent) G.kigeum.setRecent(!!S.settings.recentOnly, S.settings.recentYears); // "최신 기출만"(계정별 저장)
   }
 

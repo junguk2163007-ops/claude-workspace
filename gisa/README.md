@@ -37,6 +37,7 @@
 
 ## 계산기 · AI 모드 켜고 끄기 (`app/tools.js`)
 - 머리글(돋보기 오른쪽)의 `#tool-calc`, `#tool-ai` 토글. 상태는 `G.tools.on('calc'|'ai')` / `set` / `toggle` / `onChange`, 이 기기의 localStorage `gisa-tools`에만 저장(기록 동기화와 별개, 기본 둘 다 켜짐).
+- 하나만 켜면 더 크게: 계산기만 → `calcui.js layout()`이 `calc-solo` + `--calc-zoom`(최대 1.35, 메모판은 확대하지 않음) + `--calc-w`. 질문 창만 → `ai.js`가 `ai-solo`(글자 1.15배)와 기본 폭 540px(폭 저장 키는 `gisa-side-w-solo`로 따로). 어느 쪽이든 본문에 720px는 남긴다.
 - 계산기 끔: `calcui.js layout()` 이 `calc-dock/float/open` 을 모두 걷어 왼쪽 자리까지 비우고, `calcButton(q)`("계산기로 풀기")도 null. 폰 폭(<940px)에서는 버튼 자체를 CSS로 숨김.
 - AI 끔: `ai.js` 의 `applySide()` 가 `has-side` 를 걷고, `panel()` 은 null, `G.aiTutor.available()` 은 false라서 기출 해설·"더 쉽게 설명" 같은 `ask()` 기능도 같이 꺼진다. 환경이 AI를 지원할 때만(`supported()`) AI 버튼이 나온다.
 

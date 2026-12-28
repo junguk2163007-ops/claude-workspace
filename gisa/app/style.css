@@ -693,6 +693,15 @@ select {
   }
 }
 
+/* 질문 창만 켰을 때: 더 넓게(ai.js) + 글자·사진 크게 */
+body.ai-solo #side {
+  --fs: calc(var(--fs-user, 1) * 1.15);
+}
+body.ai-solo #side .side-avatar {
+  width: 56px;
+  height: 56px;
+}
+
 /* ── 동기화 상태 ── */
 .syncdot {
   font-size: calc(12px * var(--fs, 1));
@@ -1319,7 +1328,7 @@ button.lesson-row .bar {
   display: none;
 }
 body.calc-dock {
-  padding-left: 340px;
+  padding-left: var(--calc-w, 340px);
 }
 body.calc-dock #calc,
 body.calc-open #calc {
@@ -1332,7 +1341,7 @@ body.calc-open #calc {
   top: env(safe-area-inset-top, 0px);
   left: 0;
   bottom: 0;
-  width: 340px;
+  width: var(--calc-w, 340px);
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   background: var(--surface);
   border-right: 1px solid var(--line);
@@ -1390,8 +1399,12 @@ body.calc-open .calc-close {
 body.calc-open .calc-toggle {
   display: none;
 }
+/* 계산기만 켰을 때: 액정과 키패드를 크게(메모판은 넓어지기만 함) */
+body.calc-solo #calc > :not(.memo-pad) {
+  zoom: var(--calc-zoom, 1);
+}
 body.calc-dock .toast {
-  left: calc(50% + 170px);
+  left: calc(50% + var(--calc-w, 340px) / 2);
 }
 body.calc-dock.has-side .toast {
   left: 50%;

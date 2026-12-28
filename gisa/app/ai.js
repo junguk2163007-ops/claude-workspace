@@ -90,14 +90,18 @@
   const wide = () => !!(mql && mql.matches);
   const enabled = () => !G.tools || G.tools.on('ai'); // 사용자가 AI 모드를 꺼 두면 전부 숨긴다
   const sideMode = () => !!(sample && side && enabled() && wide());
+  // 질문 창만 켜 두면(계산기 끔) 더 넓고 글자도 크게
+  const solo = () => !!(side && enabled() && G.tools && !G.tools.on('calc'));
   // 오른쪽 패널(has-side)은 AI가 켜져 있을 때만 자리를 차지한다
   function applySide() {
     document.body.classList.toggle('has-side', !!(side && enabled()));
+    document.body.classList.toggle('ai-solo', solo());
+    if (side) applySideWidth();
   }
   if (G.tools) {
     G.tools.onChange((n) => {
-      if (n !== 'ai') return;
       applySide();
+      if (n !== 'ai') return;
       if (side && enabled()) side.refresh();
       layoutFns.forEach((f) => f());
     });
@@ -858,15 +862,29 @@
 
   // ───────── 사이드(PC): 오른쪽에 고정 ─────────
   // 옆 질문 창의 왼쪽 가장자리를 잡아끌면 폭이 바뀐다(두 번 누르면 원래 폭, 선택은 이 기기에 기억)
+  // 끌어서 정한 폭은 "둘 다 켬"과 "질문 창만 켬"을 따로 기억
   const SIDE_W_KEY = 'gisa-side-w';
+  const SIDE_W_SOLO_KEY = 'gisa-side-w-solo';
   const SIDE_W_DEFAULT = 340;
+  const SIDE_W_SOLO = 540; // 질문 창만 켰을 때(좁은 화면에선 본문 720px를 남기고 줄어듦)
+  const sideKey = () => (solo() ? SIDE_W_SOLO_KEY : SIDE_W_KEY);
+  const sideDefault = () => (solo() ? Math.max(SIDE_W_DEFAULT, Math.min(SIDE_W_SOLO, window.innerWidth - 720)) : SIDE_W_DEFAULT);
+  function applySideWidth() {
+    let w = 0;
+    try {
+      w = Number(localStorage.getItem(sideKey())) || 0;
+    } catch (e) {
+      /* 기본 폭 */
+    }
+    setSideWidth(w || sideDefault(), false);
+  }
   const sideMax = () => Math.max(340, Math.min(900, Math.round(window.innerWidth * 0.6)));
   function setSideWidth(w, save) {
     const v = Math.max(300, Math.min(sideMax(), Math.round(w)));
     document.documentElement.style.setProperty('--side-w', v + 'px');
     if (save) {
       try {
-        localStorage.setItem(SIDE_W_KEY, String(v));
+        localStorage.setItem(sideKey(), String(v));
       } catch (e) {
         /* 저장 못 해도 이번 화면에서는 적용됨 */
       }
@@ -874,13 +892,7 @@
     return v;
   }
   function mountResizer(host) {
-    let w = SIDE_W_DEFAULT;
-    try {
-      w = Number(localStorage.getItem(SIDE_W_KEY)) || SIDE_W_DEFAULT;
-    } catch (e) {
-      /* 기본 폭 */
-    }
-    setSideWidth(w, false);
+    applySideWidth();
     const bar = el('div', 'side-resize');
     bar.id = 'side-resize';
     bar.setAttribute('role', 'separator');
@@ -908,19 +920,16 @@
     };
     bar.addEventListener('pointerup', end);
     bar.addEventListener('pointercancel', end);
-    bar.addEventListener('dblclick', () => setSideWidth(SIDE_W_DEFAULT, true));
+    bar.addEventListener('dblclick', () => setSideWidth(sideDefault(), true));
     bar.addEventListener('keydown', (e) => {
       const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side-w'), 10) || SIDE_W_DEFAULT;
       if (e.key === 'ArrowLeft') setSideWidth(cur + 30, true);
       else if (e.key === 'ArrowRight') setSideWidth(cur - 30, true);
-      else if (e.key === 'Home' || e.key === 'Enter') setSideWidth(SIDE_W_DEFAULT, true);
+      else if (e.key === 'Home' || e.key === 'Enter') setSideWidth(sideDefault(), true);
       else return;
       e.preventDefault();
     });
-    window.addEventListener('resize', () => {
-      const cur = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side-w'), 10) || SIDE_W_DEFAULT;
-      if (cur > sideMax()) setSideWidth(sideMax(), false);
-    });
+    window.addEventListener('resize', applySideWidth);
     host.appendChild(bar);
   }
 
