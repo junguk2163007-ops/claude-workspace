@@ -543,7 +543,7 @@
       const home = new Map();
       for (const x of [...list].sort((a, b) => b.file.size - a.file.size)) {
         const best = room.sort((a, b) => b.left - a.left)[0];
-        if (!best || best.left < x.file.size) throw new FullError(`'${x.file.name}'(${fmtSize(x.file.size)})을 담을 자리가 없어서 올리지 않았어요. 남은 공간: ${room.map(r => `${shortOf(r.s)} ${fmtSize(Math.max(0, r.left))}`).join(', ') || '없음'}. 무료 한도 0.2GB 앞에서 자동으로 막아요.`);
+        if (!best || best.left < x.file.size) throw new FullError(`'${x.file.name}'(${fmtSize(x.file.size)})을 담을 자리가 없어서 올리지 않았어요. 남은 공간: ${room.map(r => `${shortOf(r.s)} ${fmtSize(Math.max(0, r.left))}`).join(', ') || '없음'}. 무료 한도를 넘기 전에 자동으로 막아요.`);
         best.left -= x.file.size;
         home.set(x, best.s);
       }
