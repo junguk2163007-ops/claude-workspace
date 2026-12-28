@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 14;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 15;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -1240,21 +1240,69 @@
     $('tabs').querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  // 짧게 누르면 열리고, 꾹 누르면(마우스는 우클릭도) 지우기를 묻는다.
+  // 짧게 누르면 열린다. 꾹 누르면 탭이 들리고, 그대로 끌면 순서가 바뀌고, 안 끌고 놓으면 지우기를 묻는다(마우스 우클릭도).
   function tabButton(t) {
-    let timer = 0, held = false, x = 0, y = 0;
-    const stop = () => { clearTimeout(timer); timer = 0; };
-    const ask = () => {
-      stop();
-      if (held) return;
-      held = true;
-      sheet(`'${t.name}' 탭을 지울까요? (${new URL(t.url).host})`, [['삭제', () => removeTab(t), true]]);
+    let held = false, end = null;   // end: 누르고 있는 동안만 있다
+    const ask = () => sheet(`'${t.name}' 탭을 지울까요? (${new URL(t.url).host})`, [['삭제', () => removeTab(t), true]]);
+    const b = h('button', { class: current === t.id ? 'tab on' : 'tab', 'data-id': t.id, title: '꾹 눌러 끌면 순서 변경, 그대로 놓거나 우클릭하면 삭제' }, t.name + (newWindow(t) ? ' ↗' : ''));
+    b.onpointerdown = e => {
+      end?.();
+      held = false;
+      if (e.button !== 0 || e.ctrlKey) return;
+      const nav = $('tabs'), x = e.clientX, y = e.clientY;
+      let armed = false, dragged = false, at = x, from = x, grab = 0, edge = 0;
+      const middle = el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+      // 이웃의 가운데를 넘으면 그 이웃을 반대편으로 옮긴다. 잡은 탭은 문서에서 빼지 않아야 터치가 끊기지 않는다.
+      const place = () => {
+        b.style.transform = '';
+        let n;
+        while ((n = b.previousElementSibling)?.classList.contains('tab') && at < middle(n)) nav.insertBefore(n, b.nextSibling);
+        while ((n = b.nextElementSibling)?.classList.contains('tab') && at > middle(n)) nav.insertBefore(n, b);
+        b.style.transform = `translateX(${at - grab - b.getBoundingClientRect().left}px)`;
+      };
+      const move = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        at = ev.clientX;
+        if (!armed) { if (Math.hypot(at - x, ev.clientY - y) > 10) finish(); return; }
+        if (Math.abs(at - from) > 8) dragged = true;
+        if (dragged) place();
+      };
+      const up = ev => { if (ev.pointerId === e.pointerId) finish(ev.type === 'pointerup'); };
+      const finish = released => {
+        clearTimeout(timer);
+        clearInterval(edge);
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', up);
+        removeEventListener('pointercancel', up);
+        end = null;
+        if (!armed) return;
+        b.classList.remove('lift');
+        b.style.transform = '';
+        if (dragged) released ? keepOrder() : renderTabs();
+        else if (released) setTimeout(ask, 30);   // 손을 뗄 때 따라오는 클릭이 창에 닿지 않게 조금 뒤에 연다.
+      };
+      const timer = setTimeout(() => {
+        armed = held = true;
+        from = at;
+        grab = at - b.getBoundingClientRect().left;
+        b.classList.add('lift');
+        // 탭이 많아 넘칠 때는 끝에 대고 있으면 목록이 따라 움직인다.
+        edge = setInterval(() => {
+          const r = nav.getBoundingClientRect(), step = at < r.left + 28 ? -8 : at > r.right - 28 ? 8 : 0;
+          if (dragged && step) { nav.scrollLeft += step; place(); }
+        }, 30);
+      }, 600);
+      end = finish;
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
     };
-    const b = h('button', { class: current === t.id ? 'on' : '', title: '꾹 누르거나 우클릭하면 삭제' }, t.name + (newWindow(t) ? ' ↗' : ''));
-    b.onpointerdown = e => { stop(); held = false; if (e.button !== 0) return; x = e.clientX; y = e.clientY; timer = setTimeout(ask, 600); };
-    b.onpointermove = e => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); };
-    b.onpointerup = b.onpointercancel = b.onpointerleave = stop;
-    b.oncontextmenu = e => { e.preventDefault(); ask(); };
+    // 들린 탭을 끄는 동안에는 탭 줄이 따라 스크롤되지 않게 한다.
+    b.addEventListener('touchmove', e => { if (b.classList.contains('lift')) e.preventDefault(); }, { passive: false });
+    b.oncontextmenu = e => {
+      e.preventDefault();
+      if (!end && !held) ask();   // 터치로 꾹 누를 때 나는 것은 무시하고 손을 뗄 때 처리한다.
+    };
     // 꾹 누른 뒤에 따라오는 클릭으로는 사이트를 열지 않는다(키보드는 detail 0).
     b.onclick = e => {
       const skip = held && e.detail > 0;
@@ -1264,6 +1312,11 @@
       show(t.id);
     };
     return b;
+  }
+
+  function keepOrder() {
+    tabs = [...$('tabs').querySelectorAll('.tab')].map(el => tabs.find(t => t.id === el.dataset.id)).filter(Boolean);
+    saveTabs();
   }
 
   function removeTab(t) {
@@ -1418,6 +1471,13 @@
     $('site-open').onclick = () => openOutside(tab());
     $('site-open2').onclick = () => openOutside(tab());
     $('site-edit').onclick = () => editTab(tab());
+    $('site-always').onclick = () => {
+      const t = { ...tab(), external: true };
+      tabs = tabs.map(x => x.id === t.id ? t : x);
+      saveTabs();
+      openOutside(t);
+      show(t.id);
+    };
     $('site-tr').onclick = () => {
       const t = tab();
       t.translate = !t.translate;

@@ -68,9 +68,9 @@
     <button id="site-edit">수정</button>
   </div>
   <p id="site-tr-note" hidden></p>
+  <p id="site-hint"><span>화면이 비어 있으면 그 사이트가 앱 안에 띄우는 걸 막은 거예요</span><button id="site-always" class="primary">이 탭은 항상 새 창으로</button></p>
   <div id="site-note" class="note"><p id="site-note-text">이 탭은 새 창으로 열어요</p><button id="site-open2" class="primary">열기</button></div>
   <div id="frames"></div>
-  <p id="site-hint">화면이 비어 있으면 그 사이트가 앱 안에 띄우는 걸 막은 거예요. '새 창에서 열기'를 쓰거나 '수정'에서 항상 새 창으로 바꾸세요</p>
 </main>
 
 <div id="viewer" hidden>
@@ -144,6 +144,8 @@
 
 <dialog id="sheet"></dialog>
 
+<dialog id="cover" aria-label="가려진 화면"><p>눌러서 다시 보기</p></dialog>
+
 <dialog id="settings">
   <h2>클라우드 연결 (Cloudflare R2)</h2>
   <div class="pair">
@@ -178,6 +180,7 @@
     </ol>
     <p class="hint">연결하면 넣는 파일이 자동으로 올라가요. 무료분은 보관 10GB까지예요(계정의 모든 버킷 합산). 넘으면 결제되기 때문에 Kura는 이 버킷에 9.5GB까지만 올려요</p>
   </details>
+  <label class="hide-row">한동안 안 누르면 화면 가리기 <select id="s-hide"><option value="0">끔</option><option value="3">3분</option><option value="5">5분</option><option value="7">7분</option><option value="10">10분</option></select></label>
   <p id="s-ver" class="hint"></p>
   <div class="buttons"><button type="button" id="s-close">닫기</button></div>
 </dialog>
@@ -231,5 +234,6 @@
 <script src="vendor/qrcode.js"></script>
 <script src="js/pair.js"></script>
 <script src="js/app.js"></script>
+<script src="js/idle.js"></script>
 </body>
 </html>
