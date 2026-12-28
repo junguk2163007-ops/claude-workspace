@@ -28,7 +28,7 @@
     <p>여러 무료 저장소를 한 상자에 모아 쓰는 내 파일함. 회사마다 하나씩 붙여요.</p>
     <ul>
       <li><b>한 화면에 모아 보기</b><span>B2 · R2 · Tigris · Filebase를 하나처럼</span></li>
-      <li><b>추가 요금 자동 차단</b><span>무료 용량이 차기 전에 업로드를 막아요 (R2는 9.5GB)</span></li>
+      <li><b>추가 요금 자동 차단</b><span>무료 용량이 차기 전에 업로드를 막아요 (10GB짜리는 9.5GB까지)</span></li>
       <li><b>PC와 아이폰</b><span>끌어다 놓기, 홈 화면 앱, QR 연결</span></li>
     </ul>
   </div>
@@ -41,7 +41,7 @@
   <button type="button" id="code-go" class="primary">연결</button>
   <p id="connect-msg" role="status"></p>
   <details>
-    <summary>Backblaze B2 붙이기 (무료 10GB)</summary>
+    <summary>Backblaze B2 붙이기 (무료 10GB, 9.5GB까지 씀)</summary>
     <ol>
       <li><a href="https://www.backblaze.com/sign-up/cloud-storage-v2" target="_blank" rel="noopener">Backblaze B2 가입</a> (카드 없이 가능)</li>
       <li>왼쪽 메뉴 <b>Application Keys</b> → <b>Generate New Master Application Key</b></li>
@@ -53,7 +53,7 @@
     <p class="hint">명령은 비공개 버킷 하나, 이 사이트 접속 허용, 그 버킷만 쓰는 키를 만들어요. Master Key는 Backblaze에만 보내고 저장하지 않아요. <a href="setup-b2.ps1" target="_blank">명령 내용 보기</a></p>
   </details>
   <details>
-    <summary>Cloudflare R2 붙이기 (무료 10GB)</summary>
+    <summary>Cloudflare R2 붙이기 (무료 10GB, 9.5GB까지 씀)</summary>
     <ol>
       <li>Cloudflare 대시보드 <b>R2</b> → 버킷 만들기</li>
       <li>그 버킷의 <b>Settings</b> → <b>CORS Policy</b> → <b>JSON</b> 칸에 아래 내용을 붙여넣고 저장</li>
@@ -70,7 +70,7 @@
       <input name="bucket" placeholder="버킷 이름" autocomplete="off">
       <input name="keyId" placeholder="Access Key ID (keyID)" autocomplete="off">
       <input name="appKey" type="password" placeholder="Secret Access Key (applicationKey)" autocomplete="off">
-      <input name="limitGB" type="number" min="0.3" step="0.1" placeholder="한도 GB (비우면 무료 용량, 더 크게는 안 돼요)">
+      <input name="limitGB" type="number" min="0.3" step="0.1" placeholder="한도 GB (비우면 최대치, 더 크게는 안 돼요)">
       <button class="primary">연결</button>
     </form>
     <p class="hint">Tigris·Filebase(각 무료 5GB)는 연결 전에 한 번, 칸을 채운 채 아래 명령을 복사해 PowerShell에서 실행해 주세요.</p>
@@ -172,6 +172,7 @@
     <button type="button" id="pv-next" title="다음">›</button>
     <button type="button" id="pv-share">공유</button>
     <button type="button" id="pv-down">내려받기</button>
+    <button type="button" id="pv-full" title="전체화면">전체화면</button>
     <button type="button" id="pv-close" title="닫기">✕</button>
   </div>
   <div id="pv-body"></div>

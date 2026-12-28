@@ -1,5 +1,5 @@
 (() => {
-  const RESERVE = 200e6;     // 올리기는 한도보다 0.2GB 앞에서 멈춘다 (10GB면 9.8GB)
+  const RESERVE = 200e6;     // 올리기는 한도보다 0.2GB 앞에서 멈춘다 (5GB면 4.8GB). 10GB 저장소는 한도 자체가 9.5GB라 여유를 더 두지 않는다.
   const HARD = 20e6;         // 옮기기처럼 잠깐 두 벌이 되는 작업도 여기는 넘지 않는다
   const MAXFILE = 4.9e9;
   const CACHE = 'poolbox:list';
@@ -162,7 +162,7 @@
   }
 
   const gb = n => fmtSize(n).replace(/(\.\d*?)0+(?=[A-Z])/, '$1').replace(/\.(?=[A-Z])/, '');
-  const capOf = s => Math.min(s.limit - RESERVE, S3.info(s).stop || Infinity);
+  const capOf = s => s.limit - (S3.info(s).reserve ?? RESERVE);
   function renderUsage() {
     const list = S3.stores;
     const meter = (label, n, limit, cap, note) => {
@@ -416,7 +416,7 @@
   }
   // 저장소 안 복사는 원본을 지우기 전까지 두 벌이 된다. 그 순간에도 한도를 넘지 않게 한다.
   const sizeOf = p => byKey.get(p.s + '\n' + p.key)?.cur?.size || 0;
-  const copyRoom = id => { const s = store(id); return s ? Math.min(s.limit - HARD, S3.info(s).stop || Infinity) - (used[id] || 0) : 0; };
+  const copyRoom = id => { const s = store(id); return s ? s.limit - (S3.info(s).reserve === 0 ? 0 : HARD) - (used[id] || 0) : 0; };
   const canCopy = list => list.every(p => sizeOf(p) <= copyRoom(p.s));
   async function relocate(pairs, label) {
     if (!canCopy(pairs)) throw new FullError('공간이 모자라서 멈췄어요. 옮기는 동안 파일이 잠깐 두 벌이 되는데 그만큼 자리가 없어요. 휴지통을 비우거나 파일을 지워 주세요');
@@ -654,7 +654,9 @@
   // ---------- 미리보기 ----------
   const isMedia = it => ['image', 'video'].includes(kindOf(it.name));
   const Preview = (() => {
-    let item = null, turn = 0, full = false;
+    let item = null, turn = 0;
+    // 영상은 앱을 새로 켤 때마다 음소거로 시작한다. 소리를 켠 선택은 기기에 저장하지 않는다.
+    let muted = true;
     const box = () => $('pv-body'), dlg = $('preview'), stage = $('pv-stage');
     // 누르는 순간 바로 재생되게 사진·영상 주소는 미리 서명해 둔다.
     const ready = new Map(), keyOf = it => it.id + '|' + it.time;
@@ -669,10 +671,11 @@
     const say = text => box().replaceChildren(el('p', { textContent: text }));
     function media(it, src) {
       const video = kindOf(it.name) === 'video';
-      // 아이폰은 playsInline을 끄면 영상이 기본 전체화면 재생기로 열린다.
+      // playsInline: 아이폰에서 재생하자마자 전체화면으로 넘어가지 않고 이 화면 안에서 재생한다.
       // 작은 썸네일을 늘려 보여 주지 않고, 원본의 첫 장면을 그대로 띄운다(#t는 아이폰이 첫 장면을 그리게 한다).
-      const node = video ? el('video', { src: src + '#t=0.001', preload: 'auto', controls: true, autoplay: true, playsInline: !!stage.requestFullscreen }) : el('img', { src, alt: it.name });
+      const node = video ? el('video', { src: src + '#t=0.001', preload: 'auto', controls: true, autoplay: true, muted, playsInline: true }) : el('img', { src, alt: it.name });
       const size = (w, h) => { if (item === it && w) $('pv-res').textContent = `${w}×${h} · ${fmtSize(it.size)}`; };
+      if (video) node.onvolumechange = () => { muted = node.muted; };
       if (video) node.onloadedmetadata = () => size(node.videoWidth, node.videoHeight);
       else node.onload = () => size(node.naturalWidth, node.naturalHeight);
       node.onerror = () => say('이 기기에서는 열 수 없는 형식이에요. 내려받아서 열어 주세요');
@@ -686,8 +689,8 @@
       const mine = ++turn, kind = kindOf(it.name), big = isMedia(it);
       if (!dlg.open) { dlg.showModal(); history.pushState({ pv: 1 }, ''); }
       dlg.classList.toggle('media', big); dlg.classList.remove('bare');
-      // 전체화면은 누른 직후에만 허락되니 기다리기 전에 청한다. 이 기능이 없는 아이폰은 화면을 꽉 채운다.
-      if (big && !document.fullscreenElement) stage.requestFullscreen?.().catch(() => {});
+      if (!big) dlg.classList.remove('full');
+      $('pv-full').hidden = !big; fullLabel();
       $('pv-name').textContent = it.name; $('pv-res').textContent = '';
       $('pv-share').hidden = !navigator.canShare || it.size > 300e6;
       $('pv-share').textContent = '공유';
@@ -699,7 +702,7 @@
         const src = await sign(it);
         if (mine !== turn) return;
         if (big) return media(it, src);
-        if (kind === 'audio') node = el('audio', { src, controls: true, autoplay: true });
+        if (kind === 'audio') node = el('audio', { src, controls: true }); // 갑자기 소리가 나지 않게 재생은 직접 누른다
         else if (kind === 'pdf') node = el('div', { className: 'pdf' }, el('a', { href: src, target: '_blank', rel: 'noopener', textContent: '새 창에서 열기' }), el('iframe', { src, title: it.name }));
         else if (kind === 'text' && it.size <= 1e6) node = el('pre', { textContent: await (await S3.get(need(it.s), it.key)).text() });
         else node = el('p', { textContent: `이 형식은 미리보기가 안 돼요 (${fmtSize(it.size)}). 내려받아서 열어 주세요` });
@@ -719,28 +722,49 @@
         b.onclick = () => navigator.share({ files: [file] }).catch(() => {});
       } catch (e) { b.textContent = '공유'; b.onclick = () => prepare(it); toast(e.message); }
     }
+    // 전체화면은 이 단추를 눌렀을 때만. 처음에는 큰 창으로 연다.
+    const fullLabel = () => { $('pv-full').textContent = document.fullscreenElement || dlg.classList.contains('full') ? '작게' : '전체화면'; };
+    $('pv-full').onclick = () => {
+      const v = box().querySelector('video');
+      if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+      if (stage.requestFullscreen) return stage.requestFullscreen().catch(() => {});
+      // 아이폰: 영상은 기본 재생기로, 사진은 화면에 꽉 채운다.
+      if (v?.webkitEnterFullscreen) { try { return v.webkitEnterFullscreen(); } catch (_) {} }
+      dlg.classList.toggle('full'); fullLabel();
+    };
     function step(d) {
       const list = siblings(), i = list.findIndex(x => x.id === item?.id);
       if (i >= 0 && list.length > 1) open(list[(i + d + list.length) % list.length]);
     }
     $('pv-close').onclick = () => dlg.close();
     dlg.addEventListener('close', () => {
-      turn++; box().replaceChildren(); full = false;
+      turn++; box().replaceChildren(); dlg.classList.remove('full', 'bare');
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       if (history.state?.pv) history.back();
     });
     // 브라우저 뒤로 가기는 앱을 벗어나지 않고 미리보기만 닫는다.
     addEventListener('popstate', () => { if (dlg.open) dlg.close(); });
-    // Esc로 전체화면을 빠져나오면 미리보기도 함께 닫는다.
+    // 전체화면에서 빠져나오면 큰 창으로 돌아온다.
     document.addEventListener('fullscreenchange', () => {
-      if (document.fullscreenElement === stage) { full = true; if (!dlg.open) document.exitFullscreen().catch(() => {}); }
-      else if (!document.fullscreenElement && full) { full = false; if (dlg.open) dlg.close(); }
+      if (document.fullscreenElement === stage && !dlg.open) document.exitFullscreen().catch(() => {});
+      fullLabel();
     });
+    // 큰 창 바깥의 어두운 곳을 누르면 닫는다.
+    let outside = false;
+    dlg.addEventListener('pointerdown', e => { outside = e.target === dlg; });
+    dlg.addEventListener('click', e => { if (outside && e.target === dlg) dlg.close(); });
     box().addEventListener('click', e => { if (e.target.tagName === 'IMG') dlg.classList.toggle('bare'); });
     $('pv-prev').onclick = () => step(-1);
     $('pv-next').onclick = () => step(1);
     $('pv-down').onclick = () => download([item]);
     dlg.addEventListener('keydown', e => { if (e.target.tagName === 'VIDEO') return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+    // 휴대폰에서 앱을 벗어났다 돌아오면 새로 켠 것처럼 다시 음소거한다.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden' || !matchMedia('(pointer: coarse)').matches) return;
+      muted = true;
+      const v = box().querySelector('video');
+      if (v) v.muted = true;
+    });
     return { open, sign };
   })();
 

@@ -185,9 +185,21 @@ dialog p { margin:6px 0; }
 #pv-body { flex:1; min-height:0; overflow:auto; display:flex; align-items:center; justify-content:center; padding:12px; background:var(--side); }
 #pv-body img, #pv-body video { max-width:100%; max-height:100%; }
 #preview.media #pv-stage, #preview.media #pv-body { background:#000; color:#fff; }
-#preview.media .pv-head { position:absolute; z-index:1; top:0; left:0; right:0; border:0; padding-bottom:22px; padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); background:linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); }
+/* 사진·영상은 큰 창으로 연다. 전체화면은 단추를 눌렀을 때만. */
+#preview.media { width:min(1400px, 92vw); height:90dvh; margin:auto; border-radius:14px; overflow:hidden; }
+#preview.media::backdrop { background:rgba(5,10,20,.72); }
+#preview.media.full { width:100vw; height:100dvh; margin:0; border-radius:0; }
+#preview.media .pv-head { border:0; padding-top:8px; }
+#preview.media.full .pv-head { padding-top:calc(8px + env(safe-area-inset-top)); }
+#preview.media.full .pv-head { position:absolute; z-index:1; top:0; left:0; right:0; border:0; padding-bottom:22px; padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); background:linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); }
+#preview.media #pv-stage:fullscreen .pv-head { position:absolute; z-index:1; top:0; left:0; right:0; border:0; padding-bottom:22px; padding-left:calc(12px + env(safe-area-inset-left)); padding-right:calc(12px + env(safe-area-inset-right)); background:linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0)); }
 #preview.media .pv-head button { background:rgba(255,255,255,.18); border-color:transparent; color:#fff; }
 #preview.media.bare .pv-head { display:none; }
+@media (max-width:720px) {
+  #preview.media:not(.full) { width:100vw; height:88dvh; margin:auto 0 0; border-radius:18px 18px 0 0; }
+  #preview.media .pv-head { flex-wrap:wrap; justify-content:flex-end; }
+  #preview.media .pv-title { flex-basis:100%; }
+}
 #preview.media #pv-body { padding:0; overflow:hidden; }
 #preview.media #pv-body img, #preview.media #pv-body video { width:100%; height:100%; object-fit:contain; }
 #pv-body pre { align-self:flex-start; width:100%; max-width:900px; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--card); padding:20px; border-radius:8px; }

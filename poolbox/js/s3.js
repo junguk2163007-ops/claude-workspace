@@ -3,13 +3,13 @@ const S3 = (() => {
   const KEY = 'poolbox:stores';
   const TAG = 'PB1:';
   const enc = new TextEncoder();
-  // limit: 무료 보관 한도. stop: 올리기·복사를 반드시 막는 선. virtual: 버킷 이름이 주소 앞에 붙는 방식.
+  // limit: 이 앱에서 쓰는 최대 공간. reserve: 그 앞에서 올리기를 멈출 여유(없으면 0.2GB). virtual: 버킷 이름이 주소 앞에 붙는 방식.
   const PROVIDERS = {
-    b2: { name: 'Backblaze B2', short: 'B2', re: /^s3\.([a-z0-9-]+)\.backblazeb2\.com$/, region: m => m[1], limit: 10e9, versioned: true },
-    r2: { name: 'Cloudflare R2', short: 'R2', re: /^[0-9a-f]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com$/, region: () => 'auto', limit: 10e9, stop: 9.5e9 },  // 결제가 절대 나오면 안 된다. 동시 올리기·올림 계산에 대비해 9.5GB에서 막는다.
+    b2: { name: 'Backblaze B2', short: 'B2', re: /^s3\.([a-z0-9-]+)\.backblazeb2\.com$/, region: m => m[1], limit: 9.5e9, reserve: 0, versioned: true },
+    r2: { name: 'Cloudflare R2', short: 'R2', re: /^[0-9a-f]{32}(\.eu|\.fedramp)?\.r2\.cloudflarestorage\.com$/, region: () => 'auto', limit: 9.5e9, reserve: 0 },  // 결제가 절대 나오면 안 된다. 무료 10GB 중 9.5GB까지만 쓴다.
     tigris: { name: 'Tigris', short: 'Tigris', re: /^(t3\.storage\.dev|fly\.storage\.tigris\.dev)$/, region: () => 'auto', limit: 5e9, virtual: true },
     filebase: { name: 'Filebase', short: 'Filebase', re: /^s3\.filebase\.(io|com)$/, region: () => 'us-east-1', limit: 5e9 },
-    local: { name: '시험 저장소 1', short: '시험1', re: /^127\.0\.0\.1$/, region: () => 'us-east-1', limit: 10e9, versioned: true },
+    local: { name: '시험 저장소 1', short: '시험1', re: /^127\.0\.0\.1$/, region: () => 'us-east-1', limit: 9.5e9, reserve: 0, versioned: true },
     local2: { name: '시험 저장소 2', short: '시험2', re: /^localhost$/, region: () => 'us-east-1', limit: 5e9 }
   };
 
