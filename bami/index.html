@@ -28,10 +28,11 @@
     padding:calc(var(--top) + 12px) 12px 26px 14px; background:linear-gradient(rgba(0,0,0,.82), rgba(0,0,0,.55) 60%, transparent); pointer-events:none; }
   header > * { pointer-events:auto; }
   .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand > div { min-width:0; }
   #cover { width:40px; height:40px; border-radius:50%; object-fit:cover; flex:none; }
   h1 { font-size:28px; letter-spacing:-.5px; line-height:1.15; white-space:nowrap; }
   h1 span { color:var(--accent); }
-  #count { font-size:13px; font-weight:600; color:#e5e5ea; margin-top:2px; }
+  #count { font-size:13px; font-weight:600; color:#e5e5ea; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .head-buttons { display:flex; gap:8px; flex:none; }
   #list { padding:calc(var(--top) + 76px) 0 calc(var(--bottom) + 92px); touch-action:pan-y; }
   #grid { display:grid; grid-template-columns:repeat(var(--cols,3),1fr); gap:2px; max-width:1200px; margin:0 auto; }
@@ -381,8 +382,9 @@
     var x = new Date(a), y = new Date(b);
     var sameYear = x.getFullYear() === y.getFullYear();
     var sameMonth = sameYear && x.getMonth() === y.getMonth();
-    if (sameMonth && x.getDate() === y.getDate()) return day(x, true, true);
-    return day(x, true, true) + '–' + day(y, !sameYear, !sameMonth);
+    var year = !(sameYear && x.getFullYear() === new Date().getFullYear());
+    if (sameMonth && x.getDate() === y.getDate()) return day(x, year, true);
+    return day(x, year, true) + '–' + day(y, !sameYear, !sameMonth);
   }
 
   // ---- 작은 사진: 화면에 보이는 것만 24장씩 모아서 ----
