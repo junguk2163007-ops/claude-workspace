@@ -14,7 +14,7 @@ html,body{margin:0;min-height:100%;background:#0b0d10;color:#f3f6ee;font:400 16p
 main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
 img{width:120px;height:120px;border-radius:27px;border:1px solid #252b2a}
 h1{margin:0;font-size:32px}
-a{display:block;min-width:220px;padding:14px 24px;border-radius:999px;background:#c6f751;color:#0e1112;font-weight:700;text-decoration:none}
+a{display:block;min-width:260px;padding:22px 24px;font-size:20px;border-radius:999px;background:#c6f751;color:#0e1112;font-weight:700;text-decoration:none}
 ol{margin:0;padding:0 0 0 20px;text-align:left;color:#9aa49b}
 [hidden]{display:none}
 </style>
@@ -31,12 +31,11 @@ ol{margin:0;padding:0 0 0 20px;text-align:left;color:#9aa49b}
 </ol>
 </main>
 <script>
-/* 주소 끝이 #add 이면 홈 화면에 추가하는 안내를 보여 주고, 아니면 바로 Vee 로 넘어간다 */
+/* 자동 이동은 하지 않는다: 버튼을 직접 눌러야 iOS 가 Claude 앱으로 연다.
+   주소 끝이 #add 면 홈 화면에 추가하는 안내도 보여 준다. */
 if(location.hash==='#add'){
   document.getElementById('how').hidden=false;
   history.replaceState(null,'',location.pathname);
-}else{
-  location.replace(document.getElementById('go').href);
 }
 </script>
 </body>
