@@ -24,12 +24,17 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--door); outl
 .hero { display: flex; align-items: baseline; gap: 10px; line-height: .95; }
 .big { font-family: var(--font-num); font-weight: 700; font-size: clamp(104px, 34vw, 156px); font-variant-numeric: tabular-nums; }
 .unit { font-size: 30px; font-weight: 700; color: var(--dim); }
-.subway .big { color: var(--signal); }
+.hero-card .big { color: var(--signal); }
 .line { margin-top: 10px; font-size: 18px; }
-.sub { margin-top: 6px; font-size: 15px; color: var(--dim); }
+.sub { margin-top: 6px; font-size: 14px; color: var(--dim); }
+.arrive { margin-top: 10px; font-size: 20px; font-weight: 800; color: var(--go); }
 .error { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-fg); font-size: 14px; overflow-wrap: anywhere; }
-.door-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.door { font-family: var(--font-num); font-size: 64px; font-weight: 700; color: var(--door); }
+.chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; color: var(--dim); }
+.chip { font: 700 14px var(--font-text); padding: 8px 12px; border-radius: 99px; border: 1px solid var(--rule); background: transparent; color: var(--dim); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--door); border-color: var(--door); color: var(--bg); }
+.card.done { opacity: .4; }
+.door-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.door { font: 700 34px var(--font-num); color: var(--door); }
 .small-btn { font: 700 14px var(--font-text); padding: 8px 14px; border-radius: 10px; border: 1px solid var(--rule); background: transparent; color: var(--fg); cursor: pointer; }
 .row { display: grid; grid-template-columns: minmax(78px, auto) 1fr auto; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--rule); }
 .row:first-child { border-top: 0; }
@@ -53,45 +58,17 @@ footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(
 </head>
 <body>
 <header id="tabs" role="tablist" aria-label="경로 선택"></header>
+<div class="chips" id="chips" aria-label="지금 있는 곳"></div>
 
 <main>
-  <section class="card subway">
-    <h2 id="subwayTitle">지하철</h2>
-    <div class="hero"><span id="subMin" class="big">–</span><span class="unit" id="subUnit"></span></div>
-    <div class="line" id="subSub">불러오는 중…</div>
-    <div class="sub" id="subLater"></div>
-    <div class="error" id="subError" hidden></div>
+  <section class="card hero-card">
+    <h2 id="heroTitle">환승판</h2>
+    <div class="hero"><span id="heroMin" class="big">–</span><span class="unit" id="heroUnit"></span></div>
+    <div class="line" id="heroSub">불러오는 중…</div>
+    <div class="arrive" id="arrive"></div>
+    <div class="error" id="mainError" hidden></div>
   </section>
-
-  <section class="card">
-    <h2 id="doorTitle">내릴 문</h2>
-    <div class="door-row">
-      <span class="door" id="door">–</span>
-      <button class="small-btn" id="doorEdit" type="button">문 번호 입력</button>
-    </div>
-    <form class="form" id="doorForm" hidden>
-      <input type="text" id="doorInput" placeholder="예: 3-2" aria-label="칸-문 번호" maxlength="12">
-      <button class="small-btn" type="submit">저장</button>
-    </form>
-  </section>
-
-  <section class="card">
-    <h2 id="nextTitle">환승</h2>
-    <div class="sub" id="nextPlan"></div>
-    <div id="nextList"></div>
-    <div class="error" id="nextError" hidden></div>
-    <div id="stopBox" hidden>
-      <button class="small-btn" id="stopEdit" type="button">정류장 고르기</button>
-      <form id="stopForm" hidden>
-        <div class="form">
-          <input type="text" id="stopKeyword" aria-label="정류장 이름">
-          <button class="small-btn" type="button" id="stopSearch">찾기</button>
-        </div>
-        <div id="stopList"></div>
-        <button class="small-btn" type="submit">선택 저장</button>
-      </form>
-    </div>
-  </section>
+  <div id="legs"></div>
 </main>
 
 <footer>
@@ -105,6 +82,8 @@ let routeId = '';
 try { routeId = localStorage.getItem('route') || ''; } catch (e) {}
 if (!routeId) routeId = new Date().getHours() < 12 ? 'work' : 'home';
 let board = null, receivedAt = 0, seq = 0, lastTouch = Date.now();
+let from = 0;          // 지금 있는 구간
+let editing = '';      // 입력창이 열린 구간. 열려 있으면 목록을 다시 그리지 않는다
 
 function server(name, ...args) {
   return new Promise((resolve, reject) => {
@@ -115,8 +94,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const elapsed = () => Math.round((Date.now() - receivedAt) / 1000);
 const left = (sec) => Math.max(0, sec - elapsed());
 const mins = (sec) => Math.ceil(sec / 60);
-function showError(id, text) { $(id).hidden = !text; $(id).textContent = text || ''; }
-function clock(ms) { return new Date(ms).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }); }
+const clock = (sec) => new Date(Date.now() + sec * 1000).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+function showError(text) { $('mainError').hidden = !text; $('mainError').textContent = text || ''; }
 
 async function load() {
   const mine = ++seq;
@@ -124,139 +103,155 @@ async function load() {
   try {
     const next = await server('getBoard', routeId);
     if (mine !== seq) return;
-    const changed = !board || board.route.id !== next.route.id;
-    board = next; receivedAt = Date.now(); routeId = board.route.id;
-    if (changed) { $('doorForm').hidden = true; $('stopForm').hidden = true; $('stopList').innerHTML = ''; }
-    renderStatic(); tick();
+    if (board && board.id !== next.id) { from = 0; editing = ''; }
+    board = next; receivedAt = Date.now(); routeId = board.id;
+    showError('');
+    render();
   } catch (e) {
-    if (mine === seq) showError('subError', '불러오지 못했습니다: ' + e.message);
+    if (mine === seq) showError('불러오지 못했습니다: ' + e.message);
   } finally {
     if (mine === seq) $('refresh').disabled = false;
   }
 }
 
-function renderStatic() {
-  const r = board.route;
+// 구간을 차례로 이어서 각 구간에서 탈 차와 최종 도착 시각을 계산한다
+function plan() {
+  let t = 0, unsure = false;
+  const steps = board.legs.map((leg, i) => {
+    const alive = leg.arrivals.filter((a) => a.etaSec === null || elapsed() <= a.etaSec + 30);
+    if (i < from) return { leg, alive, pick: null, ready: null, done: true };
+    // 중간 구간에서 시작하면 이미 타는 곳에 있다
+    const ready = i === from && from > 0 ? 0 : t + leg.walkBefore * 60;
+    const pick = alive.find((a) => a.etaSec !== null && left(a.etaSec) >= ready - 30) || null;
+    if (!pick) unsure = true;
+    t = (pick ? left(pick.etaSec) : ready) + leg.rideMinutes * 60;
+    return { leg, alive, pick, ready, done: false };
+  });
+  return { steps, end: t + board.walkAfter * 60, unsure };
+}
+
+function legHtml(step, i) {
+  const { leg, alive, pick, ready, done } = step;
+  const start = Math.max(0, (pick ? alive.indexOf(pick) : 0) - 1);
+  let rows = done ? '' : alive.slice(start, start + 3).map((a) => {
+    const isPick = a === pick;
+    const miss = a.etaSec !== null && left(a.etaSec) < ready - 30;
+    return '<div class="row ' + (isPick ? 'pick' : miss ? 'miss' : '') + '"><span class="no">' + esc(a.name) + '</span>' +
+      '<span class="st">' + (isPick ? '<span class="pick-note">이거 탄다</span>' : '') + esc(a.detail) + '</span>' +
+      '<span class="min">' + (a.etaSec === null ? '' : (a.estimated ? '~' : '') + mins(left(a.etaSec)) + '<small>분</small>') + '</span></div>';
+  }).join('');
+  if (!done && !rows && !leg.error) {
+    rows = '<div class="sub">' + (leg.type === 'bus' && !leg.stops.length
+      ? '정류장을 먼저 골라 주세요.' : '지금 잡히는 차가 없습니다.') + '</div>';
+  } else if (!done && !pick && alive.length) {
+    rows += '<div class="sub">도착할 때 탈 차의 시각은 아직 모릅니다.</div>';
+  }
+  return '<section class="card ' + (done ? 'done' : '') + '"><h2>' + esc(leg.title) + '</h2>' +
+    (done ? '' : '<div class="sub">' + esc(leg.source) + '</div>') + rows +
+    (leg.error ? '<div class="error">' + esc(leg.error) + '</div>' : '') +
+    (leg.type === 'bus' ? busEditor(leg) : doorEditor(leg)) + '</section>';
+}
+
+function doorEditor(leg) {
+  return '<div class="door-row"><span>🚪 ' + esc(leg.goal) + ' 내릴 문 <span class="door">' + esc(leg.door || '–') + '</span></span>' +
+    '<button class="small-btn" type="button" data-edit="' + leg.key + '">입력</button></div>' +
+    (editing === leg.key ? '<form class="form" data-door="' + leg.key + '"><input type="text" name="door" maxlength="12" placeholder="예: 3-2" aria-label="칸-문 번호" value="' + esc(leg.door) + '"><button class="small-btn" type="submit">저장</button></form>' : '');
+}
+function busEditor(leg) {
+  return '<div class="door-row"><span class="sub">' + (leg.buses ? '타는 버스 ' + esc(leg.buses) : '모든 버스 표시') + '</span>' +
+    '<button class="small-btn" type="button" data-edit="' + leg.key + '">정류장·버스</button></div>' +
+    (editing === leg.key ? '<form data-bus="' + leg.key + '"><div class="form"><input type="text" name="keyword" aria-label="정류장 이름" placeholder="정류장 이름" value="' + esc(leg.keyword) + '"><button class="small-btn" type="button" data-search="' + leg.key + '">찾기</button></div>' +
+      '<div data-list="' + leg.key + '">' + stopChecks(leg.stops, leg.stops) + '</div>' +
+      '<div class="form"><input type="text" name="buses" aria-label="탈 버스 번호" placeholder="탈 버스 번호 (비우면 전부)" value="' + esc(leg.buses) + '"><button class="small-btn" type="submit">저장</button></div></form>' : '');
+}
+function stopChecks(list, chosen) {
+  return list.map((s) => '<label class="stop"><input type="checkbox" data-stop="' + esc(JSON.stringify(s)) + '"' +
+    (chosen.some((c) => c.id === s.id) ? ' checked' : '') + '> ' + esc(s.name) + ' ' + esc(s.no) +
+    ' <span class="sub">' + esc(s.region || '') + '</span></label>').join('');
+}
+
+function render() {
   $('tabs').innerHTML = board.routes.map((x) =>
-    '<button class="tab" type="button" role="tab" data-id="' + esc(x.id) + '" aria-selected="' + (x.id === r.id) + '">' + esc(x.label) + '</button>').join('');
-  $('subwayTitle').textContent = '🚇 ' + r.from + '역 ' + r.lineName + ' · ' + r.toward + ' 방면';
-  $('doorTitle').textContent = '🚪 ' + r.to + '역에서 내릴 문';
-  $('door').textContent = board.door || '–';
-  $('nextTitle').textContent = board.connection.type === 'bus' ? '🚌 ' + r.to + '역 버스' : '🚄 ' + r.to + '역 ' + r.after.name;
-  $('stopBox').hidden = board.connection.type !== 'bus';
-  showError('subError', board.trainError);
-  showError('nextError', board.connection.error);
+    '<button class="tab" type="button" role="tab" data-id="' + esc(x.id) + '" aria-selected="' + (x.id === board.id) + '">' + esc(x.label) + '</button>').join('');
+  $('chips').innerHTML = '지금 ' + board.legs.map((leg, i) =>
+    '<button class="chip" type="button" data-from="' + i + '" aria-pressed="' + (i === from) + '">' + esc(leg.place) + '</button>').join('');
+  tick();
 }
 
 function tick() {
   if (!board) return;
-  const r = board.route;
-  const gone = (t) => elapsed() > t.etaSec + 30;
-  const trains = board.trains.filter((t) => !gone(t));
-  const first = trains[0];
-
-  if (!first) {
-    $('subMin').textContent = '–'; $('subUnit').textContent = '';
-    $('subSub').textContent = board.trainError ? '' : '지금 잡히는 열차가 없습니다';
-    $('subLater').textContent = '';
+  const p = plan();
+  const now = p.steps[from];
+  const a = now.pick;
+  $('heroTitle').textContent = now.leg.title;
+  if (a) {
+    const s = left(a.etaSec);
+    $('heroMin').textContent = s <= 0 ? '곧' : s < 60 ? s : Math.floor(s / 60);
+    $('heroUnit').textContent = s <= 0 ? '' : s < 60 ? '초' : '분';
+    $('heroSub').textContent = (a.estimated ? '어림 · ' : '') + a.name + ' · ' + a.detail +
+      (now.ready > 0 ? ' · 여기서 ' + mins(now.ready) + '분 걸림' : '');
   } else {
-    const s = left(first.etaSec);
-    $('subMin').textContent = s <= 0 ? '곧' : s < 60 ? s : Math.floor(s / 60);
-    $('subUnit').textContent = s <= 0 ? '' : s < 60 ? '초' : '분';
-    $('subSub').textContent = (first.estimated ? '어림 · ' : '') + first.dest + '행' +
-      (first.express ? ' ' + first.express : '') + (first.last ? ' · 막차' : '') + ' · ' + first.msg;
-    $('subLater').textContent = trains.length > 1
-      ? '다음 열차  ' + trains.slice(1).map((t) => (t.estimated ? '약 ' : '') + mins(left(t.etaSec)) + '분 후').join(' · ')
-      : '';
+    $('heroMin').textContent = '–'; $('heroUnit').textContent = '';
+    $('heroSub').textContent = '탈 차의 시각을 아직 모릅니다';
   }
-
-  const ready = first ? left(first.etaSec) + (r.rideMinutes + r.walkMinutes) * 60 : null;
-  const what = board.connection.type === 'bus' ? '정류장' : '승강장';
-  $('nextPlan').textContent = first
-    ? '이 열차를 타면 ' + clock(Date.now() + (left(first.etaSec) + r.rideMinutes * 60) * 1000) + ' ' + r.to + ' 도착, ' +
-      what + '까지 ' + r.walkMinutes + '분'
-    : '';
-
-  const arrivals = board.connection.arrivals.filter((a) => !gone(a));
-  // 양방향이 섞인 목록에서는 탈 차를 고르지 않는다
-  const canPick = board.connection.type === 'bus' || !!r.after.toward;
-  const pick = ready === null || !canPick ? -1 : arrivals.findIndex((a) => left(a.etaSec) >= ready - 30);
-  const start = Math.max(0, (pick < 0 ? arrivals.length : pick) - 2);
-  let html = arrivals.slice(start, start + 5).map((a, i) => {
-    const isPick = start + i === pick;
-    const miss = canPick && ready !== null && left(a.etaSec) < ready - 30;
-    const isBus = board.connection.type === 'bus';
-    const name = isBus ? a.name : a.dest + '행';
-    const detail = isBus ? (a.stopsLeft ? a.stopsLeft + '정거장 전 · ' : '') + a.stop : (a.estimated ? '어림 · ' : '') + a.way;
-    return '<div class="row ' + (isPick ? 'pick' : miss ? 'miss' : '') + '"><span class="no">' + esc(name) + '</span>' +
-      '<span class="st">' + (isPick ? '<span class="pick-note">이거 탄다</span>' : '') + esc(detail) + '</span>' +
-      '<span class="min">' + mins(left(a.etaSec)) + '<small>분</small></span></div>';
-  }).join('');
-  if (!html && !board.connection.error) {
-    html = '<div class="sub">' + (board.connection.type === 'bus' && !board.connection.stops.length
-      ? '정류장을 먼저 골라 주세요.' : '지금 잡히는 도착 정보가 없습니다.') + '</div>';
-  } else if (canPick && ready !== null && pick < 0 && arrivals.length) {
-    html += '<div class="sub">도착할 때 탈 차는 아직 안 잡혔습니다.</div>';
-  }
-  $('nextList').innerHTML = html;
-  $('stamp').textContent = clock(receivedAt) + ' 받음 · ' + elapsed() + '초 전 · 실시간';
+  $('arrive').textContent = board.end + ' 도착 ' + clock(p.end) + (p.unsure ? ' + 대기 시간' : '');
+  if (!editing) $('legs').innerHTML = p.steps.map(legHtml).join('');
+  $('stamp').textContent = elapsed() + '초 전에 받음';
 }
 
-$('tabs').addEventListener('click', (e) => {
-  const id = e.target.dataset.id;
-  if (!id) return;
-  routeId = id;
-  try { localStorage.setItem('route', id); } catch (err) {}
-  load();
+function redraw() { $('legs').innerHTML = plan().steps.map(legHtml).join(''); }
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('button');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.id) {
+    routeId = d.id; from = 0; editing = '';
+    try { localStorage.setItem('route', d.id); } catch (err) {}
+    load();
+  } else if (d.from !== undefined) {
+    from = Number(d.from); editing = ''; render();
+  } else if (d.edit) {
+    editing = editing === d.edit ? '' : d.edit; redraw();
+  } else if (d.search) {
+    const form = el.closest('form');
+    const list = form.querySelector('[data-list]');
+    const chosen = [...list.querySelectorAll('input:checked')].map((x) => JSON.parse(x.dataset.stop));
+    list.textContent = '찾는 중…';
+    try {
+      const found = await server('searchStops', form.elements.keyword.value.trim());
+      const all = chosen.concat(found.filter((s) => !chosen.some((c) => c.id === s.id)));
+      list.innerHTML = stopChecks(all, chosen) || '검색 결과가 없습니다.';
+    } catch (err) { list.textContent = err.message; }
+  }
+});
+document.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  try {
+    if (form.dataset.door) {
+      await server('saveDoor', form.dataset.door, form.elements.door.value);
+    } else {
+      const stops = [...form.querySelectorAll('input:checked')].map((x) => JSON.parse(x.dataset.stop));
+      await server('saveStops', form.dataset.bus, stops, form.elements.buses.value);
+    }
+    editing = '';
+    load();
+  } catch (err) { showError('저장하지 못했습니다: ' + err.message); }
 });
 $('refresh').addEventListener('click', load);
-
-$('doorEdit').addEventListener('click', () => {
-  $('doorForm').hidden = !$('doorForm').hidden;
-  $('doorInput').value = board ? board.door : '';
-});
-$('doorForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!board) return;
-  await server('saveDoor', board.route.id, $('doorInput').value);
-  $('doorForm').hidden = true;
-  load();
-});
-
-async function findStops() {
-  const list = $('stopList');
-  list.textContent = '찾는 중…';
-  try {
-    const found = await server('searchStops', $('stopKeyword').value.trim());
-    const chosen = board.connection.stops;
-    const all = chosen.concat(found.filter((s) => !chosen.some((c) => c.id === s.id)));
-    list.innerHTML = all.map((s) =>
-      '<label class="stop"><input type="checkbox" data-stop="' + esc(JSON.stringify(s)) + '"' +
-      (chosen.some((c) => c.id === s.id) ? ' checked' : '') + '> ' + esc(s.name) + ' ' + esc(s.no) +
-      ' <span class="sub">' + esc(s.region || '') + '</span></label>').join('') || '검색 결과가 없습니다.';
-  } catch (e) { list.textContent = e.message; }
-}
-$('stopEdit').addEventListener('click', () => {
-  $('stopForm').hidden = !$('stopForm').hidden;
-  if (!$('stopForm').hidden && board) {
-    if (!$('stopKeyword').value) $('stopKeyword').value = board.route.to + '역';
-    findStops();
+// Enter 키가 찾기가 아니라 저장을 누르지 않게 한다
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.name === 'keyword') {
+    e.preventDefault();
+    e.target.form.querySelector('[data-search]').click();
   }
 });
-$('stopSearch').addEventListener('click', findStops);
-$('stopForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const stops = [...$('stopList').querySelectorAll('input:checked')].map((x) => JSON.parse(x.dataset.stop));
-  await server('saveStops', board.route.id, stops);
-  $('stopForm').hidden = true;
-  load();
-});
-
 document.addEventListener('pointerdown', () => { lastTouch = Date.now(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastTouch = Date.now(); load(); } });
 setInterval(tick, 1000);
 // 켜 둔 채 잊어도 하루 호출 한도를 다 쓰지 않게 10분 뒤에는 자동 갱신을 멈춘다
-setInterval(() => { if (!document.hidden && Date.now() - lastTouch < 600000) load(); }, 30000);
+setInterval(() => { if (!editing && !document.hidden && Date.now() - lastTouch < 600000) load(); }, 30000);
 load();
 </script>
 </body>

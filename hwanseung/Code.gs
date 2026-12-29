@@ -82,27 +82,89 @@ function trainEta_(row, station, now) {
   return { etaSec: Math.max(0, guess - age), estimated: true };
 }
 
-// filter: { subwayId, station, toward }  toward는 "○○방면"의 ○○ (비우면 양방향)
-function trains_(filter, now) {
+function subwayLeg_(leg, now) {
   var out = [];
-  stationArrivals_(filter.station).forEach(function (row) {
-    if (String(row.subwayId) !== String(filter.subwayId)) return;
+  stationArrivals_(leg.from).forEach(function (row) {
+    if (String(row.subwayId) !== String(leg.subwayId)) return;
     var line = row.trainLineNm || '';
-    if (filter.toward && line.indexOf(filter.toward + '방면') < 0) return;
-    var eta = trainEta_(row, filter.station, now);
+    if (leg.toward && line.indexOf(leg.toward + '방면') < 0) return;
+    // 내릴 역 전에 끝나는 열차는 뺀다
+    if ((leg.skipDest || []).indexOf(row.bstatnNm) >= 0) return;
+    var eta = trainEta_(row, leg.from, now);
     if (!eta) return;
     out.push({
+      name: (row.bstatnNm || '') + '행',
       etaSec: eta.etaSec,
       estimated: eta.estimated,
-      dest: row.bstatnNm || '',
-      way: (line.split(' - ')[1] || '').trim(),
-      msg: row.arvlMsg2 || '',
-      express: row.btrainSttus && row.btrainSttus !== '일반' ? row.btrainSttus : '',
-      last: String(row.lstcarAt) === '1'
+      detail: [row.btrainSttus !== '일반' ? row.btrainSttus : '', String(row.lstcarAt) === '1' ? '막차' : '', row.arvlMsg2 || '']
+        .filter(String).join(' · ')
     });
   });
-  out.sort(function (a, b) { return a.etaSec - b.etaSec; });
-  return out;
+  return out.sort(byEta_);
+}
+
+function byEta_(a, b) {
+  return (a.etaSec === null ? 1e9 : a.etaSec) - (b.etaSec === null ? 1e9 : b.etaSec);
+}
+
+// ---------- 열차 위치 (도착정보에 없는 노선) ----------
+
+function positions_(lineName) {
+  var key = prop_('SEOUL_KEY');
+  if (!key) throw new Error('SEOUL_KEY가 없습니다');
+  var url = SUBWAY_URL + encodeURIComponent(key) + '/json/realtimePosition/0/60/' + encodeURIComponent(lineName);
+  var json = fetchJson_(url, 'pos:' + lineName, 20);
+  if (json.realtimePositionList) return json.realtimePositionList;
+  var err = json.errorMessage || json;
+  if (err.code === 'INFO-200') return [];
+  throw new Error(err.message || err.code || '열차 위치 응답 오류');
+}
+
+// leg.minutesFrom: { 역이름: 그 역에서 타는 역까지 분 }
+// trainSttus: 0 진입, 1 도착, 2 출발, 3 전역 출발
+function positionLeg_(leg, now) {
+  var out = [];
+  var from = leg.minutesFrom || {};
+  positions_(leg.line).forEach(function (row) {
+    if (String(row.statnTnm || '').indexOf(leg.toward) !== 0) return;
+    var at = String(row.statnNm);
+    var status = String(row.trainSttus);
+    var age = ageSec_(row.recptnDt, now);
+    if (age > 600) return;
+    var here = at === leg.from;
+    if (here && status === '2') return;
+    if (!here && from[at] === undefined) return;
+    var origin = at === leg.origin && (status === '0' || status === '1');
+    var eta = null;
+    if (!here) {
+      var sec = from[at] * 60 + (status === '2' ? -60 : status === '3' ? 60 : 0);
+      eta = Math.max(0, sec - age);
+    } else if (!origin) {
+      eta = 0;
+    }
+    out.push({
+      name: String(row.statnTnm).replace(/역$/, '') + '행',
+      etaSec: eta, // null: 타는 역이 출발역이라 떠나는 시각을 모름
+      estimated: true,
+      detail: origin ? at + ' 대기 중' : at + ['역 진입', '역 도착', '역 출발', '역으로 오는 중'][Number(status)]
+    });
+  });
+  return out.sort(byEta_);
+}
+
+// ---------- 시간표 (leg.times: { weekday: ['18:02', ...], weekend: [...] }) ----------
+
+function timetableLeg_(leg, now) {
+  var kst = new Date(now + 9 * 3600000);
+  var day = kst.getUTCDay();
+  var list = (day === 0 || day === 6 ? leg.times.weekend : leg.times.weekday) || [];
+  var nowSec = kst.getUTCHours() * 3600 + kst.getUTCMinutes() * 60 + kst.getUTCSeconds();
+  return list.map(function (t) {
+    var p = t.split(':');
+    var sec = p[0] * 3600 + p[1] * 60 - nowSec;
+    if (sec < -43200) sec += 86400; // 자정 넘김
+    return { name: leg.toward + '행', etaSec: sec, estimated: false, detail: '시간표 ' + t };
+  }).filter(function (x) { return x.etaSec >= 0 && x.etaSec < 5400; }).sort(byEta_).slice(0, 12);
 }
 
 // ---------- 버스 ----------
@@ -124,28 +186,23 @@ function list_(value) {
   return !value ? [] : Array.isArray(value) ? value : [value];
 }
 
-function busArrivals_(stops) {
+function busLeg_(stops, buses) {
   var out = [];
   stops.forEach(function (stop) {
     var body = busQuery_(BUS_ARRIVAL_URL, { stationId: stop.id }, 'bus:' + stop.id, 30);
     list_(body.busArrivalList).forEach(function (row) {
+      var no = String(row.routeName || row.routeId);
+      if (buses.length && buses.indexOf(no.toUpperCase()) < 0) return;
       [1, 2].forEach(function (n) {
         var sec = Number(row['predictTimeSec' + n]) || Number(row['predictTime' + n]) * 60;
         if (!sec) return;
-        out.push({
-          name: String(row.routeName || row.routeId),
-          dest: String(row.routeDestName || ''),
-          stop: stop.name + (stop.no ? ' ' + stop.no : ''),
-          etaSec: sec,
-          stopsLeft: Number(row['locationNo' + n]) || 0
-        });
+        var left = Number(row['locationNo' + n]);
+        out.push({ name: no, etaSec: sec, estimated: false, detail: (left ? left + '정거장 전 · ' : '') + stop.name });
       });
     });
   });
-  out.sort(function (a, b) { return a.etaSec - b.etaSec; });
-  return out;
+  return out.sort(byEta_);
 }
-
 function searchStops(keyword) {
   var body = busQuery_(BUS_STATION_URL, { keyword: String(keyword) }, 'stops:' + keyword, 600);
   return list_(body.busStationList).map(function (s) {
@@ -155,49 +212,72 @@ function searchStops(keyword) {
 
 // ---------- 화면에서 부르는 함수 ----------
 
-function saveStops(routeId, stops) {
-  writeJson_('STOPS_' + routeId, stops.slice(0, 6));
+function saveStops(key, stops, buses) {
+  writeJson_('BUS_' + key, {
+    stops: stops.slice(0, 6),
+    buses: String(buses).toUpperCase().split(/[\s,]+/).filter(String)
+  });
 }
-function saveDoor(routeId, text) {
-  writeJson_('DOOR_' + routeId, String(text).trim().slice(0, 12));
+function saveDoor(key, text) {
+  writeJson_('DOOR_' + key, String(text).trim().slice(0, 12));
 }
 
 function getBoard(routeId) {
   var route = CONFIG.routes.filter(function (r) { return r.id === routeId; })[0] || CONFIG.routes[0];
   var now = Date.now();
-  var board = {
+  return {
     routes: CONFIG.routes.map(function (r) { return { id: r.id, label: r.label }; }),
-    route: route,
-    door: readJson_('DOOR_' + route.id, ''),
-    trains: [], trainError: '',
-    connection: { type: route.after.type, arrivals: [], error: '', stops: [] }
+    id: route.id,
+    end: route.end,
+    walkAfter: route.walkAfter,
+    legs: route.legs.map(function (leg, i) {
+      var key = route.id + '_' + i;
+      var out = {
+        key: key, type: leg.type, title: leg.title, place: leg.place, goal: leg.goal,
+        walkBefore: leg.walkBefore, rideMinutes: leg.rideMinutes,
+        door: readJson_('DOOR_' + key, ''), arrivals: [], error: '', source: ''
+      };
+      try {
+        if (leg.type === 'bus') {
+          var saved = readJson_('BUS_' + key, { stops: [], buses: [] });
+          out.stops = saved.stops;
+          out.buses = saved.buses.join(', ');
+          out.keyword = leg.keyword || '';
+          out.arrivals = busLeg_(saved.stops, saved.buses);
+          out.source = '버스 실시간';
+        } else if (leg.type === 'subway') {
+          out.arrivals = subwayLeg_(leg, now);
+          out.source = '도착정보 실시간';
+        } else if (leg.times) {
+          out.arrivals = timetableLeg_(leg, now);
+          out.source = '시간표';
+        } else {
+          out.arrivals = positionLeg_(leg, now);
+          out.source = '열차 위치로 어림';
+        }
+      } catch (e) { out.error = e.message; }
+      return out;
+    })
   };
-  try {
-    board.trains = trains_({ subwayId: route.subwayId, station: route.from, toward: route.toward }, now).slice(0, 4);
-  } catch (e) { board.trainError = e.message; }
-  try {
-    if (route.after.type === 'bus') {
-      board.connection.stops = readJson_('STOPS_' + route.id, []);
-      board.connection.arrivals = busArrivals_(board.connection.stops);
-    } else {
-      board.connection.arrivals = trains_({ subwayId: route.after.subwayId, station: route.to, toward: route.after.toward }, now).slice(0, 6);
-    }
-  } catch (e) { board.connection.error = e.message; }
-  return board;
 }
 
 // 편집기에서 직접 실행해 원본 응답을 확인한다 (실행 로그에 출력, 키는 찍지 않음)
 function selfTest() {
   CONFIG.routes.forEach(function (r) {
-    try {
-      var rows = stationArrivals_(r.from);
-      Logger.log('%s역 %s건', r.from, rows.length);
-      rows.forEach(function (x) {
-        Logger.log('%s | %s | barvlDt=%s | %s | arvlCd=%s | %s', x.subwayId, x.trainLineNm, x.barvlDt, x.arvlMsg2, x.arvlCd, x.recptnDt);
-      });
-    } catch (e) { Logger.log('%s역 오류: %s', r.from, e.message); }
+    r.legs.forEach(function (leg) {
+      try {
+        if (leg.type === 'subway') {
+          stationArrivals_(leg.from).forEach(function (x) {
+            Logger.log('%s | %s | %s | barvlDt=%s | %s | arvlCd=%s | %s', leg.from, x.subwayId, x.trainLineNm, x.barvlDt, x.arvlMsg2, x.arvlCd, x.recptnDt);
+          });
+        } else if (leg.type === 'position') {
+          positions_(leg.line).forEach(function (x) {
+            Logger.log('%s | %s → %s | 상태 %s | %s', x.trainNo, x.statnNm, x.statnTnm, x.trainSttus, x.recptnDt);
+          });
+        } else if (leg.keyword) {
+          Logger.log('정류장 "%s": %s', leg.keyword, JSON.stringify(searchStops(leg.keyword).slice(0, 10)));
+        }
+      } catch (e) { Logger.log('%s 오류: %s', leg.title, e.message); }
+    });
   });
-  try {
-    Logger.log('정류장: %s', JSON.stringify(searchStops(CONFIG.stopKeyword).slice(0, 10)));
-  } catch (e) { Logger.log('버스 오류: %s', e.message); }
 }
