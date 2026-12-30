@@ -3,6 +3,8 @@
   const CATS = { all:'전체', painting:'서양 회화', asia:'한국·동아시아', sculpture:'조각·유물', architecture:'건축', space:'우주' };
   const $ = (s) => document.querySelector(s);
   const book = $('#book');
+  // 컴퓨터(마우스·트랙패드)에서는 style.css 가 그림을 자르지 않고 통째로 보여 준다
+  const desktop = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -98,7 +100,7 @@
         <div class="caption">
           <h1>${esc(w.title)}</h1>
           <p>${esc(w.by)} · ${esc(w.year)}</p>
-          <span class="down">⌃ 올려서 해설 보기</span>
+          <span class="down">${desktop ? '⌄ 스크롤해서 해설 보기' : '⌃ 올려서 해설 보기'}</span>
         </div>
       </div>
       <article>
@@ -208,7 +210,7 @@
     const d = drag; drag = null;
     if (!d.dir) {
       // 그림을 살짝 누르면 꽉 채움 <-> 전체 보기
-      if (e.type === 'pointerup' && d.hero && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) d.hero.classList.toggle('fit');
+      if (!desktop && e.type === 'pointerup' && d.hero && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) d.hero.classList.toggle('fit');
       return;
     }
     const quick = performance.now() - d.t < 300 && d.p > 0.06;
@@ -274,5 +276,6 @@
     book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
     infoReady.then(() => apply(startId));
   } else render();
+  if (desktop) $('#hint').textContent = '스크롤하면 해설 · ← → 키로 작품 넘기기';
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
 })();

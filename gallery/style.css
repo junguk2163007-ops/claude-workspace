@@ -72,4 +72,14 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
 #list .empty{padding:18px 2px;color:var(--dim);font-size:14px}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px}
 
+/* 컴퓨터(마우스·트랙패드): 그림을 자르지 않고, 위 버튼과 아래 제목 사이에 통째로 보여 준다 */
+@media (hover:hover) and (pointer:fine){
+  .hero{display:flex;flex-direction:column;padding-top:62px;background:var(--bg)}
+  .hero img,.hero.wide img.ready,.hero.fit img{position:static;flex:1 1 0;min-height:0;width:calc(100% - 48px);height:auto;margin:0 24px;object-fit:contain;object-position:50% 50%;animation:none}
+  .caption,.hero.fit .caption{position:relative;flex:none;padding:14px 22px 16px;background:none;text-align:center;opacity:1}
+  .caption h1{font-size:22px}
+  .caption p{margin-top:3px}
+  .caption .down{margin-top:10px}
+}
+
 @media (prefers-reduced-motion:reduce){.page.anim{transition:none}.hero.wide img.ready{animation:none}}
