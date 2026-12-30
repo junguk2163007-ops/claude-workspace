@@ -141,7 +141,7 @@ window.WORKS = [
     story:['풍성한 가체와 치마, 몸에 꼭 맞는 짧은 저고리. 두 손은 옷고름과 노리개를 만지고 버선발 한쪽이 살짝 드러납니다.','화가는 왼쪽 위에 "가슴속에 서린 만 가지 사연을 붓끝으로 옮길 수 있었는가"라는 뜻의 글을 남겼습니다. 겉모습이 아니라 속마음을 그렸다는 자부심입니다.'],
     look:['시선이 정면을 비껴 어딘가를 봅니다','위는 좁고 아래는 넓은 실루엣','옅은 색 속에서 자주색 고름의 포인트'] },
   { id:'qingming', cat:'asia', title:'청명상하도', en:'清明上河圖', by:'장택단', year:'북송 (12세기 무렵)', where:'베이징 고궁박물원', spec:'비단에 수묵채색 두루마리 · 25.5×525cm',
-    file:'Zhang Zeduan Along the River During the Qingming Festival detail.jpg', ref:W+'Along_the_River_During_the_Qingming_Festival',
+    file:'Along the River During the Qingming Festival (detail of original).jpg', ref:W+'Along_the_River_During_the_Qingming_Festival',
     hook:'천 년 전 도시의 하루',
     story:['북송의 수도 변경(지금의 카이펑)의 일상을 5미터 두루마리에 담았습니다. 사람 800여 명, 배 28척, 동물 60마리쯤이 등장합니다.','오른쪽의 한적한 교외에서 왼쪽의 번화한 성안으로, 산책하듯 읽는 그림입니다.'],
     look:['무지개다리 아래 배를 둘러싼 소동','가게 간판과 수레를 찾아보세요','화면의 그림은 긴 두루마리의 한 부분이에요'] },
