@@ -25,7 +25,9 @@
   }
 
   const ALL = mixed(window.WORKS);
-  let cat = 'all';
+  let cat = 'all';      // 목록에서 보고 있는 분야
+  let listCat = 'all';  // 실제로 넘기고 있는 분야
+  let tallOnly = store.get('hanjeom:tall') === '1';
   let list = ALL;
   let index = Math.max(0, list.findIndex((w) => w.id === (location.hash.slice(1) || store.get('hanjeom:last'))));
 
@@ -57,6 +59,7 @@
         if (width < 3840 && ii.width > width && ii.width > ii.height * 1.2) wide.push(works[i + titles.indexOf(t)]);
         info.set(t.slice(5), {
           src: ii.thumburl || ii.url,
+          ratio: ii.width / ii.height,
           page: ii.descriptionurl,
           license: plain(ii.extmetadata?.LicenseShortName?.value),
           author: plain(ii.extmetadata?.Artist?.value)
@@ -66,6 +69,21 @@
     if (wide.length) await loadInfo(wide, 3840).catch(() => {});
   }
   const infoReady = window.PREVIEW ? Promise.resolve() : loadInfo(ALL).catch(() => {});
+
+  /* ── 필터: 분야 + 세로 작품만 ── */
+  const isTall = (w) => info.get(w.file)?.ratio < 1;
+  const pick = (c) => ALL.filter((w) => (c === 'all' || w.cat === c) && (!tallOnly || isTall(w)));
+
+  // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
+  function apply(keepId) {
+    let next = pick(listCat);
+    if (!next.length) { cat = listCat = 'all'; next = pick(listCat); }
+    list = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
+    const from = Math.max(0, ALL.findIndex((w) => w.id === keepId));
+    const keep = [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => list.includes(w));
+    index = Math.max(0, list.indexOf(keep));
+    render();
+  }
 
   /* ── 페이지 만들기 ── */
   function page(i) {
@@ -162,7 +180,7 @@
   }
 
   function turn(dir) {
-    if (busy) return;
+    if (busy || !pages[0]) return;
     const done = () => { index = wrap(index + dir); render(); };
     if (dir > 0) settle(pages[0], -100, done);
     else settle(pages[-1], 0, done);
@@ -170,7 +188,7 @@
 
   let drag = null;
   book.addEventListener('pointerdown', (e) => {
-    if (busy || !e.isPrimary || e.target.closest('a,button')) return;
+    if (busy || !pages[0] || !e.isPrimary || e.target.closest('a,button')) return;
     drag = { x: e.clientX, y: e.clientY, t: performance.now(), dir: 0, deg: 0, hero: e.target.closest('.hero') };
   });
   addEventListener('pointermove', (e) => {
@@ -203,16 +221,16 @@
   addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') turn(1);
     else if (e.key === 'ArrowLeft') turn(-1);
-    else if (e.key === 'Escape') $('#sheet').hidden = true;
+    else if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; }
   });
 
   /* ── 목록 ── */
   function renderSheet() {
     $('#filters').innerHTML = Object.entries(CATS)
       .map(([k, v]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${v}</button>`).join('');
-    const shown = cat === 'all' ? ALL : ALL.filter((w) => w.cat === cat);
-    $('#list').innerHTML = shown
-      .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${CATS[w.cat]}</span></button></li>`).join('');
+    $('#list').innerHTML = pick(cat)
+      .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${CATS[w.cat]}</span></button></li>`).join('')
+      || '<li class="empty">이 분야에는 세로 작품이 없어요</li>';
   }
   $('#menuBtn').addEventListener('click', () => { renderSheet(); $('#sheet').hidden = false; $('#sheet').scrollTop = 0; });
   $('#closeBtn').addEventListener('click', () => { $('#sheet').hidden = true; });
@@ -222,12 +240,39 @@
   });
   $('#list').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    list = cat === 'all' ? ALL : ALL.filter((w) => w.cat === cat);
-    index = list.findIndex((w) => w.id === b.dataset.id);
     $('#sheet').hidden = true;
-    render();
+    listCat = cat;
+    apply(b.dataset.id);
   });
 
-  render();
+  /* ── 설정 ── */
+  const tallSwitch = $('#tallSwitch');
+  const tallNote = $('#tallNote');
+  function renderSettings() {
+    tallSwitch.setAttribute('aria-checked', String(tallOnly));
+    const n = ALL.filter(isTall).length;
+    tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';
+  }
+  $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; infoReady.then(renderSettings); });
+  $('#settingsClose').addEventListener('click', () => { $('#settings').hidden = true; });
+  tallSwitch.addEventListener('click', async () => {
+    const want = !tallOnly;
+    if (want) {
+      tallNote.textContent = '세로 작품을 고르는 중';
+      await infoReady;
+      if (!ALL.some(isTall)) { tallNote.textContent = '그림 정보를 받지 못해 지금은 켤 수 없어요. 새로고침해 주세요'; return; }
+    }
+    const current = list[index].id;
+    tallOnly = want;
+    store.set('hanjeom:tall', want ? '1' : '0');
+    apply(current);
+    renderSettings();
+  });
+
+  if (tallOnly) {
+    const startId = list[index].id;
+    book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
+    infoReady.then(() => apply(startId));
+  } else render();
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
 })();

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -19,10 +19,11 @@
 <header id="top">
   <button id="menuBtn" type="button" aria-label="작품 목록 열기">목록</button>
   <span id="counter"></span>
+  <button id="settingsBtn" type="button">설정</button>
 </header>
 <p id="hint">위로 올리면 해설 · 옆으로 넘기면 다음 작품</p>
 
-<aside id="sheet" hidden>
+<aside id="sheet" class="panel" hidden>
   <div class="sheet-head">
     <h2>작품 목록</h2>
     <button id="closeBtn" type="button">닫기</button>
@@ -31,7 +32,18 @@
   <ol id="list"></ol>
 </aside>
 
+<aside id="settings" class="panel" hidden>
+  <div class="sheet-head">
+    <h2>설정</h2>
+    <button id="settingsClose" type="button">닫기</button>
+  </div>
+  <button id="tallSwitch" type="button" role="switch" aria-checked="false">
+    <span><b>세로 작품만 보기</b><small id="tallNote"></small></span>
+    <i aria-hidden="true"></i>
+  </button>
+</aside>
+
 <script src="works.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
