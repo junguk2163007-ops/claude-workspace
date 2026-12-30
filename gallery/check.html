@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>한 점 · 그림 점검</title>
+<style>
+body{margin:0;padding:16px;background:#0b0a09;color:#eee8df;font:13px -apple-system,sans-serif}
+h1{font-size:16px}
+ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+img{width:100%;height:110px;object-fit:cover;background:#222;display:block}
+li.bad{color:#ff8a75}
+</style>
+</head>
+<body>
+<h1 id="sum">점검 중</h1>
+<ul id="grid"></ul>
+<script src="works.js"></script>
+<script>
+(async () => {
+  const works = window.WORKS, info = new Map(), results = new Map();
+  const sum = document.getElementById('sum'), grid = document.getElementById('grid');
+  try {
+    for (let i = 0; i < works.length; i += 50) {
+      const titles = works.slice(i, i + 50).map((w) => 'File:' + w.file);
+      const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
+        + '&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName&titles=' + encodeURIComponent(titles.join('|')));
+      const { query } = await res.json();
+      const alias = new Map([...(query.normalized || []), ...(query.redirects || [])].map((r) => [r.from, r.to]));
+      const pages = new Map(query.pages.map((p) => [p.title, p]));
+      for (const t of titles) {
+        let k = t;
+        while (alias.has(k)) k = alias.get(k);
+        const ii = pages.get(k)?.imageinfo?.[0];
+        if (ii) info.set(t.slice(5), { src: ii.thumburl || ii.url, license: ii.extmetadata?.LicenseShortName?.value || '' });
+      }
+    }
+  } catch (e) { sum.textContent = '위키미디어 응답을 받지 못했어요: ' + e.message; return; }
+  const report = () => {
+    const bad = works.filter((w) => results.get(w.id) === false);
+    sum.textContent = `확인 ${results.size}/${works.length} · 성공 ${results.size - bad.length} · 실패 ${bad.length}${bad.length ? ' : ' + bad.map((w) => w.title).join(', ') : ''}`;
+  };
+  for (const w of works) {
+    const d = info.get(w.file), li = document.createElement('li'), img = new Image();
+    const label = document.createElement('div');
+    label.textContent = `${w.title} · ${d ? d.license : '파일 없음'}`;
+    img.alt = w.title;
+    li.append(img, label);
+    grid.append(li);
+    const done = (ok) => { results.set(w.id, ok); li.className = ok ? '' : 'bad'; report(); };
+    if (!d) { done(false); continue; }
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = d.src;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+})();
+</script>
+</body>
+</html>

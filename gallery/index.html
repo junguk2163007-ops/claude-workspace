@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>한 점 · 넘겨 보는 미술관</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="description" content="명화, 조각, 건축을 한 점씩 화면 가득 보고 큐레이터 해설을 읽는 앱">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="한 점">
+<meta name="theme-color" content="#0b0a09">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="book" aria-live="polite"></main>
+
+<header id="top">
+  <button id="menuBtn" type="button" aria-label="작품 목록 열기">목록</button>
+  <span id="counter"></span>
+</header>
+<p id="hint">위로 올리면 해설 · 옆으로 넘기면 다음 작품</p>
+
+<aside id="sheet" hidden>
+  <div class="sheet-head">
+    <h2>작품 목록</h2>
+    <button id="closeBtn" type="button">닫기</button>
+  </div>
+  <nav id="filters"></nav>
+  <ol id="list"></ol>
+</aside>
+
+<script src="works.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
