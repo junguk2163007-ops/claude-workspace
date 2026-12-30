@@ -1,19 +1,18 @@
 # claude-workspace
 
-**Small, self-contained web apps — no framework, no bundler, no backend.**
+**Phone-first web tools built by an electrical facility engineer, for the work in front of him.**
 
-Three projects that run straight from static files on GitHub Pages: a Canvas 2D
-micro-strategy game, and two field tools written by an electrical facility engineer
-for the work he does on rotating shifts in a large office building in Seoul.
+On rotating shifts in a large office building in Seoul, a vague phone call has to
+become a safe sequence of checks, and a new technician has to learn what "normal"
+looks like, fast. These projects are built around that, in plain HTML, CSS and
+JavaScript with no framework and no build step.
 
-Everything here is plain HTML, CSS and JavaScript ES modules. There is nothing to
-install, nothing to compile, and no account, tracking, or server of any kind.
-Elec-Diag loads two web fonts from a CDN; nothing else on this site makes a request
-outside its own origin.
+- ⚡ **[Elec-Guide](https://junguk2163007-ops.github.io/claude-workspace/elec-guide/)**: a 40-node decision flow from complaint call to duty log, works offline, checked by a graph validator.
+- 🔎 **[Elec-Diag](https://junguk2163007-ops.github.io/claude-workspace/elec-diag/)**: 51 questions across 12 fields that end in *what to study next*, not a score.
+- 🎮 **[Blackout Kingdom](https://junguk2163007-ops.github.io/claude-workspace/blackout-kingdom/)**: a Canvas 2D strategy game whose rules run headless in Node and are covered by a simulation test.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Build: none](https://img.shields.io/badge/build-none-brightgreen.svg)](#running-locally)
-[![Runtime dependencies: 0](https://img.shields.io/badge/runtime%20dependencies-0-brightgreen.svg)](#design-principles)
 
 ---
 
@@ -25,6 +24,10 @@ outside its own origin.
 | **[Elec-Diag](elec-diag/)** <br>*전기실⚡진단노트* | [open](https://junguk2163007-ops.github.io/claude-workspace/elec-diag/) | ~3,000 lines JS<br>+ 156 KB data | A diagnostic notebook for an apprentice electrician: 51 questions across 12 subject areas that produce a map of what is actually understood, what is half-understood, and what to study next. |
 | **[Elec-Guide](elec-guide/)** <br>*전광석화* | [open](https://junguk2163007-ops.github.io/claude-workspace/elec-guide/) | ~1,700 lines JS | A yes/no decision flow for on-site lighting and receptacle complaints, from the first phone call to the duty log. Works offline in the subway or a basement plant room. |
 | **[next-actions](next-actions/)** <br>*다음 행동* | [live app](https://junguk2163007-ops.github.io/next-actions/) | single file | An earlier snapshot of a Clear-style gesture to-do PWA. Actively maintained in its own repository: [`junguk2163007-ops/next-actions`](https://github.com/junguk2163007-ops/next-actions). |
+
+The repository also holds smaller personal apps, including [`notes/`](notes/) (offline-first
+notes with optional Firebase sync), [`poolbox/`](poolbox/) (one view over S3-compatible
+storage) and [`kura/`](kura/) (a comic and video reader).
 
 ![Blackout Kingdom](docs/screenshots/blackout-kingdom.png)
 
@@ -62,8 +65,8 @@ UI text are in Korean, because the author is the user; the structure is meant to
 readable without them: small modules, one responsibility each, and the balance
 numbers pulled out into a single `config.js` where possible.
 
-No project uses a dependency at runtime, and none has a build step. That is a
-deliberate constraint: these files are opened on a phone in a basement, and they
+The three featured projects use no runtime libraries, and none of them has a build
+step. That is a deliberate constraint: these files are opened on a phone in a basement, and they
 have to work in ten years without a toolchain upgrade.
 
 ---
@@ -319,7 +322,8 @@ claude-workspace/
 ├── blackout-kingdom/          game: rules, renderer, audio, tests
 ├── elec-diag/                 diagnostic notebook: app + data + icons
 ├── elec-guide/                decision-flow guide: flow + renderer + validator + service worker
-└── next-actions/              earlier snapshot of the to-do PWA (maintained elsewhere)
+├── next-actions/              earlier snapshot of the to-do PWA (maintained elsewhere)
+└── notes/ poolbox/ kura/ …    smaller personal apps
 ```
 
 Each folder is a complete, standalone site. The root has no `index.html`; GitHub
@@ -384,6 +388,8 @@ balance numbers in `config.js` to be changed with evidence rather than by feel.
 
 ## Design principles
 
+These apply to the three featured projects.
+
 1. **No runtime dependencies, no build step.** Static files that will still open in
    ten years, on a phone, in a basement.
 2. **Rules separated from presentation.** In the game this is `core/` vs `render/` and
@@ -395,7 +401,7 @@ balance numbers in `config.js` to be changed with evidence rather than by feel.
 4. **Tell the user the next action, not a score.** Both work tools end in something
    to do: the weakest prerequisite to study, the next check to perform, the duty log
    line to paste.
-5. **Nothing leaves the phone.** No backend, no accounts, no analytics. The only
+5. **Keep records on the phone.** No backend, no accounts, no analytics. The only
    external requests are two web fonts in Elec-Diag.
 6. **Say what is not done.** `CLAUDE.md` and `GAME_DESIGN.md` keep the implemented
    state and the plan apart, so the README never has to guess.
@@ -414,7 +420,7 @@ The history runs from 2026-10-23 to today, and the interesting part is the order
   snapshot merged.
 - **2026-12-11** — `elec-guide` (전광석화) v1.1.0 added, with its validator and
   offline support.
-- **2026-12-13** — the most recent code work: concept explanations above every question in
+- **2026-12-13** — concept explanations above every question in
   Elec-Diag, and a full visual pass on Elec-Guide (theme v2, branding, two UI bugs).
 
 The next milestone for the game is the power grid described above; the next work on
@@ -425,6 +431,7 @@ file-based structure is designed to absorb.
 
 [MIT](LICENSE) © 2026 junguk2163007-ops.
 
-Third-party material: none. All art is drawn in code, all sound is synthesized, and
-`blackout-kingdom/CREDITS.md` records that (and is where any future borrowed asset
-would be listed with its license).
+Blackout Kingdom uses no third-party assets: its art is drawn in code and its sound
+is synthesized, as recorded in `blackout-kingdom/CREDITS.md`. Some of the other apps
+vendor open-source libraries in their `vendor/` folders, under those libraries' own
+licenses.
