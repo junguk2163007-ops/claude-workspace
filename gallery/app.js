@@ -35,11 +35,12 @@
   const filePage = (file) => 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_'));
   const plain = (html) => { const d = new DOMParser().parseFromString(html || '', 'text/html'); return (d.body.textContent || '').trim().slice(0, 80); };
 
-  async function loadInfo(works) {
+  async function loadInfo(works, width = 1920) {
+    const wide = [];
     for (let i = 0; i < works.length; i += 50) {
       const titles = works.slice(i, i + 50).map((w) => 'File:' + w.file);
       const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
-        + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=1920&iiextmetadatafilter=LicenseShortName|Artist'
+        + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=' + width + '&iiextmetadatafilter=LicenseShortName|Artist'
         + '&titles=' + encodeURIComponent(titles.join('|'));
       const res = await fetch(url);
       if (!res.ok) throw new Error('commons ' + res.status);
@@ -52,6 +53,8 @@
         while (alias.has(k)) k = alias.get(k);
         const ii = pages.get(k)?.imageinfo?.[0];
         if (!ii) continue;
+        // 화면을 꽉 채우면 가로 그림은 1920px로는 흐려진다
+        if (width < 3840 && ii.width > width && ii.width > ii.height * 1.2) wide.push(works[i + titles.indexOf(t)]);
         info.set(t.slice(5), {
           src: ii.thumburl || ii.url,
           page: ii.descriptionurl,
@@ -60,6 +63,7 @@
         });
       }
     }
+    if (wide.length) await loadInfo(wide, 3840).catch(() => {});
   }
   const infoReady = window.PREVIEW ? Promise.resolve() : loadInfo(ALL).catch(() => {});
 
@@ -106,7 +110,14 @@
       const screen = hero.clientWidth / hero.clientHeight || 0.46;
       if (img.naturalWidth / img.naturalHeight > screen * 2) hero.classList.add('wide');
     });
-    img.addEventListener('error', () => { el.querySelector('.placeholder span').textContent = '그림을 불러오지 못했어요'; });
+    let retried = false;
+    img.addEventListener('error', () => {
+      if (!retried) { // 일시적인 실패는 한 번 더 시도
+        retried = true;
+        const src = img.src;
+        setTimeout(() => { img.removeAttribute('src'); img.src = src; }, 1500);
+      } else el.querySelector('.placeholder span').textContent = '그림을 불러오지 못했어요';
+    });
     if (window.PREVIEW) el.querySelector('.placeholder span').textContent = '미리보기에는 그림이 뜨지 않아요. 넘김과 해설만 확인해 주세요';
     else infoReady.then(() => {
       const d = info.get(w.file);
