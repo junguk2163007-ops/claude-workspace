@@ -31,11 +31,13 @@ ol{margin:0;padding:0 0 0 20px;text-align:left;color:#9aa49b}
 </ol>
 </main>
 <script>
-/* 자동 이동은 하지 않는다: 버튼을 직접 눌러야 iOS 가 Claude 앱으로 연다.
-   주소 끝이 #add 면 홈 화면에 추가하는 안내도 보여 준다. */
+/* 홈 화면 아이콘으로 열면 바로 앱으로 넘어간다.
+   주소 끝이 #add 면 넘어가지 않고 홈 화면에 추가하는 안내를 보여 준다. */
 if(location.hash==='#add'){
   document.getElementById('how').hidden=false;
   history.replaceState(null,'',location.pathname);
+}else{
+  location.replace(document.getElementById('go').href);
 }
 </script>
 </body>
