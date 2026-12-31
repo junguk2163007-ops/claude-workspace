@@ -106,7 +106,8 @@
     const long = window.NOTES?.[w.id]; // notes.js 의 긴 해설이 있으면 그것을 보여 준다
     const story = (long?.s ?? w.story).map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
     const look = long?.l ?? w.look;
-    const more = (long?.r ?? []).map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
+    const more = [...new Set([...(long?.r ?? []), ...(window.STORIES?.[w.id]?.r ?? [])])].filter((u) => u !== w.ref)
+      .map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
     const tale = window.STORIES?.[w.id]; // stories.js 의 더 긴 이야기
     const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${
       tale.p.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('')}</div></section>` : '';
