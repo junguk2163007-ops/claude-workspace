@@ -26,7 +26,13 @@ body.big img{height:292px}
   const big = q.has('big');
   if (big) document.body.classList.add('big');
   let works = window.WORKS;
-  if (q.get('files')) works = q.get('files').split('|').map((file, i) => ({ id: 'f' + i, file, title: i + 1 + '. ' + file }));
+  if (q.get('search')) { // ?big&search=검색어&min=2000 : 위키미디어 공용에서 후보 찾기
+    const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=50&prop=imageinfo&iiprop=size&gsrsearch='
+      + encodeURIComponent(q.get('search')));
+    const found = ((await res.json()).query?.pages || []).sort((a, b) => a.index - b.index)
+      .filter((p) => /\.(jpe?g|png|tiff?)$/i.test(p.title) && p.imageinfo?.[0].height >= (+q.get('min') || 1800));
+    works = found.slice(0, 12).map((p, i) => ({ id: 'f' + i, file: p.title.slice(5), title: i + 1 + '. ' + p.title.slice(5) }));
+  } else if (q.get('files')) works = q.get('files').split('|').map((file, i) => ({ id: 'f' + i, file, title: i + 1 + '. ' + file }));
   else if (q.has('from')) works = works.slice(+q.get('from'), +q.get('from') + 12);
   const info = new Map(), results = new Map();
   const sum = document.getElementById('sum'), grid = document.getElementById('grid');
