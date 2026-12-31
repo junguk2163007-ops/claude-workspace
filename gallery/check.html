@@ -11,6 +11,8 @@ h1{font-size:16px}
 ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
 img{width:100%;height:110px;object-fit:contain;background:#222;display:block}
 li.bad{color:#ff8a75}
+body.big ul{grid-template-columns:repeat(4,1fr)}
+body.big img{height:292px}
 </style>
 </head>
 <body>
@@ -19,13 +21,20 @@ li.bad{color:#ff8a75}
 <script src="works.js?v=5"></script>
 <script>
 (async () => {
-  const works = window.WORKS, info = new Map(), results = new Map();
+  // ?big&from=12 : 큰 그림으로 12점씩 훑어보기, ?files=이름|이름 : 후보 파일 비교
+  const q = new URLSearchParams(location.search);
+  const big = q.has('big');
+  if (big) document.body.classList.add('big');
+  let works = window.WORKS;
+  if (q.get('files')) works = q.get('files').split('|').map((file, i) => ({ id: 'f' + i, file, title: i + 1 + '. ' + file }));
+  else if (q.has('from')) works = works.slice(+q.get('from'), +q.get('from') + 12);
+  const info = new Map(), results = new Map();
   const sum = document.getElementById('sum'), grid = document.getElementById('grid');
   try {
     for (let i = 0; i < works.length; i += 50) {
       const titles = works.slice(i, i + 50).map((w) => 'File:' + w.file);
       const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
-        + '&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=330&iiextmetadatafilter=LicenseShortName&titles=' + encodeURIComponent(titles.join('|')));
+        + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=' + (big ? 500 : 330) + '&iiextmetadatafilter=LicenseShortName&titles=' + encodeURIComponent(titles.join('|')));
       const { query } = await res.json();
       const alias = new Map([...(query.normalized || []), ...(query.redirects || [])].map((r) => [r.from, r.to]));
       const pages = new Map(query.pages.map((p) => [p.title, p]));
@@ -33,7 +42,7 @@ li.bad{color:#ff8a75}
         let k = t;
         while (alias.has(k)) k = alias.get(k);
         const ii = pages.get(k)?.imageinfo?.[0];
-        if (ii) info.set(t.slice(5), { src: ii.thumburl || ii.url, license: ii.extmetadata?.LicenseShortName?.value || '' });
+        if (ii) info.set(t.slice(5), { src: ii.thumburl || ii.url, license: ii.extmetadata?.LicenseShortName?.value || '', size: ii.width + '×' + ii.height });
       }
     }
   } catch (e) { sum.textContent = '위키미디어 응답을 받지 못했어요: ' + e.message; return; }
@@ -44,7 +53,7 @@ li.bad{color:#ff8a75}
   for (const w of works) {
     const d = info.get(w.file), li = document.createElement('li'), img = new Image();
     const label = document.createElement('div');
-    label.textContent = `${w.title} · ${d ? d.license : '파일 없음'}`;
+    label.textContent = `${w.title} · ${d ? d.license + ' · ' + d.size : '파일 없음'}`;
     img.alt = w.title;
     li.append(img, label);
     grid.append(li);
