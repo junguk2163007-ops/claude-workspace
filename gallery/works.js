@@ -189,7 +189,7 @@ window.WORKS = [
     story:['처음에는 《지옥의 문》 위에서 아래를 내려다보는 "시인"이었습니다. 따로 크게 만들면서 지금의 이름을 얻었습니다.','머리뿐 아니라 굳은 등, 오므린 발가락까지 생각에 동원됩니다.'],
     look:['오른 팔꿈치가 왼쪽 무릎에 놓여 몸이 비틀립니다','힘이 들어간 발가락','옆과 뒤에서 본 모습을 상상해 보세요'] },
   { id:'nefertiti', cat:'relic', region:'west', title:'네페르티티 흉상', en:'Bust of Nefertiti', by:'조각가 투트모세 추정', year:'기원전 1345년경', where:'베를린 신박물관', spec:'석회암에 채색 회반죽 · 높이 48cm',
-    file:'Nofretete Neues Museum.jpg', ref:W+'Nefertiti_Bust',
+    file:'Nefertiti bust (front).jpg', ref:W+'Nefertiti_Bust',
     hook:'3300년을 건너온 옆선',
     story:['1912년 아마르나의 조각가 작업실 터에서 발견됐습니다. 긴 목과 높은 관이 만드는 선이 놀랄 만큼 현대적입니다.','CT 촬영을 해 보니 겉의 매끈한 회반죽 아래에 주름이 있는 얼굴이 숨어 있었습니다.'],
     look:['왼쪽 눈에는 눈동자 장식이 없어요','목에서 관 끝까지 이어지는 사선','남아 있는 채색의 선명함'] },
