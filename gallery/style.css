@@ -131,10 +131,10 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
 /* 해설을 읽는 동안 작품은 뒤에 그대로 남아 옅게 깔린다 (--read: 0 그림 → 1 해설) */
 .page .hero{position:sticky;top:0;z-index:0;user-select:none;-webkit-user-select:none}
 .page.dimmed .hero{pointer-events:none}
-.page .hero img.ready{opacity:calc(1 - var(--read,0) * .7);transition:opacity .25s}
+.page .hero img.ready{opacity:calc(1 - var(--read,0) * .52);transition:opacity .25s}
 .page .hero .caption,.page .hero .placeholder{opacity:calc(1 - var(--read,0) * 1.8)}
 article{position:relative;z-index:1;text-shadow:0 1px 3px rgba(0,0,0,.85)}
-article::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;margin-left:-50vw;background:linear-gradient(rgba(11,10,9,0),rgba(11,10,9,.4) 90px)}
+article::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;width:100vw;margin-left:-50vw;background:linear-gradient(rgba(11,10,9,0),rgba(11,10,9,.34) 90px)}
 
 /* 낱말 뜻 */
 .term{text-decoration:underline dotted rgba(201,168,106,.85);text-decoration-thickness:1.5px;text-underline-offset:4px;cursor:pointer}
