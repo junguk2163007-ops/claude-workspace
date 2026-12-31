@@ -216,7 +216,12 @@
   }
   const fitAll = () => Object.values(pages).forEach(fit);
   let fitTimer;
-  addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitAll, 150); });
+  addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => {
+    fitAll();
+    const el = pages[0];
+    const a = el?.querySelector('article');
+    if (desktop && a && $('#top').classList.contains('reading') && a.offsetHeight <= el.clientHeight + 1) el.scrollTop = a.offsetTop; // 창 크기를 바꿔도 해설 한 화면에 맞춤
+  }, 150); });
   document.fonts?.ready.then(fitAll);
 
   // 긴 해설을 읽는 동안에는 위쪽 버튼 줄 뒤를 가려 글자가 겹치지 않게 한다
