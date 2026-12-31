@@ -320,21 +320,25 @@
     const n = count(k);
     return `<button type="button" data-key="${k}" aria-pressed="${k === on}"${n || k === 'all' ? '' : ' disabled'}>${v} <small>${n}</small></button>`;
   }).join('');
+  const picked = () => [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ') || '전체';
   function renderSheet() {
-    $('#regions').innerHTML = chips(REGIONS, region, (r) => pick(r, 'all').length);
-    $('#fields').innerHTML = chips(FIELDS, field, (f) => pick(region, f).length);
+    $('#pickNote').textContent = `${picked()} ${pick().length}점 · 분류는 설정에서 바꿔요`;
     $('#list').innerHTML = pick()
       .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${tag(w)}</span></button></li>`).join('')
       || '<li class="empty">이 분류에는 세로 작품이 없어요</li>';
   }
   $('#menuBtn').addEventListener('click', () => { renderSheet(); $('#sheet').hidden = false; $('#sheet').scrollTop = 0; });
   $('#closeBtn').addEventListener('click', () => { $('#sheet').hidden = true; });
+  function renderFilters() {
+    $('#regions').innerHTML = chips(REGIONS, region, (r) => pick(r, 'all').length);
+    $('#fields').innerHTML = chips(FIELDS, field, (f) => pick(region, f).length);
+  }
   function choose(e, set) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const current = list[index].id;
     set(b.dataset.key);
     apply(current);
-    renderSheet();
+    renderSettings();
   }
   $('#regions').addEventListener('click', (e) => choose(e, (k) => { region = k; }));
   $('#fields').addEventListener('click', (e) => choose(e, (k) => { field = k; }));
@@ -348,6 +352,7 @@
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
   function renderSettings() {
+    renderFilters();
     tallSwitch.setAttribute('aria-checked', String(tallOnly));
     const n = ALL.filter(isTall).length;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';

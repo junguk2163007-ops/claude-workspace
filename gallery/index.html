@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -28,12 +28,7 @@
     <h2>작품 목록</h2>
     <button id="closeBtn" type="button">닫기</button>
   </div>
-  <nav id="filters">
-    <p>지역</p>
-    <div id="regions" role="group" aria-label="지역"></div>
-    <p>분야</p>
-    <div id="fields" role="group" aria-label="분야"></div>
-  </nav>
+  <p id="pickNote"></p>
   <ol id="list"></ol>
 </aside>
 
@@ -42,13 +37,19 @@
     <h2>설정</h2>
     <button id="settingsClose" type="button">닫기</button>
   </div>
+  <nav id="filters">
+    <p>지역</p>
+    <div id="regions" role="group" aria-label="지역"></div>
+    <p>분야</p>
+    <div id="fields" role="group" aria-label="분야"></div>
+  </nav>
   <button id="tallSwitch" type="button" role="switch" aria-checked="false">
     <span><b>세로 작품만 보기</b><small id="tallNote"></small></span>
     <i aria-hidden="true"></i>
   </button>
 </aside>
 
-<script src="works.js?v=4"></script>
-<script src="app.js?v=6"></script>
+<script src="works.js?v=5"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

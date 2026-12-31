@@ -55,7 +55,8 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
 .sheet-head{display:flex;justify-content:space-between;align-items:center}
 .sheet-head h2{font-family:var(--title);font-size:21px}
 .sheet-head button{padding:8px 4px;color:var(--accent)}
-#filters{padding:14px 0 10px}
+#filters{padding:18px 0 4px}
+#pickNote{margin:14px 0 6px;font-size:12px;color:var(--dim)}
 #filters p{margin:0 0 6px;font-size:12px;letter-spacing:.12em;color:var(--dim)}
 #filters div{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 #filters button{padding:7px 13px;border:1px solid var(--line);border-radius:20px;font-size:13px}
