@@ -36,6 +36,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:22px 0;paddin
 dt{color:var(--dim)}
 article h3{font-size:12px;letter-spacing:.16em;color:var(--dim);margin:30px 0 14px;font-weight:600}
 article .story p{font-size:16.5px;line-height:1.85;margin-bottom:16px;word-break:keep-all}
+article .story h4{font-family:var(--title);font-size:17.5px;color:var(--accent);margin:34px 0 12px;word-break:keep-all}
+article .story h4:first-child{margin-top:8px}
 ol.look{list-style:none;counter-reset:l}
 ol.look li{counter-increment:l;position:relative;padding:12px 0 12px 36px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.65;word-break:keep-all}
 ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-family:var(--title);color:var(--accent);font-size:17px}
@@ -95,6 +97,7 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
 @media (hover:hover) and (pointer:fine) and (min-width:900px){
   article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:56px;align-content:center;align-items:start;max-width:1120px}
   article .src,article .next{grid-column:1/-1}
+  article .facts{position:sticky;top:70px} /* 긴 해설을 읽는 동안 작품 정보는 옆에 남는다 */
   article .src{margin-top:18px}
   article .story p:last-child{margin-bottom:0}
   article h3{margin:22px 0 4px}

@@ -103,6 +103,10 @@
   /* ── 페이지 만들기 ── */
   function page(i) {
     const w = list[i];
+    const long = window.NOTES?.[w.id]; // notes.js 의 긴 해설이 있으면 그것을 보여 준다
+    const story = (long?.s ?? w.story).map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
+    const look = long?.l ?? w.look;
+    const more = (long?.r ?? []).map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
     const el = document.createElement('section');
     el.className = 'page';
     el.innerHTML = `
@@ -128,13 +132,13 @@
         </dl>
         </div>
         <div class="notes">
-        <div class="story">${w.story.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+        <div class="story">${story}</div>
         <h3>감상 포인트</h3>
-        <ol class="look">${w.look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+        <ol class="look">${look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
         </div>
         <p class="src">
           그림: <a class="credit" href="${esc(filePage(w.file))}" target="_blank" rel="noopener">Wikimedia Commons</a><br>
-          해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>
+          해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>${more}
         </p>
         <button class="next" type="button">다음 작품 넘기기</button>
       </article>`;
