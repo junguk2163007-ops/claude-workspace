@@ -98,13 +98,34 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
   article{min-height:100vh;min-height:100dvh;padding:70px 40px 28px}
 }
 @media (hover:hover) and (pointer:fine) and (min-width:900px){
-  article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:56px;align-content:center;align-items:start;max-width:1120px}
-  article .src,article .next{grid-column:1/-1}
-  article .facts{position:sticky;top:70px} /* 긴 해설을 읽는 동안 작품 정보는 옆에 남는다 */
-  article .src{margin-top:18px}
+  /* 두 번 내리지 않고 한 화면에: 해설 | 더 긴 이야기 (좁으면 두 단, 넓으면 작품 정보까지 세 단) */
+  article{--k:1;display:grid;height:100vh;height:100dvh;min-height:0;max-width:1480px;padding:66px 32px 20px;column-gap:36px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;align-items:start}
+  article .notes{display:contents}
+  article .facts{grid-column:1;grid-row:1}
+  article .notes>.story{grid-column:1;grid-row:2/-1}
+  article .notes>.tale{grid-column:2;grid-row:1/3;margin:0;padding:0;border:0}
+  article .notes>.lookbox{grid-column:2;grid-row:3;margin-top:10px}
+  article .src{grid-column:2;grid-row:4;margin-top:8px;font-size:11px;line-height:1.6}
+  article .next{grid-column:2;grid-row:5;margin-top:8px;padding:9px;font-size:14px}
+  article .notes>.story,article .notes>.tale,article .notes>.lookbox{align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  article h2{font-size:calc(22px*var(--k));margin:6px 0 2px}
+  article h3{margin:0 0 6px}
+  article dl{margin:12px 0;padding:10px 0;gap:3px 14px;font-size:13px}
+  article .story p{font-size:calc(16px*var(--k));line-height:1.75;margin-bottom:calc(11px*var(--k))}
+  article .story h4{font-size:calc(17px*var(--k));margin:calc(20px*var(--k)) 0 calc(7px*var(--k))}
+  article .story h4:first-child{margin-top:0}
   article .story p:last-child{margin-bottom:0}
-  article h3{margin:22px 0 4px}
-  article .next{margin-top:16px;max-width:360px;justify-self:center}
+  article .tale-title{font-size:calc(19px*var(--k));margin-bottom:calc(12px*var(--k))}
+  article ol.look li{font-size:calc(14px*var(--k));line-height:1.5;padding:calc(7px*var(--k)) 0 calc(7px*var(--k)) 28px}
+  article ol.look li::before{top:calc(7px*var(--k));font-size:calc(15px*var(--k))}
+}
+@media (hover:hover) and (pointer:fine) and (min-width:1100px){
+  article{grid-template-columns:minmax(0,270px) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:40px}
+  article .notes>.lookbox{grid-column:1;grid-row:2}
+  article .src{grid-column:1;grid-row:3}
+  article .next{grid-column:1;grid-row:4}
+  article .notes>.story{grid-column:2;grid-row:1/-1}
+  article .notes>.tale{grid-column:3;grid-row:1/-1}
 }
 
 @media (prefers-reduced-motion:reduce){.page.anim{transition:none}.hero.wide img.ready{animation:none}}

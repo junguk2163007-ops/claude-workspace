@@ -137,8 +137,10 @@
         </div>
         <div class="notes">
         <div class="story">${story}</div>
+        <div class="lookbox">
         <h3>감상 포인트</h3>
         <ol class="look">${look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+        </div>
         ${story2}
         </div>
         <p class="src">
@@ -201,6 +203,22 @@
     store.set('hanjeom:last', list[index].id);
   }
 
+  // 컴퓨터의 넓은 화면: 해설을 좌우 단으로 나눠 한 화면에. 넘치면 글자를 조금 줄이고, 그래도 넘치면 그 단만 스크롤
+  const COLS = '.notes > .story, .notes > .tale, .notes > .lookbox';
+  const cols = (el) => [...el.querySelectorAll(COLS)];
+  const over = (c) => c.scrollHeight > c.clientHeight + 1;
+  function fit(el) {
+    if (!desktop) return;
+    const a = el.querySelector('article');
+    let k = 1;
+    a.style.setProperty('--k', k);
+    while (k > 0.84 && cols(a).some(over)) a.style.setProperty('--k', (k -= 0.02).toFixed(2));
+  }
+  const fitAll = () => Object.values(pages).forEach(fit);
+  let fitTimer;
+  addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitAll, 150); });
+  document.fonts?.ready.then(fitAll);
+
   // 긴 해설을 읽는 동안에는 위쪽 버튼 줄 뒤를 가려 글자가 겹치지 않게 한다
   function shade() {
     const el = pages[0];
@@ -213,6 +231,7 @@
     pages = { '-1': page(wrap(index - 1)), 0: page(index), 1: page(wrap(index + 1)) };
     place();
     book.append(pages[1], pages[0], pages[-1]);
+    fitAll();
   }
 
   // 넘긴 뒤: 이미 보이던 페이지는 그대로 두고, 반대쪽 끝 한 장만 새로 만든다
@@ -224,9 +243,11 @@
     pages[dir] = page(wrap(index + dir));
     // 지나간 작품은 돌아왔을 때 그림부터 보이게
     pages[-dir].scrollTop = 0;
+    cols(pages[-dir]).forEach((c) => { c.scrollTop = 0; });
     pages[-dir].querySelector('.hero').classList.remove('fit');
     place();
     book.append(pages[dir]);
+    fit(pages[dir]);
   }
 
   let finishTurn = null; // 넘기는 중이면 바로 끝내는 함수
@@ -292,10 +313,15 @@
     if (!el) return;
     const top = el.querySelector('article').offsetTop;
     const step = repeat ? 60 : el.clientHeight * 0.6;
+    const behavior = repeat ? 'auto' : 'smooth';
+    if (desktop && el.scrollTop >= top - 4) { // 해설면에서 넘친 단이 있으면 그 단을 먼저 움직인다
+      const can = cols(el).filter((c) => over(c) && (dir > 0 ? c.scrollTop + c.clientHeight < c.scrollHeight - 1 : c.scrollTop > 0));
+      if (can.length) { can.forEach((c) => c.scrollBy({ top: dir * (repeat ? 60 : c.clientHeight * 0.8), behavior })); return; }
+    }
     const to = dir > 0
       ? (el.scrollTop < top - 4 ? top : el.scrollTop + step)
       : (el.scrollTop <= top + 4 ? 0 : Math.max(top, el.scrollTop - step));
-    el.scrollTo({ top: to, behavior: repeat ? 'auto' : 'smooth' });
+    el.scrollTo({ top: to, behavior });
   }
   // 컴퓨터: 휠을 한 번 내리면 해설면까지 한 번에, 해설 맨 위에서 한 번 올리면 작품으로
   let wheelLock = 0;
@@ -308,6 +334,8 @@
     if (now < wheelLock) return hold(200); // 같은 손짓에서 이어지는 휠(관성)은 버린다
     const top = el.querySelector('article').offsetTop;
     const dy = e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+    const col = e.target.closest?.(COLS);
+    if (col && el.scrollTop >= top - 4 && over(col) && (dy > 0 || col.scrollTop > 0)) return; // 그 단 안에서 스크롤
     if (el.scrollTop < top - 4) {
       if (dy < 0 && el.scrollTop <= 0) return;
       hold(600);
