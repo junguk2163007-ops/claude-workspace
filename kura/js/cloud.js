@@ -214,6 +214,13 @@ const Cloud = (() => {
     readPrint: id => getJSON(`kura/fp/${id}.json`, null),
     writePrint: (id, print) => putJSON(`kura/fp/${id}.json`, print),
     readProgress: () => getJSON('kura/progress.json', { v: 1, p: {} }),
+    readStars: () => getJSON('kura/stars.json', { v: 1, s: {} }),
+    writeStars: merge => locked(() => alone(async () => {
+      const cur = await getJSON('kura/stars.json', { v: 1, s: {} });
+      cur.s = merge(cur.s);
+      await putJSON('kura/stars.json', cur);
+      return cur.s;
+    })),
     writeProgress: merge => locked(async () => {
       const cur = await getJSON('kura/progress.json', { v: 1, p: {} });
       cur.p = merge(cur.p);

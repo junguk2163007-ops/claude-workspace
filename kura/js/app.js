@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 17;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 18;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -143,17 +143,20 @@
     const facts = [line && video && '▶ 영상', it.pages ? it.pages + '쪽' : null, fmt(it.size), line && pct > 0 && (pct >= 1 ? '다 봄' : Math.max(1, Math.round(pct * 100)) + '%')];
     const on = picking && state.picked.has(it.id);
     const tap = picking ? () => pick([it.id]) : () => openItem(it.id);
+    const cover = h('button', { class: 'cover', 'aria-label': it.name + (picking ? ' 선택' : ' 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
+      it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, video ? '▶' : '📖'),
+      !line && badge,
+      !line && video && h('span', { class: 'kind' }, '▶ 영상'),
+      pct > 0 && h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(pct * 100)}%` })));
+    const star = !picking && starButton(it.id, it.name);
     return h('div', { class: 'card' + (line ? ' line' : '') + (on ? ' sel' : ''), 'data-id': it.id },
       picking && h('span', { class: 'tick', 'aria-hidden': 'true' }),
-      h('button', { class: 'cover', 'aria-label': it.name + (picking ? ' 선택' : ' 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
-        it.thumb ? h('img', { src: it.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, video ? '▶' : '📖'),
-        !line && badge,
-        !line && video && h('span', { class: 'kind' }, '▶ 영상'),
-        pct > 0 && h('span', { class: 'bar' }, h('i', { style: `width:${Math.round(pct * 100)}%` }))),
+      line ? cover : h('div', { class: 'frame' }, cover, star),
       h('div', { class: 'info' },
         h('div', { class: 'txt', onclick: tap },
           h('div', { class: 'name', title: it.name }, it.name),
           h('div', { class: 'meta' }, line && badge, facts.filter(Boolean).join(' · '))),
+        line && star,
         line && !picking && h('button', { class: 'trash', 'aria-label': it.name + ' 삭제', onclick: () => askDelete([it.id]).catch(fail) }, '🗑'),
         !picking && h('button', { class: 'more', 'aria-label': it.name + ' 메뉴', onclick: () => itemMenu(it.id) }, '⋯')));
   }
@@ -169,35 +172,85 @@
   const grouped = it => { const k = seriesKey(it); return k && !ungroup.keys.includes(k) && !ungroup.ids.includes(it.id) ? k : null; };
   const byVolume = (a, b) => (Series.parse(a.name)?.vol || 0) - (Series.parse(b.name)?.vol || 0) || byName(a, b);
 
-  function groupCard({ type, name, size, ids, cover, icon, label, count, enter: open, menu }) {
+  function groupCard({ type, name, size, ids, cover: thumb, icon, label, count, key, enter: open, menu }) {
     const picking = !!state.picked, on = picking && ids.every(id => state.picked.has(id));
     const enter = () => { open(); render(); $('library').scrollTop = 0; };
     const tap = picking ? () => pick(ids) : enter;
+    const cover = h('button', { class: 'cover', 'aria-label': name + ' ' + label + (picking ? ' 선택' : ' 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
+      thumb ? h('img', { src: thumb.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, icon),
+      thumb && !asList && h('span', { class: 'badge' }, `${icon} ${label}`));
+    const star = !picking && starButton(key, name + ' ' + label);
     return h('div', { class: 'card group ' + type + (asList ? ' line' : '') + (on ? ' sel' : '') },
       picking && h('span', { class: 'tick', 'aria-hidden': 'true' }),
-      h('button', { class: 'cover', 'aria-label': name + ' ' + label + (picking ? ' 선택' : ' 열기'), 'aria-pressed': picking ? String(on) : null, onclick: tap },
-        cover ? h('img', { src: cover.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'ph' }, icon),
-        cover && !asList && h('span', { class: 'badge' }, `${icon} ${label}`)),
+      asList ? cover : h('div', { class: 'frame' }, cover, star),
       h('div', { class: 'info' },
-        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: name }, name), h('div', { class: 'meta' }, (asList && cover ? icon + ' ' : '') + `${count} · ${fmt(size)}`)),
+        h('div', { class: 'txt', onclick: tap }, h('div', { class: 'name', title: name }, name), h('div', { class: 'meta' }, (asList && thumb ? icon + ' ' : '') + `${count} · ${fmt(size)}`)),
+        asList && star,
         asList && !picking && h('button', { class: 'trash', 'aria-label': name + ' ' + label + ' 삭제', onclick: () => askDelete(ids).catch(fail) }, '🗑'),
         !picking && h('button', { class: 'more', 'aria-label': name + ' ' + label + ' 메뉴', onclick: menu }, '⋯')));
   }
 
-  const folderCard = f => groupCard({
+  const folderCard = (f, path = [...state.path, f.name]) => groupCard({
     type: 'folder', name: f.name, size: f.size, ids: f.ids, cover: coverOf(f.items), icon: '📁', label: '폴더', count: `${f.ids.length}개`,
-    enter: () => { state.path = [...state.path, f.name]; }, menu: () => folderMenu([...state.path, f.name])
+    key: folderKey(path), enter: () => { state.path = [...path]; }, menu: () => folderMenu(path)
   });
 
   const seriesCard = g => groupCard({
     type: 'series', name: g.name, size: g.size, ids: g.members.map(x => x.id), cover: g.members.find(x => x.thumb), icon: '📚', label: '시리즈',
     count: g.members.length + (g.members[0].kind === 'video' ? '편' : '권'),
-    enter: () => { state.series = g.key; }, menu: () => seriesMenu(g)
+    key: seriesStar(g.key), enter: () => { state.path = [...g.members[0].path]; state.series = g.key; }, menu: () => seriesMenu(g)
   });
+
+  // ---------- 별표 ----------
+  // 항목·폴더·시리즈마다 {on, at}으로 적는다. 클라우드를 연결한 기기끼리는 나중에 바꾼 쪽을 따른다.
+  const stars = read('kura:stars', {});
+  const saveStars = () => { try { localStorage.setItem('kura:stars', JSON.stringify(stars)); } catch (_) {} };
+  const starred = key => !!stars[key]?.on;
+  const folderKey = path => 'd:' + path.join('/');
+  const seriesStar = key => 's:' + key;
+  const starLabel = key => starred(key) ? '★ 별표 해제' : '☆ 별표';
+  const starButton = (key, name) => h('button', {
+    type: 'button', class: 'star' + (starred(key) ? ' on' : ''), 'aria-pressed': String(starred(key)),
+    'aria-label': name + (starred(key) ? ' 별표 해제' : ' 별표'), title: starred(key) ? '별표 해제' : '별표', onclick: () => toggleStar(key)
+  }, starred(key) ? '★' : '☆');
+  function toggleStar(key) {
+    stars[key] = { on: !starred(key), at: Date.now() };
+    saveStars();
+    render();
+    pushStars().catch(() => toast('별표를 클라우드에 아직 맞추지 못했어요. 다음에 읽을 때 다시 맞춰요', 6000));
+  }
+  async function pushStars() {
+    if (!Cloud.on || !navigator.onLine) return;
+    const there = await Cloud.writeStars(cur => newer(cur, stars));
+    Object.assign(stars, newer(stars, there));
+    saveStars();
+  }
+
+  // 별표한 것만 모은 카드들. 폴더가 먼저, 나머지는 지금 고른 정렬 순서.
+  function starredCards(all) {
+    const shown = all.filter(passes), folders = [], rest = [];
+    for (const [key, v] of Object.entries(stars)) {
+      if (!v.on) continue;
+      if (key.startsWith('d:')) {
+        const path = key.slice(2).split('/'), inside = shown.filter(it => it.path.length >= path.length && inFolder(it, path));
+        if (!inside.length) continue;
+        const f = { name: path[path.length - 1], size: inside.reduce((s, x) => s + x.size, 0), ids: inside.map(x => x.id), items: inside, addedAt: newest(inside) };
+        folders.push({ ...f, draw: () => folderCard(f, path) });
+      } else if (key.startsWith('s:')) {
+        const members = shown.filter(it => grouped(it) === key.slice(2)).sort(byVolume);
+        if (members.length < 2) continue;
+        const g = { key: key.slice(2), members, name: Series.parse(members[0].name).title, size: members.reduce((s, x) => s + x.size, 0) };
+        rest.push({ name: g.name, size: g.size, addedAt: newest(members), draw: () => seriesCard(g) });
+      }
+    }
+    rest.push(...shown.filter(it => starred(it.id)).map(it => ({ name: it.name, size: it.size, addedAt: it.addedAt, draw: () => card(it, asList, false) })));
+    return [...folders.sort(order()), ...rest.sort(order())].map(x => x.draw());
+  }
 
   function seriesMenu({ key, name, members }) {
     const up = members.filter(it => it.local && !it.cloud), down = members.filter(it => it.cloud && !it.local);
     sheet(name, [
+      [starLabel(seriesStar(key)), () => toggleStar(seriesStar(key))],
       ['묶음 풀기 (낱개로 보기)', () => { ungroup.keys.push(key); saveUngroup(); render(); toast('묶음을 풀었어요. 낱개의 ⋯ 메뉴에서 다시 묶을 수 있어요', 6000); }],
       Cloud.on && up.length && [`${up.length}개 클라우드에 올리기`, () => up.forEach(it => queueUpload(it.id))],
       down.length && [`${down.length}개 기기에 저장`, () => down.forEach(it => queueDownload(it.id))],
@@ -258,6 +311,10 @@
 
     const recent = !state.path.length && !inside && !q ? all.filter(it => passes(it) && percent(it) > 0 && percent(it) < 1)
       .sort((a, b) => state.progress[b.id].at - state.progress[a.id].at).slice(0, 6) : [];
+    const favorites = !state.path.length && !inside && !q && !picking ? starredCards(all) : [];
+    $('starred').hidden = !favorites.length;
+    $('starred-list').classList.toggle('list', asList);
+    $('starred-list').replaceChildren(...favorites);
     $('recent').hidden = picking || !recent.length;
     $('recent-list').replaceChildren(...recent.map(it => card(it)));
 
@@ -288,7 +345,7 @@
       return { name: g.name, size: g.size, addedAt: newest(members), draw: () => seriesCard(g) };
     })];
     if (!inside) rest.sort(order());
-    $('grid').replaceChildren(...folders.map(folderCard), ...rest.map(x => x.draw()));
+    $('grid').replaceChildren(...folders.map(f => folderCard(f)), ...rest.map(x => x.draw()));
 
     $('empty').hidden = !!(folders.length || rest.length);
     $('empty-text').textContent = !all.length ? 'ZIP, 폴더, 동영상을 넣어 보세요' : !colorOnly ? '여기에는 해당하는 것이 없어요'
@@ -409,6 +466,7 @@
     const out = key && (ungroup.keys.includes(key) || ungroup.ids.includes(id)) && items().filter(x => seriesKey(x) === key).length > 1;
     sheet(it.name, [
       ['열기', () => openItem(id)],
+      [starLabel(id), () => toggleStar(id)],
       state.progress[id] && ['처음부터 보기', () => { setProgress(id, { page: 0, t: 0, done: false }); openItem(id); }],
       Cloud.on && it.local && !it.cloud && ['클라우드에 올리기', () => queueUpload(id)],
       it.cloud && !it.local && ['기기에 저장 (오프라인 보기)', () => queueDownload(id)],
@@ -424,6 +482,7 @@
     const inside = items().filter(it => inFolder(it, path));
     const up = inside.filter(it => it.local && !it.cloud), down = inside.filter(it => it.cloud && !it.local);
     sheet(path[path.length - 1], [
+      [starLabel(folderKey(path)), () => toggleStar(folderKey(path))],
       Cloud.on && up.length && [`폴더 안 ${up.length}개 클라우드에 올리기`, () => up.forEach(it => queueUpload(it.id))],
       down.length && [`폴더 안 ${down.length}개 기기에 저장`, () => down.forEach(it => queueDownload(it.id))],
       inside.length && [`폴더 안 ${inside.length}개 삭제`, () => askDelete(inside.map(it => it.id)), true]
@@ -1142,7 +1201,10 @@
   async function sync(loud) {
     if (!Cloud.on || deleting) return;
     try {
-      const [idx, prog] = await Promise.all([Cloud.readIndex(), Cloud.readProgress()]);
+      const [idx, prog, star] = await Promise.all([Cloud.readIndex(), Cloud.readProgress(), Cloud.readStars()]);
+      Object.assign(stars, newer(stars, star.s));
+      saveStars();
+      if (Object.entries(stars).some(([k, v]) => (star.s[k]?.at || 0) < v.at)) pushStars().catch(() => {});
       state.cloud = idx.items;
       state.progress = newer(state.progress, prog.p);
       await Store.set('cloudIndex', state.cloud);

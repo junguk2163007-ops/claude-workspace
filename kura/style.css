@@ -60,6 +60,11 @@ h2{font-size:15px;margin:16px 2px 8px}
 .listbar span{flex:1}
 .listbar select,.listbar button{min-height:34px}
 .card{position:relative}
+.frame{position:relative}
+.star{flex:none;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:50%;font-size:19px;line-height:1}
+.frame .star{position:absolute;left:5px;bottom:9px;z-index:1;background:#000a;color:#fff}
+.line .star{background:none;color:var(--mute)}
+.frame .star.on,.line .star.on{color:#ffc531}
 .tick{position:absolute;right:6px;top:6px;z-index:1;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:#0007;pointer-events:none}
 .card.sel .tick{background:var(--acc)}
 .card.sel .tick::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
