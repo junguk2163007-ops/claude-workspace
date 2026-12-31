@@ -1,12 +1,17 @@
 // 만화·동영상 뷰어. 조작은 꿀뷰·Komga·Kavita(만화), YouTube(영상)의 익숙한 방식을 따른다.
 const Viewer = (() => {
   const KEY = 'kura:view';
-  const opt = Object.assign({ mode: 'paged', rtl: true, two: true, cover: true, fit: 'screen', bg: 'black', anim: true },
+  const opt = Object.assign({ mode: 'paged', rtl: true, two: true, cover: true, fit: 'screen', phoneFit: 'fill', bg: 'black', anim: true },
     (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } })());
   const save = () => localStorage.setItem(KEY, JSON.stringify(opt));
   let S = null; // 열려 있는 화면의 상태
   const $ = id => document.getElementById(id);
   const stage = () => $('v-stage');
+  // 손에 든 휴대폰(세로·가로 모두). 데스크톱과 태블릿 화면은 그대로 둔다.
+  const phoneQuery = matchMedia('(pointer: coarse) and (max-width: 500px), (pointer: coarse) and (max-height: 500px)');
+  const phone = () => phoneQuery.matches;
+  const fitKey = () => phone() ? 'phoneFit' : 'fit';
+  const fit = () => opt[fitKey()];
 
   function open(args) {
     close(true);
@@ -16,14 +21,21 @@ const Viewer = (() => {
     root.className = args.kind === 'video' ? 'video' : 'book';
     root.classList.add('bg-' + opt.bg);
     document.body.classList.add('viewing');
-    S = { ...args, cache: new Map(), thumbs: new Map(), alive: true, token: 0, zoom: 1 };
+    root.classList.toggle('phone', phone());
+    S = { ...args, cache: new Map(), thumbs: new Map(), alive: true, token: 0, zoom: 1, videoFill: null };
     $('v-title').textContent = args.title;
     hideOverlays();
     if (args.kind === 'video') openVideo(); else openBook();
+    // 휴대폰에서는 그림이 화면을 다 쓰도록 메뉴를 숨긴 채 연다.
+    if (args.kind !== 'video' && phone()) {
+      root.classList.add('bare');
+      flash('가운데를 누르면 메뉴가 나와요', 1800);
+    }
   }
 
   function close(silent) {
     stopHold();
+    clearTimeout(quietTimer);
     if (!S) return;
     const s = S;
     S = null;
@@ -67,27 +79,55 @@ const Viewer = (() => {
   }
 
   let flashTimer;
-  function flash(text) {
+  function flash(text, ms = 900) {
     const f = $('v-flash');
     f.textContent = text;
     f.hidden = false;
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => { f.hidden = true; }, 900);
+    flashTimer = setTimeout(() => { f.hidden = true; }, ms);
   }
 
   // ---------- 동영상 ----------
+  // 영상은 화면과 같은 방향(세로·가로)일 때 채워서 시작한다. 비율은 바꾸지 않는다.
+  function videoFit() {
+    const v = $('v-video');
+    const same = v.videoWidth > 0 && (v.videoWidth > v.videoHeight) === (innerWidth > innerHeight);
+    const on = phone() && (S.videoFill ?? same);
+    v.classList.toggle('fill', on);
+    if (!on) v.style.objectPosition = '';
+    fitButton();
+  }
+
+  function fitButton() {
+    const b = $('v-fit'), video = S.kind === 'video';
+    b.hidden = !phone() || (!video && !paged());
+    b.textContent = (video ? $('v-video').classList.contains('fill') : fit() === 'fill') ? '전체 보기' : '꽉 채우기';
+  }
+
+  // 휴대폰에서 영상이 돌아가는 동안에는 위 메뉴를 잠시 뒤에 치운다. 누르면 다시 나온다.
+  let quietTimer;
+  function quiet(on) {
+    clearTimeout(quietTimer);
+    $('viewer').classList.remove('quiet');
+    if (on) quietTimer = setTimeout(() => { if (S?.kind === 'video' && !$('v-video').paused) $('viewer').classList.add('quiet'); }, 2500);
+  }
+
   function openVideo() {
     const s = S, v = $('v-video');
     stage().replaceChildren();
     stage().className = '';
+    v.classList.remove('fill');
+    v.style.objectPosition = '';
+    fitButton();
     v.onloadedmetadata = () => {
+      videoFit();
       if (s.start?.t && s.start.t < v.duration - 10) v.currentTime = s.start.t;
       v.playbackRate = Number($('v-speed').value);
     };
     v.onerror = () => { if (s.alive) message('이 영상은 재생할 수 없어요. MP4(H.264) 파일이면 가장 잘 돼요'); };
-    v.onpause = () => { if (s.alive && v.currentTime > 0) s.onProgress({ t: v.currentTime, dur: v.duration || 0 }); };
+    v.onpause = () => { quiet(false); if (s.alive && v.currentTime > 0) s.onProgress({ t: v.currentTime, dur: v.duration || 0 }); };
     v.onended = () => { if (s.alive) showEdge('end'); };
-    v.onplay = () => { $('v-end').hidden = true; };
+    v.onplay = () => { $('v-end').hidden = true; quiet(true); };
     s.timer = setInterval(() => { if (!v.paused) s.onProgress({ t: v.currentTime, dur: v.duration || 0 }); }, 5000);
     v.src = s.url;
     v.play().catch(() => {});
@@ -164,6 +204,9 @@ const Viewer = (() => {
       const el = $(id);
       if (el.type === 'checkbox') el.checked = opt[key]; else el.value = opt[key];
     }
+    $('o-fit').value = fit();
+    $('o-fit-fill').hidden = !phone();
+    fitButton();
     $('v-slider').style.direction = opt.mode !== 'scroll' && opt.rtl ? 'rtl' : 'ltr';
     for (const b of ['black', 'gray', 'white']) $('viewer').classList.toggle('bg-' + b, b === opt.bg);
   }
@@ -191,6 +234,13 @@ const Viewer = (() => {
   }
 
   // ---------- 한 장씩(두 쪽) 넘김 ----------
+  // 원래 가로세로 비율 그대로 화면을 다 덮는 크기로 키운다. 넘치는 부분은 끌어서 본다.
+  function cover(el, list) {
+    const ratios = list.map(c => (c.img.naturalWidth / c.img.naturalHeight) || 0.7);
+    const h = Math.max(el.clientHeight, el.clientWidth / ratios.reduce((a, b) => a + b, 0)) * S.zoom;
+    list.forEach((c, i) => { c.img.style.height = h + 'px'; c.img.style.width = h * ratios[i] + 'px'; });
+  }
+
   async function renderPaged(dir) {
     const s = S, el = stage();
     const token = ++s.token;
@@ -207,9 +257,10 @@ const Viewer = (() => {
       s.shown = list.length;
       const box = document.createElement('div');
       box.className = 'spread n' + list.length + (opt.rtl ? ' rtl' : '');
-      list.forEach(c => box.append(c.img));
-      el.className = 'paged fit-' + opt.fit;
+      list.forEach(c => { c.img.style.width = c.img.style.height = ''; box.append(c.img); });
+      el.className = 'paged fit-' + fit();
       el.replaceChildren(box);
+      if (fit() === 'fill') cover(el, list);
       const over = el.scrollWidth > el.clientWidth + 1;
       el.classList.toggle('ovx', over);
       el.classList.toggle('ovy', el.scrollHeight > el.clientHeight + 1);
@@ -537,6 +588,47 @@ const Viewer = (() => {
     handled();
   }
 
+  // 영상을 채워서 볼 때는 끌어서 잘린 쪽을 본다.
+  function videoTouch() {
+    const v = $('v-video');
+    let from = null;
+    v.addEventListener('pointerdown', e => {
+      if (!S || S.kind !== 'video') return;
+      quiet(!v.paused);
+      const r = v.getBoundingClientRect();
+      // 아래쪽 재생 막대를 잡을 때는 움직이지 않는다.
+      if (!v.classList.contains('fill') || e.clientY > r.bottom - 70) return;
+      const [px = 50, py = 50] = v.style.objectPosition.split(' ').map(parseFloat).filter(n => !isNaN(n));
+      const scale = Math.max(r.width / v.videoWidth, r.height / v.videoHeight);
+      from = { x: e.clientX, y: e.clientY, px, py, overX: v.videoWidth * scale - r.width, overY: v.videoHeight * scale - r.height };
+    });
+    v.addEventListener('pointermove', e => {
+      if (!from) return;
+      const move = (start, delta, over) => over > 1 ? Math.min(100, Math.max(0, start - delta / over * 100)) : 50;
+      v.style.objectPosition = `${move(from.px, e.clientX - from.x, from.overX)}% ${move(from.py, e.clientY - from.y, from.overY)}%`;
+    });
+    for (const type of ['pointerup', 'pointercancel']) v.addEventListener(type, () => { from = null; });
+  }
+
+  // 화면보다 넓게 채운 쪽은 끝까지 끈 상태에서 한 번 더 밀면 넘긴다.
+  function edgeSwipe(el) {
+    let from = null;
+    el.addEventListener('touchstart', e => {
+      from = null;
+      if (!S || S.kind !== 'book' || !paged() || e.touches.length !== 1 || !el.classList.contains('ovx') || zoomed()) return;
+      const t = e.touches[0];
+      from = { x: t.clientX, y: t.clientY, at: Date.now(), token: S.token, left: el.scrollLeft <= 2, right: el.scrollLeft >= el.scrollWidth - el.clientWidth - 2 };
+    }, { passive: true });
+    el.addEventListener('touchcancel', () => { from = null; }, { passive: true });
+    el.addEventListener('touchend', e => {
+      const f = from;
+      from = null;
+      if (!f || !S || S.token !== f.token || e.touches.length || zoomed()) return;
+      const t = e.changedTouches[0], dx = t.clientX - f.x, dy = t.clientY - f.y;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - f.at < 600 && (dx > 0 ? f.left : f.right)) step(forward(dx > 0 ? 'left' : 'right'));
+    }, { passive: true });
+  }
+
   function setOption(key, value, say) {
     opt[key] = value;
     save(); sync();
@@ -588,8 +680,9 @@ const Viewer = (() => {
       } else if (moved < 12 && dt < 500) {
         // 가로 스크롤에서는 마우스 클릭만 넘긴다(터치 탭은 메뉴 숨기기).
         const side = paged() || (sideways() && mouse) ? sideAt(e.clientX) : '';
-        if (side) step(forward(side));
-        else $('viewer').classList.toggle('bare');
+        if (!side) $('viewer').classList.toggle('bare');
+        // 휴대폰에서 채워 볼 때는 잘린 부분을 먼저 보여 주고, 다 본 다음에 넘긴다.
+        else if (!(paged() && phone() && fit() === 'fill' && (pan('x', side === 'right' ? 1 : -1) || pan('y', forward(side))))) step(forward(side));
       }
     });
     let sum = 0, rest = 0;
@@ -615,6 +708,13 @@ const Viewer = (() => {
     }, { passive: false });
     el.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('keydown', onKey, true);
+    edgeSwipe(el);
+    videoTouch();
+    $('v-fit').onclick = () => {
+      if (!S) return;
+      if (S.kind === 'video') { S.videoFill = !$('v-video').classList.contains('fill'); videoFit(); }
+      else setOption('phoneFit', fit() === 'fill' ? 'screen' : 'fill');
+    };
     $('v-full').onclick = full;
     $('v-full').hidden = !document.documentElement.requestFullscreen;
     $('v-close').onclick = () => close();
@@ -630,13 +730,16 @@ const Viewer = (() => {
     for (const [id, key] of OPTIONS) {
       $(id).onchange = e => {
         e.target.blur();
-        setOption(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+        setOption(key === 'fit' ? fitKey() : key, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
       };
     }
     let timer;
     addEventListener('resize', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => { if (S?.kind === 'book' && !zoomed()) { if (paged()) render(); else align(S.i); } }, 200);
+      timer = setTimeout(() => {
+        if (S?.kind === 'video') videoFit();
+        else if (S && !zoomed()) { if (paged()) render(); else align(S.i); }
+      }, 200);
     });
   }
 

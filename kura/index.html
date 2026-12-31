@@ -78,13 +78,14 @@
     <button id="v-close" aria-label="닫기">‹ 서재</button>
     <span id="v-title"></span>
     <button id="v-list" class="bookonly" aria-label="쪽 목록">목록</button>
+    <button id="v-fit" hidden>전체 보기</button>
     <button id="v-full" aria-label="전체 화면">⛶</button>
     <button id="v-gear" class="bookonly" aria-label="보기 설정">보기</button>
     <label class="videoonly">속도 <select id="v-speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
   </div>
   <div id="v-options" hidden>
     <label>읽기 <select id="o-mode"><option value="paged">한 장씩 넘김</option><option value="strip">가로 스크롤</option><option value="scroll">세로 스크롤</option></select></label>
-    <label>맞춤 <select id="o-fit"><option value="screen">화면에 맞춤</option><option value="width">너비에 맞춤</option><option value="height">높이에 맞춤</option><option value="original">원본 크기</option></select></label>
+    <label>맞춤 <select id="o-fit"><option value="fill" id="o-fit-fill">화면 꽉 채우기</option><option value="screen">화면에 맞춤</option><option value="width">너비에 맞춤</option><option value="height">높이에 맞춤</option><option value="original">원본 크기</option></select></label>
     <label>배경 <select id="o-bg"><option value="black">검정</option><option value="gray">회색</option><option value="white">흰색</option></select></label>
     <label><input type="checkbox" id="o-rtl"> 오른쪽에서 왼쪽으로 (일본 만화)</label>
     <label><input type="checkbox" id="o-two"> 가로 화면에서 두 쪽 보기</label>

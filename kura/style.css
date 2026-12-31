@@ -83,14 +83,14 @@ h2{font-size:15px;margin:16px 2px 8px}
 #empty{text-align:center;padding:48px 16px;color:var(--mute)}
 .hint{font-size:12.5px;color:var(--mute)}
 
-#site{display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
-.sitebar{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)}
+#site{display:flex;flex-direction:column}
+.sitebar{display:flex;gap:6px;align-items:center;padding:6px calc(env(safe-area-inset-right) + 10px) 6px calc(env(safe-area-inset-left) + 10px);border-bottom:1px solid var(--line)}
 #site-url{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mute);font-size:13px}
 #frames{flex:1;min-height:0;display:flex}
 #frames iframe{flex:1;border:0;width:100%;height:100%;background:#fff}
 .note{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .note:not([hidden]) ~ #frames{display:none}
-#site-hint,#site-tr-note{margin:0;padding:4px 10px;font-size:11.5px;color:var(--mute)}
+#site-hint,#site-tr-note{margin:0;padding:4px calc(env(safe-area-inset-right) + 10px) 4px calc(env(safe-area-inset-left) + 10px);font-size:11.5px;color:var(--mute)}
 #site-hint:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
 #site-hint button{font-size:12.5px;padding:5px 10px}
 #site-tr[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -108,7 +108,7 @@ h2{font-size:15px;margin:16px 2px 8px}
 #v-thumbs button.on{border-color:#ef8a6a;border-width:2px}
 #v-thumbs canvas{width:100%;height:auto}
 #v-thumbs span{font-size:12px;color:var(--mute)}
-#v-flash{position:absolute;left:50%;top:45%;transform:translateX(-50%);z-index:5;background:#000c;color:#fff;border-radius:10px;padding:8px 16px;pointer-events:none}
+#v-flash{position:absolute;left:50%;top:45%;transform:translateX(-50%);z-index:5;background:#000c;color:#fff;border-radius:10px;padding:8px 16px;width:max-content;max-width:calc(100% - 24px);pointer-events:none}
 #v-help{position:absolute;inset:0;z-index:6;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px}
 #v-help>div{background:#1b1d25;border:1px solid var(--line);border-radius:14px;padding:6px 20px 14px;max-height:90%;overflow:auto}
 #v-help h3{font-size:14px;margin:12px 0 4px}
@@ -159,6 +159,18 @@ h2{font-size:15px;margin:16px 2px 8px}
 .strip .slot{flex:none;width:60vh;height:calc(var(--z,1)*100%);margin:auto 0;color:#888}
 .strip .slot.loaded{width:auto}
 .strip .slot img{height:100%;width:auto;display:block}
+#v-stage{overscroll-behavior:contain}
+.fit-fill .spread img{flex:none;max-width:none}
+/* 휴대폰: 메뉴는 그림 위에 겹쳐 띄우고, 그림과 영상이 화면 전체를 쓴다 */
+#viewer.phone .vbar{position:absolute;left:0;right:0;z-index:3;background:#111218e6}
+#viewer.phone .vbar.top{top:0}
+#viewer.phone .vbar.bottom{bottom:0}
+#viewer.phone .vbar button{white-space:nowrap;flex:none;padding:0 10px}
+#viewer.phone.video.quiet .vbar{display:none}
+#viewer.phone.video #v-video.fill{object-fit:cover;touch-action:none}
+/* 주소창 뒤나 화면 끝에 다른 색 띠가 비치지 않게 */
+html:has(#viewer:not([hidden])),html:has(#viewer:not([hidden])) body{background:#000}
+html:has(#cover[open]),html:has(#cover[open]) body{background:#14151c}
 .v-msg{margin:auto;color:#bbb;padding:24px;text-align:center}
 #v-end{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);background:#1b1d25ee;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;white-space:nowrap;max-width:calc(100% - 16px)}
 #v-end span{white-space:normal}
