@@ -192,8 +192,16 @@
     });
     const name = [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ');
     $('#counter').textContent = `${name ? name + '  ' : ''}${index + 1} / ${list.length}`;
+    shade();
     store.set('hanjeom:last', list[index].id);
   }
+
+  // 긴 해설을 읽는 동안에는 위쪽 버튼 줄 뒤를 가려 글자가 겹치지 않게 한다
+  function shade() {
+    const el = pages[0];
+    if (el) $('#top').classList.toggle('reading', el.scrollTop > el.clientHeight * 0.6);
+  }
+  book.addEventListener('scroll', (e) => { if (e.target === pages[0]) shade(); }, { capture: true, passive: true });
 
   function render() {
     book.textContent = '';
