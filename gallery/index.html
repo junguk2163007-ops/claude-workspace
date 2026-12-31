@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -28,7 +28,12 @@
     <h2>작품 목록</h2>
     <button id="closeBtn" type="button">닫기</button>
   </div>
-  <nav id="filters"></nav>
+  <nav id="filters">
+    <p>지역</p>
+    <div id="regions" role="group" aria-label="지역"></div>
+    <p>분야</p>
+    <div id="fields" role="group" aria-label="분야"></div>
+  </nav>
   <ol id="list"></ol>
 </aside>
 
@@ -43,7 +48,7 @@
   </button>
 </aside>
 
-<script src="works.js?v=3"></script>
-<script src="app.js?v=5"></script>
+<script src="works.js?v=4"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

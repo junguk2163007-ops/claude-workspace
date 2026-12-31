@@ -1,6 +1,9 @@
 (() => {
   'use strict';
-  const CATS = { all:'전체', painting:'서양 회화', asia:'한국·동아시아', sculpture:'조각·유물', architecture:'건축', space:'우주' };
+  const REGIONS = { all:'전체', kr:'한국', east:'동양', west:'서양' };
+  const FIELDS = { all:'전체', painting:'명화', architecture:'건축', relic:'유물·조각', design:'디자인' };
+  // 우주 사진은 지역이 없어서 지역·분야가 모두 '전체'일 때만 나온다
+  const tag = (w) => (w.cat === 'space' ? '우주' : `${REGIONS[w.region]} · ${FIELDS[w.cat]}`);
   const $ = (s) => document.querySelector(s);
   const book = $('#book');
   // 컴퓨터(마우스·트랙패드)에서는 style.css 가 그림을 자르지 않고 통째로 보여 준다
@@ -11,27 +14,33 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 동작 */ } }
   };
 
-  // 분야가 번갈아 나오도록 섞는다
+  // 지역과 분야가 고루 번갈아 나오도록 섞는다
+  const spread = (groups) => groups
+    .flatMap((g) => g.map((w, i) => ({ w, at: (i + 0.5) / g.length })))
+    .sort((x, y) => x.at - y.at)
+    .map((x) => x.w);
   function mixed(works) {
-    const queues = {};
-    for (const w of works) (queues[w.cat] ||= []).push(w);
-    const order = ['painting','asia','painting','sculpture','painting','architecture'];
-    const out = [];
-    for (let i = 0; out.length < works.length; i++) {
-      const q = queues[order[i % order.length]];
-      if (q && q.length) out.push(q.shift());
-      if (queues.space?.length && (out.length === 12 || out.length === 32)) out.push(queues.space.shift());
-      if (i > works.length * order.length) break;
-    }
-    return out.concat(Object.values(queues).flat());
+    const fields = Object.keys(FIELDS).slice(1);
+    const out = spread(Object.keys(REGIONS).slice(1)
+      .map((r) => spread(fields.map((f) => works.filter((w) => w.region === r && w.cat === f)))));
+    const space = works.filter((w) => w.cat === 'space');
+    space.forEach((w, i) => out.splice(Math.round(out.length * (i + 1) / (space.length + 1)), 0, w));
+    return out;
   }
 
   const ALL = mixed(window.WORKS);
-  let cat = 'all';      // 목록에서 보고 있는 분야
-  let listCat = 'all';  // 실제로 넘기고 있는 분야
+  // 고른 지역과 분야. 넘기는 순서에 바로 적용되고, 다음에 열어도 유지된다
+  let [region, field] = (store.get('hanjeom:cat') || '').split('/');
+  if (!Object.hasOwn(REGIONS, region)) region = 'all';
+  if (!Object.hasOwn(FIELDS, field)) field = 'all';
   let tallOnly = store.get('hanjeom:tall') === '1';
-  let list = ALL;
-  let index = Math.max(0, list.findIndex((w) => w.id === (location.hash.slice(1) || store.get('hanjeom:last'))));
+  const inCat = (w, r, f) => (r === 'all' || w.region === r) && (f === 'all' || w.cat === f);
+  const hashId = location.hash.slice(1);
+  // 주소로 특정 작품을 열었는데 고른 분류 밖이면 분류를 푼다
+  if (ALL.some((w) => w.id === hashId && !inCat(w, region, field))) region = field = 'all';
+  let list = ALL.filter((w) => inCat(w, region, field));
+  if (!list.length) { region = field = 'all'; list = ALL; }
+  let index = Math.max(0, list.findIndex((w) => w.id === (hashId || store.get('hanjeom:last'))));
 
   /* ── 그림 주소와 라이선스: 위키미디어 공용 API ── */
   const info = new Map();
@@ -72,14 +81,18 @@
   }
   const infoReady = window.PREVIEW ? Promise.resolve() : loadInfo(ALL).catch(() => {});
 
-  /* ── 필터: 분야 + 세로 작품만 ── */
+  /* ── 필터: 지역 → 분야, 세로 작품만 ── */
   const isTall = (w) => info.get(w.file)?.ratio < 1;
-  const pick = (c) => ALL.filter((w) => (c === 'all' || w.cat === c) && (!tallOnly || isTall(w)));
+  // 그림 정보를 못 받았으면 세로 여부를 모르니 거르지 않는다 (고른 분류가 풀리지 않게)
+  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || !info.size || isTall(w)));
+  const saveCat = () => store.set('hanjeom:cat', `${region}/${field}`);
 
   // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
   function apply(keepId) {
-    let next = pick(listCat);
-    if (!next.length) { cat = listCat = 'all'; next = pick(listCat); }
+    if (!pick().length) field = 'all';
+    if (!pick().length) region = 'all';
+    saveCat();
+    const next = pick();
     list = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
     const from = Math.max(0, ALL.findIndex((w) => w.id === keepId));
     const keep = [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => list.includes(w));
@@ -104,7 +117,7 @@
       </div>
       <article>
         <div class="facts">
-        <p class="kicker">${CATS[w.cat]} · 큐레이터 노트</p>
+        <p class="kicker">${tag(w)} · 큐레이터 노트</p>
         <h2>${esc(w.hook)}</h2>
         <p class="orig">${esc(w.title)} · ${esc(w.en)}</p>
         <dl>
@@ -173,7 +186,8 @@
       pose(pages[k], deg);
       pages[k].classList.toggle('current', k === 0);
     });
-    $('#counter').textContent = `${index + 1} / ${list.length}`;
+    const name = [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ');
+    $('#counter').textContent = `${name ? name + '  ' : ''}${index + 1} / ${list.length}`;
     store.set('hanjeom:last', list[index].id);
   }
 
@@ -302,23 +316,31 @@
   });
 
   /* ── 목록 ── */
+  const chips = (names, on, count) => Object.entries(names).map(([k, v]) => {
+    const n = count(k);
+    return `<button type="button" data-key="${k}" aria-pressed="${k === on}"${n || k === 'all' ? '' : ' disabled'}>${v} <small>${n}</small></button>`;
+  }).join('');
   function renderSheet() {
-    $('#filters').innerHTML = Object.entries(CATS)
-      .map(([k, v]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${v}</button>`).join('');
-    $('#list').innerHTML = pick(cat)
-      .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${CATS[w.cat]}</span></button></li>`).join('')
-      || '<li class="empty">이 분야에는 세로 작품이 없어요</li>';
+    $('#regions').innerHTML = chips(REGIONS, region, (r) => pick(r, 'all').length);
+    $('#fields').innerHTML = chips(FIELDS, field, (f) => pick(region, f).length);
+    $('#list').innerHTML = pick()
+      .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${tag(w)}</span></button></li>`).join('')
+      || '<li class="empty">이 분류에는 세로 작품이 없어요</li>';
   }
   $('#menuBtn').addEventListener('click', () => { renderSheet(); $('#sheet').hidden = false; $('#sheet').scrollTop = 0; });
   $('#closeBtn').addEventListener('click', () => { $('#sheet').hidden = true; });
-  $('#filters').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    cat = b.dataset.cat; renderSheet();
-  });
+  function choose(e, set) {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const current = list[index].id;
+    set(b.dataset.key);
+    apply(current);
+    renderSheet();
+  }
+  $('#regions').addEventListener('click', (e) => choose(e, (k) => { region = k; }));
+  $('#fields').addEventListener('click', (e) => choose(e, (k) => { field = k; }));
   $('#list').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     $('#sheet').hidden = true;
-    listCat = cat;
     apply(b.dataset.id);
   });
 

@@ -55,8 +55,12 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
 .sheet-head{display:flex;justify-content:space-between;align-items:center}
 .sheet-head h2{font-family:var(--title);font-size:21px}
 .sheet-head button{padding:8px 4px;color:var(--accent)}
-#filters{display:flex;gap:8px;overflow-x:auto;padding:16px 0;scrollbar-width:none}
-#filters button{flex:none;padding:7px 14px;border:1px solid var(--line);border-radius:20px;font-size:13px}
+#filters{padding:14px 0 10px}
+#filters p{margin:0 0 6px;font-size:12px;letter-spacing:.12em;color:var(--dim)}
+#filters div{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#filters button{padding:7px 13px;border:1px solid var(--line);border-radius:20px;font-size:13px}
+#filters button small{opacity:.6;font-size:11px}
+#filters button:disabled{opacity:.3}
 #filters button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#17130d}
 #list{list-style:none}
 #list button{display:block;width:100%;text-align:left;padding:13px 2px;border-bottom:1px solid var(--line)}
