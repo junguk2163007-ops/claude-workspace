@@ -107,6 +107,9 @@
     const story = (long?.s ?? w.story).map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
     const look = long?.l ?? w.look;
     const more = (long?.r ?? []).map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
+    const tale = window.STORIES?.[w.id]; // stories.js 의 더 긴 이야기
+    const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${
+      tale.p.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('')}</div></section>` : '';
     const el = document.createElement('section');
     el.className = 'page';
     el.innerHTML = `
@@ -135,6 +138,7 @@
         <div class="story">${story}</div>
         <h3>감상 포인트</h3>
         <ol class="look">${look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+        ${story2}
         </div>
         <p class="src">
           그림: <a class="credit" href="${esc(filePage(w.file))}" target="_blank" rel="noopener">Wikimedia Commons</a><br>
