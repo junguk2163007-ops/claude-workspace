@@ -170,7 +170,7 @@ h2{font-size:15px;margin:16px 2px 8px}
 #viewer.phone.video #v-video.fill{object-fit:cover;touch-action:none}
 /* 주소창 뒤나 화면 끝에 다른 색 띠가 비치지 않게 */
 html:has(#viewer:not([hidden])),html:has(#viewer:not([hidden])) body{background:#000}
-html:has(#cover[open]),html:has(#cover[open]) body{background:#14151c}
+html:has(#cover[open]:not(.gone)),html:has(#cover[open]:not(.gone)) body{background:#14151c}
 .v-msg{margin:auto;color:#bbb;padding:24px;text-align:center}
 #v-end{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 70px);transform:translateX(-50%);background:#1b1d25ee;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;white-space:nowrap;max-width:calc(100% - 16px)}
 #v-end span{white-space:normal}
