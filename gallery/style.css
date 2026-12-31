@@ -13,7 +13,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .hero{position:relative;height:100vh;height:100dvh;overflow:hidden;background:#111}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;opacity:0;transition:opacity .5s}
 .hero img.ready{opacity:1}
-.hero.wide img.ready{animation:pan 38s ease-in-out infinite alternate}
+.hero.wide img{object-position:0% 50%}
+:where(.page.current) .hero.wide img.ready{animation:pan 38s ease-in-out infinite alternate}
 @keyframes pan{0%,6%{object-position:0% 50%}94%,100%{object-position:100% 50%}}
 .hero.fit img{object-fit:contain;object-position:50% 46%;animation:none}
 .hero.fit .caption{opacity:.9}
@@ -80,6 +81,19 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
   .caption h1{font-size:22px}
   .caption p{margin-top:3px}
   .caption .down{margin-top:10px}
+}
+
+/* 컴퓨터의 해설면: 화면 한 장을 채우고, 넓으면 두 단으로 나눠 한눈에 */
+@media (hover:hover) and (pointer:fine){
+  article{min-height:100vh;min-height:100dvh;padding:70px 40px 28px}
+}
+@media (hover:hover) and (pointer:fine) and (min-width:900px){
+  article{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);column-gap:56px;align-content:center;align-items:start;max-width:1120px}
+  article .src,article .next{grid-column:1/-1}
+  article .src{margin-top:18px}
+  article .story p:last-child{margin-bottom:0}
+  article h3{margin:22px 0 4px}
+  article .next{margin-top:16px;max-width:360px;justify-self:center}
 }
 
 @media (prefers-reduced-motion:reduce){.page.anim{transition:none}.hero.wide img.ready{animation:none}}

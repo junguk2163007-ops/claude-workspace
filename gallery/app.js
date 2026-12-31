@@ -92,7 +92,6 @@
     const w = list[i];
     const el = document.createElement('section');
     el.className = 'page';
-    el.dataset.i = i;
     el.innerHTML = `
       <div class="hero">
         <img alt="${esc(w.title)}, ${esc(w.by)}" draggable="false">
@@ -104,6 +103,7 @@
         </div>
       </div>
       <article>
+        <div class="facts">
         <p class="kicker">${CATS[w.cat]} · 큐레이터 노트</p>
         <h2>${esc(w.hook)}</h2>
         <p class="orig">${esc(w.title)} · ${esc(w.en)}</p>
@@ -113,9 +113,12 @@
           <dt>있는 곳</dt><dd>${esc(w.where)}</dd>
           <dt>형식</dt><dd>${esc(w.spec)}</dd>
         </dl>
+        </div>
+        <div class="notes">
         <div class="story">${w.story.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
         <h3>감상 포인트</h3>
         <ol class="look">${w.look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+        </div>
         <p class="src">
           그림: <a class="credit" href="${esc(filePage(w.file))}" target="_blank" rel="noopener">Wikimedia Commons</a><br>
           해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>
@@ -163,27 +166,59 @@
     el.classList.toggle('turning', deg < 0 && deg > -90);
   };
 
-  function render() {
-    book.textContent = '';
-    pages = { '-1': page(wrap(index - 1)), 0: page(index), 1: page(wrap(index + 1)) };
+  function place() {
     // 뒤에 깔리는 순서: 다음 < 현재 < 이전(왼쪽으로 접혀 있음)
-    pages[1].style.zIndex = 1; pages[0].style.zIndex = 2; pages[-1].style.zIndex = 3;
-    pose(pages[-1], -100);
-    book.append(pages[1], pages[0], pages[-1]);
+    [[1, 1, 0], [0, 2, 0], [-1, 3, -100]].forEach(([k, z, deg]) => {
+      pages[k].style.zIndex = z;
+      pose(pages[k], deg);
+      pages[k].classList.toggle('current', k === 0);
+    });
     $('#counter').textContent = `${index + 1} / ${list.length}`;
     store.set('hanjeom:last', list[index].id);
   }
 
+  function render() {
+    book.textContent = '';
+    pages = { '-1': page(wrap(index - 1)), 0: page(index), 1: page(wrap(index + 1)) };
+    place();
+    book.append(pages[1], pages[0], pages[-1]);
+  }
+
+  // 넘긴 뒤: 이미 보이던 페이지는 그대로 두고, 반대쪽 끝 한 장만 새로 만든다
+  function shift(dir) {
+    index = wrap(index + dir);
+    pages[-dir].remove();
+    pages[-dir] = pages[0];
+    pages[0] = pages[dir];
+    pages[dir] = page(wrap(index + dir));
+    // 지나간 작품은 돌아왔을 때 그림부터 보이게
+    pages[-dir].scrollTop = 0;
+    pages[-dir].querySelector('.hero').classList.remove('fit');
+    place();
+    book.append(pages[dir]);
+  }
+
+  let finishTurn = null; // 넘기는 중이면 바로 끝내는 함수
   function settle(el, deg, after) {
     busy = true;
+    void el.offsetWidth; // 방금 만든 페이지도 애니메이션이 되게
     el.classList.add('anim');
-    requestAnimationFrame(() => pose(el, deg));
-    setTimeout(() => { el.classList.remove('anim'); busy = false; after?.(); }, 580);
+    const done = () => {
+      clearTimeout(timer);
+      finishTurn = null;
+      el.classList.remove('anim');
+      pose(el, deg);
+      busy = false;
+      after?.();
+    };
+    const timer = setTimeout(done, 580);
+    finishTurn = done;
+    requestAnimationFrame(() => { if (finishTurn === done) pose(el, deg); });
   }
 
   function turn(dir) {
     if (busy || !pages[0]) return;
-    const done = () => { index = wrap(index + dir); render(); };
+    const done = () => shift(dir);
     if (dir > 0) settle(pages[0], -100, done);
     else settle(pages[-1], 0, done);
   }
@@ -220,10 +255,50 @@
   }
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
+  // 아래 키: 그림에서 해설로, 해설에서는 조금씩 더. 위 키: 반대로
+  function scrollPage(dir, repeat) {
+    const el = pages[0];
+    if (!el) return;
+    const top = el.querySelector('article').offsetTop;
+    const step = repeat ? 60 : el.clientHeight * 0.6;
+    const to = dir > 0
+      ? (el.scrollTop < top - 4 ? top : el.scrollTop + step)
+      : (el.scrollTop <= top + 4 ? 0 : Math.max(top, el.scrollTop - step));
+    el.scrollTo({ top: to, behavior: repeat ? 'auto' : 'smooth' });
+  }
+  // 컴퓨터: 휠을 한 번 내리면 해설면까지 한 번에, 해설 맨 위에서 한 번 올리면 작품으로
+  let wheelLock = 0;
+  if (desktop) book.addEventListener('wheel', (e) => {
+    const el = pages[0];
+    if (!el || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const now = performance.now();
+    const hold = (ms) => { e.preventDefault(); wheelLock = Math.max(wheelLock, now + ms); };
+    if (busy) return hold(0);
+    if (now < wheelLock) return hold(200); // 같은 손짓에서 이어지는 휠(관성)은 버린다
+    const top = el.querySelector('article').offsetTop;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+    if (el.scrollTop < top - 4) {
+      if (dy < 0 && el.scrollTop <= 0) return;
+      hold(600);
+      el.scrollTo({ top: dy > 0 ? top : 0, behavior: 'smooth' });
+    } else if (dy < 0 && el.scrollTop <= top + 4) {
+      hold(600);
+      el.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (dy < 0 && el.scrollTop + dy < top) {
+      hold(200);
+      el.scrollTop = top;
+    } // 해설이 화면보다 길면 그 안에서는 평소처럼 스크롤
+  }, { passive: false });
   addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') turn(1);
-    else if (e.key === 'ArrowLeft') turn(-1);
-    else if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; }
+    if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; return; }
+    if (!$('#sheet').hidden || !$('#settings').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+    const side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const down = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!side && !down) return;
+    e.preventDefault();
+    if (!e.repeat) finishTurn?.(); // 넘기는 중에 또 눌러도 바로 반응
+    if (side) turn(side);
+    else if (!busy) scrollPage(down, e.repeat);
   });
 
   /* ── 목록 ── */
@@ -276,6 +351,6 @@
     book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
     infoReady.then(() => apply(startId));
   } else render();
-  if (desktop) $('#hint').textContent = '스크롤하면 해설 · ← → 키로 작품 넘기기';
+  if (desktop) $('#hint').textContent = '↓ 키나 스크롤로 해설 · ← → 키로 작품 넘기기';
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
 })();
