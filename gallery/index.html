@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -49,7 +49,14 @@
   </button>
   <section id="auto">
     <h3 id="autoLabel">자동 넘김</h3>
-    <div id="every" role="radiogroup" aria-labelledby="autoLabel"></div>
+    <div id="every" class="seg" role="radiogroup" aria-labelledby="autoLabel"></div>
+    <form id="custom" novalidate>
+      <label for="num">직접 입력</label>
+      <input id="num" type="number" inputmode="numeric" pattern="[0-9]*" min="1" placeholder="30" autocomplete="off">
+      <div id="units" class="seg" role="radiogroup" aria-label="단위"></div>
+      <button type="submit">설정</button>
+    </form>
+    <p id="autoNote" role="status"></p>
     <p>정한 시간이 지나면 다음 작품으로 바뀌어요. 해설을 읽거나 확대해 볼 때는 안 넘어가요.</p>
   </section>
   <button id="lockOpen" type="button" class="row-btn">아이폰 잠금화면 배경 만들기 <span aria-hidden="true">›</span></button>
@@ -78,13 +85,13 @@
 </aside>
 
 <script src="works.js?v=7"></script>
-<script src="kr1.js?v=1"></script>
+<script src="kr1.js?v=2"></script>
 <script src="notes.js?v=4"></script>
 <script src="stories.js?v=4"></script>
 <script src="glossary.js?v=3"></script>
 <script src="terms.js?v=1"></script>
 <script src="zoom.js?v=1"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 <script src="lock.js?v=2"></script>
 </body>
 </html>

@@ -42,13 +42,15 @@
   if (!list.length) { region = field = 'all'; list = ALL; }
   let index = Math.max(0, list.findIndex((w) => w.id === (hashId || store.get('hanjeom:last'))));
 
-  /* ── 자동 넘김 간격(분). 마지막으로 작품이 바뀐 때를 기기에 저장해, 닫았다 다시 열어도 이어서 센다 ── */
-  const EVERY = { 0:'끔', 15:'15분', 30:'30분', 60:'1시간', 120:'2시간' };
-  let every = Number(store.get('hanjeom:auto'));
-  if (!Object.hasOwn(EVERY, every)) every = 0;
+  /* ── 자동 넘김 간격(초). 마지막으로 작품이 바뀐 때를 기기에 저장해, 닫았다 다시 열어도 이어서 센다 ── */
+  const EVERY = [[0, '끔'], [900, '15분'], [1800, '30분'], [3600, '1시간'], [7200, '2시간']];
+  const UNITS = { s: [1, '초'], m: [60, '분'], h: [3600, '시간'] };
+  const MIN = 10, MAX = 86400;
+  let every = Number(store.get('hanjeom:every') ?? Number(store.get('hanjeom:auto')) * 60); // 예전 값은 분
+  if (!(every === 0 || (every >= MIN && every <= MAX))) every = 0;
   let shownAt = Number(store.get('hanjeom:at')) || Date.now();
   const touch = () => { shownAt = Date.now(); store.set('hanjeom:at', String(shownAt)); };
-  const due = () => every > 0 && Date.now() - shownAt >= every * 60000;
+  const due = () => every > 0 && Date.now() - shownAt >= every * 1000;
   // 다시 열었을 때 정한 시간이 지났으면 다음 작품부터 (주소로 특정 작품을 연 때는 그대로)
   if (!hashId && store.get('hanjeom:last') && due() && list.length > 1) index = (index + 1) % list.length;
 
@@ -108,7 +110,7 @@
   function loadPack(name) {
     if (!packs.has(name)) packs.set(name, new Promise((done, fail) => {
       const s = document.createElement('script');
-      s.src = name + '-text.js?v=1';
+      s.src = name + '-text.js?v=2';
       s.onload = () => { packed.add(name); done(); };
       s.onerror = () => { packs.delete(name); s.remove(); fail(new Error(name)); };
       document.body.append(s);
@@ -409,7 +411,7 @@
     touch();
     turn(1);
   }
-  setInterval(tick, 5000);
+  setInterval(tick, 1000);
   document.addEventListener('visibilitychange', tick);
   addEventListener('pageshow', tick);
 
@@ -490,16 +492,56 @@
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
-  function renderAuto() {
-    $('#every').innerHTML = Object.entries(EVERY).sort((a, b) => a[0] - b[0])
-      .map(([k, v]) => `<button type="button" role="radio" data-min="${k}" aria-checked="${Number(k) === every}">${v}</button>`).join('');
+  const spell = (sec) => [[Math.floor(sec / 3600), '시간'], [Math.floor(sec % 3600 / 60), '분'], [sec % 60, '초']]
+    .filter(([n]) => n).map(([n, u]) => n + u).join(' ');
+  // 직접 입력한 숫자와 단위 (마지막에 넣은 값을 남겨 둔다)
+  let [num, unit] = (store.get('hanjeom:custom') || '/s').split('/');
+  if (!Object.hasOwn(UNITS, unit)) unit = 's';
+  function renderAuto(note) {
+    $('#every').innerHTML = EVERY
+      .map(([sec, v]) => `<button type="button" role="radio" data-sec="${sec}" aria-checked="${sec === every}">${v}</button>`).join('');
+    $('#units').innerHTML = Object.entries(UNITS)
+      .map(([k, v]) => `<button type="button" role="radio" data-unit="${k}" aria-checked="${k === unit}">${v[1]}</button>`).join('');
+    const input = $('#num');
+    if (document.activeElement !== input) input.value = num;
+    const own = every > 0 && !EVERY.some(([sec]) => sec === every);
+    $('#custom').classList.toggle('on', own);
+    if (note !== undefined || !$('#autoNote').dataset.keep) {
+      $('#autoNote').textContent = note || (own ? `지금은 직접 넣은 ${spell(every)}마다 넘어가요` : '');
+      $('#autoNote').dataset.keep = note ? '1' : '';
+    }
+  }
+  function setEvery(sec, note) {
+    every = sec;
+    store.set('hanjeom:every', String(every));
+    touch();
+    $('#autoNote').dataset.keep = '';
+    renderAuto(note);
   }
   $('#every').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    every = Number(b.dataset.min);
-    store.set('hanjeom:auto', String(every));
-    touch();
+    setEvery(Number(b.dataset.sec));
+  });
+  $('#units').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    unit = b.dataset.unit;
+    num = $('#num').value;
     renderAuto();
+  });
+  $('#custom').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#num');
+    const n = Math.floor(Number(input.value));
+    if (!(n > 0)) { $('#autoNote').dataset.keep = ''; renderAuto('숫자를 넣어 주세요'); return; }
+    const want = n * UNITS[unit][0];
+    const sec = Math.min(MAX, Math.max(MIN, want));
+    if (sec !== want) { unit = sec === MIN ? 's' : 'h'; num = String(sec === MIN ? MIN : MAX / 3600); }
+    else num = String(n);
+    store.set('hanjeom:custom', `${num}/${unit}`);
+    input.blur();
+    input.value = num;
+    const limit = want < MIN ? '가장 짧게는 10초예요. ' : want > MAX ? '가장 길게는 24시간이에요. ' : '';
+    setEvery(sec, `${limit}${spell(sec)}마다 넘어가요`);
   });
   function renderSettings() {
     renderFilters();

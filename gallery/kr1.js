@@ -14,7 +14,7 @@
   hye('hye-geommu', '쌍검대무', '雙劍對舞', 'Hyewon-Ssanggeomdaemu.jpg', '칼끝에 걸린 음악');
   hye('hye-juyu', '주유청강', '舟遊淸江', 'Hyewon-Juyucheonggang.jpg', '맑은 강 위의 하루');
   hye('hye-yeonso', '연소답청', '年少踏靑', 'Hyewon-Yeonsodapcheong.jpg', '도련님이 말고삐를 잡은 봄날');
-  hye('hye-wolya', '월야밀회', '月夜密會', 'Hyewon-Wolyamilhoe.jpg', '담 모퉁이의 비밀을 지켜보는 눈');
+  hye('hye-wolya', '월야밀회', '月夜密會', 'Hyewon-Wolyamilhoe.jpg', '달밤의 비밀을 지켜보는 눈');
   hye('hye-cheonggeum', '청금상련', '聽琴賞蓮', 'Hyewon-Cheonggeumsangryeon.jpg', '연꽃을 보며 듣는 소리');
   hye('hye-sangchun', '상춘야흥', '賞春野興', 'Hyewon-Sangchunyaheung.jpg', '진달래 아래의 작은 음악회');
 
@@ -23,7 +23,7 @@
   dan('dan-mudong', '무동', 'Dancing boy', 'Danwon Mudong.jpg', '그림에서 장단이 들립니다');
   dan('dan-tajak', '벼타작', 'Threshing', 'Danwon Byeotajak.jpg', '땀 흘리는 사람과 누워 있는 사람');
   dan('dan-ppallae', '빨래터', 'Washing place', '빨래터.jpg', '바위 뒤에 숨은 부채');
-  dan('dan-umul', '우물가', 'At the well', '우물가.jpg', '물 한 바가지와 돌린 고개');
+  dan('dan-umul', '우물가', 'At the well', '우물가.jpg', '물 한 바가지와 비낀 눈길');
   dan('dan-jumak', '주막', 'Tavern', '주막.jpg', '길 위의 한 끼');
   dan('dan-daejang', '대장간', 'Blacksmith', '대장간.jpg', '쇠가 식기 전에');
 
