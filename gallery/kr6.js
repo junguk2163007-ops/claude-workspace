@@ -49,7 +49,7 @@
   G(D, 'cupsaucer', '청자 상감 국화무늬 잔과 받침', '靑磁象嵌菊花文盞托', '12~13세기', '청자 상감 · 높이 11.5cm', 'Floral-shaped Cup and Saucer with Inlaid Chrysanthemum Design', '1928.171', '국화 핀 술잔');
   G(D, 'treevase', '청자 상감 연꽃 매화 대나무무늬 병', '靑磁象嵌蓮梅竹文甁', '12세기', '청자 상감 · 높이 30.3cm', 'Vase with Inlaid Lotus, Plum, and Bamboo Design', '1918.471', '창 안에 그린 나무', 'jpg');
   G(R, 'kundika2', '첨대 솟은 청동 정병', '靑銅淨甁', '12세기 후반', '청동 · 높이 39.5cm', 'Water Ewer for Rituals (Kundika)', '1991.58', '관음의 물병');
-  G(D, 'melonpeony', '청자 음각 모란무늬 참외 모양 주전자', '靑磁陰刻牡丹文瓜形注子', '고려', '청자 음각 · 높이 18.3cm', 'Melon-shaped Ewer with Incised Peony Design', '1921.618', '골마다 핀 모란', 'jpg');
+  G(D, 'melonpeony', '청자 상감 국화무늬 참외 모양 주전자', '靑磁象嵌菊花文瓜形注子', '13세기', '청자 상감 · 높이 18.3cm', 'Melon-shaped Ewer with Incised Peony Design', '1921.618', '골마다 핀 국화', 'jpg');
   G(D, 'flowercup', '청자 음각 국화무늬 꽃모양 잔', '靑磁陰刻菊花文花形盞', '12~13세기', '청자 음각 · 높이 6.9cm', 'Floral-shaped Cup with Incised Chrysanthemum Design', '1918.427', '손안의 꽃 한 송이');
   G(D, 'figureewer', '청자 상감 인물 버들무늬 주전자', '靑磁象嵌人物柳文注子', '13세기', '청자 상감 · 높이 20.4cm', 'Pitcher with Inlaid Figure and Willow Design', '1917.356', '버드나무 아래 두 사람');
   G(D, 'openwork', '청자 투각 돈 조각', '靑磁透刻墩片', '13세기', '청자 투각 · 27.5×20.3cm', 'Fragment of Garden Stool with Openwork Design', '1918.418', '바람이 지나는 의자');
