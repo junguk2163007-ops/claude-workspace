@@ -111,7 +111,7 @@
   function loadPack(name) {
     if (!packs.has(name)) packs.set(name, new Promise((done, fail) => {
       const s = document.createElement('script');
-      s.src = name + '-text.js?v=2';
+      s.src = name + '-text.js?v=3';
       s.onload = () => { packed.add(name); done(); };
       s.onerror = () => { packs.delete(name); s.remove(); fail(new Error(name)); };
       document.body.append(s);
@@ -179,7 +179,7 @@
     const d = info.get(w.file), a = el.querySelector('.credit');
     if (!d || !a) return;
     a.href = d.page;
-    a.textContent = [d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
+    a.textContent = [/unknown/i.test(d.author) ? '' : d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
   }
 
   function page(i) {
