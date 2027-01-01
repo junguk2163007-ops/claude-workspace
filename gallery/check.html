@@ -13,6 +13,11 @@ img{width:100%;height:110px;object-fit:contain;background:#222;display:block}
 li.bad{color:#ff8a75}
 body.big ul{grid-template-columns:repeat(4,1fr)}
 body.big img{height:292px}
+body.find ul{grid-template-columns:repeat(8,1fr);gap:6px}
+body.find li{position:relative;min-width:0}
+body.find li::before{content:attr(data-n);position:absolute;top:0;left:0;background:#000;color:#ffd479;font-size:12px;padding:0 4px}
+body.find img{height:130px}
+body.find li div{font-size:8px;line-height:1.2;height:20px;overflow:hidden;color:#999;word-break:break-all}
 </style>
 </head>
 <body>
@@ -20,9 +25,36 @@ body.big img{height:292px}
 <ul id="grid"></ul>
 <script src="works.js?v=7"></script>
 <script>
+// ?find=검색식&page=0 : 위키미디어 공용에서 자유 이용 후보를 48점씩 훑어보기 (작품 고를 때만 씀)
+async function find(query, page) {
+  const sum = document.getElementById('sum'), grid = document.getElementById('grid');
+  document.body.classList.add('find');
+  const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6'
+    + '&gsrlimit=48&gsroffset=' + page * 48 + '&gsrinfo=totalhits&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=250'
+    + '&iiextmetadatafilter=LicenseShortName&gsrsearch=' + encodeURIComponent(query));
+  const data = await res.json();
+  const list = (data.query?.pages || []).sort((a, b) => a.index - b.index);
+  sum.textContent = '전체 ' + (data.query?.searchinfo?.totalhits ?? '?') + ' · ' + page + '쪽';
+  let n = page * 48;
+  for (const p of list) {
+    const ii = p.imageinfo?.[0];
+    const lic = ii?.extmetadata?.LicenseShortName?.value || '';
+    n += 1;
+    if (!ii || !/^(cc0|public domain|pd|cc by|kogl)/i.test(lic)) continue;
+    const li = document.createElement('li'), img = new Image(), label = document.createElement('div');
+    label.textContent = n + ' | ' + p.title.slice(5) + ' | ' + ii.width + 'x' + ii.height + ' | ' + lic;
+    img.alt = '';
+    img.src = ii.thumburl || ii.url;
+    li.dataset.n = n;
+    li.append(img, label);
+    grid.append(li);
+    await new Promise((r) => setTimeout(r, 120));
+  }
+}
 (async () => {
   // ?big&from=12 : 큰 그림으로 12점씩 훑어보기, ?files=이름|이름 : 후보 파일 비교
   const q = new URLSearchParams(location.search);
+  if (q.get('find')) return find(q.get('find'), +q.get('page') || 0);
   const big = q.has('big');
   if (big) document.body.classList.add('big');
   let works = window.WORKS;
