@@ -1483,6 +1483,12 @@
     );
   }
 
+  // 제목 누르기: 보던 화면과 스크롤 위치를 적어 두고 새로고침(돌아오면 같은 자리)
+  function reloadApp() {
+    rememberView();
+    window.location.reload();
+  }
+
   function renderBar() {
     const due = P.dueReviews(S).length;
     const off = tabsOff();
@@ -1497,7 +1503,28 @@
           'div',
           { class: 'brand' },
           h('span', { html: '<svg viewBox="0 0 30 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M2 9c3.5-9 6.5-9 10 0s6.5 9 10 0 4-6 6-6"/></svg>', 'aria-hidden': 'true' }),
-          h('span', null, '통전', h('span', { class: 'bolt', 'aria-hidden': 'true', html: '<svg viewBox="0 0 10 16" fill="currentColor"><path d="M6.4 0 0.6 9.2h3.6L3 16l6.4-9.4H5.6z"/></svg>' }), '기사 ', h('small', null, '전기기사 필기')),
+          h(
+            'span',
+            {
+              class: 'brand-title',
+              id: 'brand-title',
+              role: 'button',
+              tabindex: '0',
+              title: '새로고침',
+              'aria-label': '통전기사 · 새로고침',
+              onclick: reloadApp,
+              onkeydown: (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  reloadApp();
+                }
+              },
+            },
+            '통전',
+            h('span', { class: 'bolt', 'aria-hidden': 'true', html: '<svg viewBox="0 0 10 16" fill="currentColor"><path d="M6.4 0 0.6 9.2h3.6L3 16l6.4-9.4H5.6z"/></svg>' }),
+            '기사 ',
+            h('small', null, '전기기사 필기')
+          ),
           h('button', {
             class: 'home-btn',
             id: 'home-btn',

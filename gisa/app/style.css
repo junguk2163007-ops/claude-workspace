@@ -5421,6 +5421,24 @@ body.calc-full #calc .demo ~ .calc-q {
     transform: translateX(-100%);
   }
 }
+/* 아이패드: 계산기는 왼쪽에서, 질문 창은 오른쪽에서 들어옴 */
+@media (min-width: 700px) and (max-width: 939px) and (prefers-reduced-motion: no-preference) {
+  body.calc-full.calc-open #calc {
+    animation-name: from-left;
+  }
+  body.ai-full-open #side {
+    animation-name: from-right;
+  }
+}
+@media (min-width: 940px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  body.calc-dock #calc,
+  body.calc-open #calc {
+    animation: from-left 0.2s ease-out;
+  }
+  body.has-side #side {
+    animation: from-right 0.2s ease-out;
+  }
+}
 
 /* 폰 머리글: 계산기·질문 버튼을 아래로 옮긴 만큼 남은 아이콘을 크게 */
 @media (max-width: 430px) {
@@ -5491,4 +5509,15 @@ body.calc-tight .pad-title strong {
 }
 body.calc-tight .pad-title span:not(.pad-mark) {
   display: none;
+}
+
+/* 제목을 누르면 새로고침 */
+.brand-title {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.brand-title:active {
+  opacity: 0.5;
 }

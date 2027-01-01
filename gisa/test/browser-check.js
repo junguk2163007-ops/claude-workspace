@@ -2533,6 +2533,59 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(await page.isVisible('#calc'), '960px: 머리글 버튼으로 떠 있는 계산기 열기');
     await page.click('#tool-calc');
     check(!(await page.isVisible('#calc')) && (await page.evaluate(() => GISA.tools.on('calc'))), '960px: 다시 누르면 닫힘(끄는 게 아님)');
+    // 아이패드: 왼쪽은 계산기, 오른쪽은 질문 창을 손가락으로 넣고 빼기
+    const shows = async () => [await page.isVisible('#calc'), await page.isVisible('#side')].map(Number).join('');
+    const settle = () => page.waitForTimeout(350);
+    for (const [w, h] of [[1180, 746], [1024, 694]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(() => { document.getElementById('tab-practice').click(); GISA.tools.set('calc', true); GISA.tools.set('ai', true); });
+      await page.waitForTimeout(250);
+      await drag(w * 0.4, w * 0.4 - 220, 560);
+      await settle();
+      check((await shows()) === '01', w + 'px: 왼쪽 절반을 왼쪽으로 밀면 계산기가 들어감 ' + (await shows()));
+      await drag(w * 0.55, w * 0.55 + 220, 560); // 계산기가 빠지면 질문 창이 넓어지므로 손잡이에서 떨어진 곳
+      await settle();
+      check((await shows()) === '00', w + 'px: 오른쪽 절반을 오른쪽으로 밀면 질문 창이 들어감 ' + (await shows()));
+      await drag(w * 0.15, w * 0.15 + 220, 560);
+      await settle();
+      check((await shows()) === '10', w + 'px: 왼쪽에서 당기면 계산기가 나옴 ' + (await shows()));
+      await drag(w * 0.85, w * 0.85 - 220, 560);
+      await settle();
+      check((await shows()) === '11', w + 'px: 오른쪽에서 당기면 질문 창이 나옴 ' + (await shows()));
+      // 패널 위를 직접 밀어도 됨
+      await drag(w - 250, w - 40, 400);
+      await settle();
+      check((await shows()) === '10', w + 'px: 질문 창 위에서 바깥으로 밀면 들어감 ' + (await shows()));
+      await drag(w - 40, w - 250, 560);
+      await settle();
+      await drag(250, 40, 400);
+      await settle();
+      check((await shows()) === '01', w + 'px: 계산기 키 위에서 바깥으로 밀면 들어감(키는 안 눌림) ' + (await shows()));
+      check((await page.evaluate(() => GISA.calcUi.calc.text())) === '', w + 'px: 밀 때 계산기에 글자가 안 찍힘');
+    }
+    await page.setViewportSize({ width: 820, height: 1106 });
+    await page.waitForTimeout(200);
+    await drag(100, 500, 700);
+    await settle();
+    check((await shows()) === '10', '아이패드 세로: 오른쪽으로 당기면 왼쪽 서랍(계산기) ' + (await shows()));
+    await drag(600, 100, 200);
+    await settle();
+    check((await shows()) === '00', '아이패드 세로: 왼쪽으로 밀면 계산기가 들어감');
+    await drag(600, 100, 700);
+    await settle();
+    check((await shows()) === '01', '아이패드 세로: 왼쪽으로 당기면 오른쪽 서랍(질문 창) ' + (await shows()));
+    await drag(100, 500, 300);
+    await settle();
+    check((await shows()) === '00', '아이패드 세로: 오른쪽으로 밀면 질문 창이 들어감');
+    // 제목을 누르면 새로고침하고 보던 화면으로 돌아옴
+    await page.setViewportSize({ width: 820, height: 1106 });
+    await page.click('#tab-review');
+    await page.evaluate(() => (window.__mark = 1));
+    await Promise.all([page.waitForEvent('load'), page.click('#brand-title')]);
+    await page.waitForSelector('#tab-review[aria-selected="true"]');
+    check((await page.evaluate(() => window.__mark)) === undefined, '제목을 누르면 새로고침하고 보던 화면 유지');
+    await page.click('#tab-practice');
+    await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     // 머리글 버튼이 가려지거나 넘치지 않음
     for (const w of [320, 375, 940, 1024]) {
       await page.setViewportSize({ width: w, height: 700 });
