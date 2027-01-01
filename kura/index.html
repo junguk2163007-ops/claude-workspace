@@ -153,7 +153,16 @@
   <div class="pair">
     <button type="button" id="qr-scan" class="primary">QR로 연결</button>
     <p id="qr-scan-hint" class="hint">PC의 Kura에서 ⚙ → '다른 기기용 QR 보기'를 누른 뒤 찍으세요. 아래에 직접 입력해도 돼요</p>
+    <div id="key-paste-box">
+      <label>복사한 연결 정보 붙여넣기 <input id="key-paste" type="password" autocomplete="off" placeholder="연결된 기기에서 복사한 글자"></label>
+      <p id="key-msg" role="status" hidden></p>
+      <p class="hint">연결된 PC의 Kura에서 ⚙ → '연결 정보 복사'를 누른 뒤 여기에 붙여 넣으세요</p>
+    </div>
     <button type="button" id="qr-show">다른 기기용 QR 보기</button>
+    <div id="key-copy-box">
+      <button type="button" id="key-copy">연결 정보 복사</button>
+      <p class="hint">Secret 키가 들어 있어요. 남에게 보내지 말고, 옮길 때 쓴 메시지는 지워 주세요</p>
+    </div>
     <div id="qr-box" hidden>
       <canvas id="qr-canvas" width="0" height="0" role="img" aria-label="클라우드 연결 QR"></canvas>
       <p class="hint">이 QR에는 Secret 키가 들어 있어요. 캡처하거나 남에게 보여주지 마세요</p>

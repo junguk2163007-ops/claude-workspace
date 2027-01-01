@@ -1,6 +1,6 @@
 // 서재, 가져오기, 클라우드 작업, 사이트 탭
 (() => {
-  const VERSION = 18;   // 게시할 때마다 sw.js의 V와 함께 올린다
+  const VERSION = 19;   // 게시할 때마다 sw.js의 V와 함께 올린다
   const $ = id => document.getElementById(id);
   const IMG = /\.(jpe?g|png|gif|webp|avif|bmp)$/i;
   const VID = /\.(mp4|m4v|mov|webm|mkv|avi)$/i;
@@ -1237,7 +1237,8 @@
 
   function pairButtons() {
     Pair.hide();
-    $('qr-scan').hidden = $('qr-scan-hint').hidden = Cloud.on;
+    $('qr-scan').hidden = $('qr-scan-hint').hidden = $('key-paste-box').hidden = Cloud.on;
+    $('key-copy-box').hidden = !Cloud.on;
   }
 
   async function connectWith(input) {
@@ -1251,6 +1252,7 @@
       await sync(false);
       render();
     } catch (err) { msg.textContent = err.message; }
+    msg.scrollIntoView({ block: 'nearest' });
   }
 
   function connect(e) {
@@ -1258,10 +1260,10 @@
     connectWith({ endpoint: $('s-endpoint').value, bucket: $('s-bucket').value, accessKey: $('s-access').value, secretKey: $('s-secret').value });
   }
 
-  // QR에서 읽은 설정. 남이 만든 QR에 연결되지 않게 버킷을 보여주고 묻는다.
-  function paired(cfg) {
+  // QR이나 붙여 넣은 글자에서 읽은 설정. 남이 만든 것에 연결되지 않게 버킷을 보여주고 묻는다.
+  function paired(cfg, from) {
     const account = new URL(cfg.endpoint).host.slice(0, 6);
-    if (!confirm(`버킷 '${cfg.bucket}' (계정 ${account}…)에 연결할까요? 내 PC에서 띄운 QR일 때만 확인을 누르세요`)) return;
+    if (!confirm(`버킷 '${cfg.bucket}' (계정 ${account}…)에 연결할까요? ${from === 'text' ? '내가 복사한 연결 정보' : '내 PC에서 띄운 QR'}일 때만 확인을 누르세요`)) return;
     $('s-endpoint').value = cfg.endpoint;
     $('s-bucket').value = cfg.bucket;
     $('s-access').value = cfg.accessKey;
