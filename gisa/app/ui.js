@@ -1570,6 +1570,34 @@
     const at = bar.querySelector('.tab[aria-selected="true"]');
     if (tb && at && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = at.getBoundingClientRect().left - tb.getBoundingClientRect().left + tb.scrollLeft - (tb.clientWidth - at.offsetWidth) / 2;
     paintSyncDot();
+    fitBar();
+    watchBar(bar);
+  }
+
+  // 머리글 첫 줄이 넘치면 한 단계씩 접음. 글자 크기, 연속 정답 자릿수, 기기 글꼴, 패널 폭에 따라 필요한 폭이 달라서 재어 보고 정함
+  function fitBar() {
+    const br = document.querySelector('#bar .brand');
+    if (!br) return;
+    br.classList.remove('fit-1', 'fit-2', 'fit-3', 'fit-4');
+    // 숨긴 버튼(폰의 도구 버튼)은 빼고, 보이는 마지막 것이 줄 밖으로 나갔는지
+    const over = () => {
+      const last = Array.prototype.filter.call(br.children, (k) => k.offsetWidth).pop();
+      return !!last && last.getBoundingClientRect().right > br.getBoundingClientRect().right + 0.5;
+    };
+    for (const c of ['fit-1', 'fit-2', 'fit-3', 'fit-4']) {
+      if (!over()) break;
+      br.classList.add(c);
+    }
+  }
+  let barWatched = false;
+  function watchBar(bar) {
+    if (barWatched) return;
+    barWatched = true;
+    // 회전·패널 여닫기로 폭이 바뀌거나, 저장 표시가 늦게 붙거나, 글꼴이 늦게 읽혀도 다시 맞춤
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => requestAnimationFrame(fitBar)).observe(bar);
+    else window.addEventListener('resize', fitBar);
+    new MutationObserver(fitBar).observe(bar, { childList: true, characterData: true, subtree: true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitBar);
   }
 
   // ───────── 연습 탭 ─────────

@@ -2488,7 +2488,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#side-close');
     // 연속 정답 숫자가 커져도 머리글이 넘치지 않음
     await page.evaluate(() => { GISA.ui._state().streak.cur = 888; document.getElementById('tab-review').click(); });
-    check((await noOverflow(page)) && (await page.isVisible('#build-stamp')), '390px: 연속 888이어도 머리글 넘침 없음(업데이트 시각 유지)');
+    const oneLine = () => page.evaluate(() => { const br = document.querySelector('#bar .brand'); const kids = [...br.children].filter((k) => k.offsetWidth); const mid = kids.map((k) => { const r = k.getBoundingClientRect(); return r.y + r.height / 2; }); return Math.max(...mid) - Math.min(...mid) < 12 && kids.pop().getBoundingClientRect().right <= br.getBoundingClientRect().right + 0.5; });
+    check((await noOverflow(page)) && (await oneLine()), '390px: 연속 888이어도 머리글 한 줄');
     await page.evaluate(() => { GISA.ui._state().streak.cur = 0; document.getElementById('tab-practice').click(); GISA.ui._load('t:ohm-current#3'); });
     // 밀어서 여닫기: 왼쪽으로 밀면 계산기, 오른쪽으로 밀면 질문 창
     const cdp = await ctx.newCDPSession(page);
@@ -2538,6 +2539,13 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await page.waitForTimeout(150);
       const hidden = await page.evaluate(() => ['home-btn', 'wiki-open', 'font-btn', ...(innerWidth < 940 ? ['fab-calc', 'fab-ai'] : ['tool-calc', 'tool-ai'])].filter((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(r.width && r.right <= innerWidth && t && e.contains(t)); }));
       check(hidden.length === 0 && (await noOverflow(page)), w + 'px 머리글 버튼이 모두 눌림 ' + hidden.join());
+    }
+    // 아이패드: 연속 정답 자릿수나 글자 크기가 커져도 질문 버튼이 다음 줄로 밀리지 않음
+    for (const w of [940, 1024, 1080, 1180, 1366]) {
+      await page.setViewportSize({ width: w, height: 720 });
+      await page.evaluate(() => { GISA.ui._state().streak.cur = 1888; GISA.ui._state().settings.fontScale = 1.3; document.documentElement.style.setProperty('--fs', '1.3'); document.getElementById('tab-review').click(); });
+      await page.waitForTimeout(200);
+      check((await oneLine()) && (await page.isVisible(w < 940 ? '#fab-ai' : '#tool-ai')), w + 'px: 글자 크게·연속 1888에서도 머리글 한 줄');
     }
     check(errors.length === 0, '폰 토글 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
