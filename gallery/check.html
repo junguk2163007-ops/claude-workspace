@@ -114,6 +114,30 @@ async function show(list) {
   await sheet(pick.map((p) => ({ label: p.label, sub: shortName(p.t) + (p.c > 1 ? ' ×' + p.c : ''), src: info.get(p.t).thumburl || info.get(p.t).url })));
   document.getElementById('sum').textContent = '후보 ' + all.length + ' · 안 쓴 것 ' + pick.length + ' · 다 그림';
 }
+// ?crop=1.4 : 가로/세로가 그보다 긴 작품이 휴대폰 화면(가운데 채움)에서 어떻게 보이는지
+async function crop(min) {
+  const works = window.WORKS.filter((w) => w.pack !== 'kr2');
+  const info = await imageinfo(works.map((w) => 'File:' + w.file), 960);
+  const wide = [];
+  for (const w of works) {
+    const ii = info.get('File:' + w.file) || info.get('File:' + w.file.replace(/_/g, ' '));
+    if (ii && ii.width / ii.height >= min) wide.push({ w, ii });
+  }
+  const W = 120, H = 261, cols = 10;
+  const cv = document.createElement('canvas');
+  cv.width = W * cols; cv.height = (H + 18) * Math.max(1, Math.ceil(wide.length / cols));
+  cv.style.cssText = 'display:block;width:' + cv.width + 'px';
+  document.getElementById('grid').replaceWith(cv);
+  const g = cv.getContext('2d');
+  await Promise.all(wide.map(async ({ w, ii }, i) => {
+    await new Promise((r) => setTimeout(r, i * 150));
+    const img = await new Promise((done) => { const m = new Image(); m.onload = () => done(m); m.onerror = () => done(null); m.src = ii.thumburl || ii.url; });
+    const x = (i % cols) * W, y = Math.floor(i / cols) * (H + 18);
+    if (img) { const sw = img.height * W / H; g.drawImage(img, (img.width - sw) / 2, 0, sw, img.height, x + 1, y, W - 2, H); }
+    g.fillStyle = '#ffd479'; g.font = '11px sans-serif'; g.fillText(w.title, x + 2, y + H + 13, W - 4);
+  }));
+  document.getElementById('sum').textContent = '가로 긴 작품 ' + wide.length + ' · 다 그림';
+}
 async function out(list) {
   const all = cands();
   const pick = numbers(list).map((p) => { const [n, k] = p.split('.'); return { n: p, t: all[n].v[+k || 0] }; });
@@ -148,6 +172,7 @@ addEventListener('unhandledrejection', (e) => { document.getElementById('sum').t
   if (q.get('views')) return views(q.get('views'));
   if (q.get('out')) return out(q.get('out'));
   if (q.get('show')) return show(q.get('show'));
+  if (q.get('crop')) return crop(+q.get('crop'));
   const big = q.has('big');
   if (big) document.body.classList.add('big');
   let works = window.WORKS;
