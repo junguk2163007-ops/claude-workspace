@@ -24,7 +24,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
 <script>
 // 작품 고를 때만 쓰는 도구
 //  ?find=검색식&page=0 : 위키미디어 공용 후보를 번호 붙인 그림판으로 (번호는 이 브라우저에 쌓인다)
-//  ?views=12,30 : 그 번호의 다른 각도 사진 / ?out=0-5,9,12.1 : 고른 번호의 파일 이름과 작품 정보
+//  ?show=0-127 : 쌓인 후보 다시 보기 / ?views=12,30 : 그 번호의 다른 각도 사진 / ?out=0-5,9,12.1 : 고른 번호의 파일 이름과 작품 정보
 const API = 'https://commons.wikimedia.org/w/api.php';
 const ask = async (params) => (await fetch(API + '?origin=*', { method: 'POST',
   body: new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...params }) })).json();
@@ -105,6 +105,14 @@ async function views(list) {
   await sheet(pick.map((p) => ({ label: p.label, sub: shortName(p.t), src: info.get(p.t).thumburl || info.get(p.t).url })));
   document.getElementById('sum').textContent = '다 그림';
 }
+// ?show=0-127 : 쌓인 후보를 다시 그림판으로 (이미 앱에 넣은 파일은 뺀다)
+async function show(list) {
+  const all = cands(), used = new Set(window.WORKS.map((w) => 'File:' + w.file));
+  const pick = numbers(list).filter((n) => all[n] && !all[n].v.some((t) => used.has(t))).map((n) => ({ label: n, t: all[n].v[0], c: all[n].v.length }));
+  const info = await imageinfo(pick.map((p) => p.t), 250);
+  await sheet(pick.map((p) => ({ label: p.label, sub: shortName(p.t) + (p.c > 1 ? ' ×' + p.c : ''), src: info.get(p.t).thumburl || info.get(p.t).url })));
+  document.getElementById('sum').textContent = '후보 ' + all.length + ' · 안 쓴 것 ' + pick.length + ' · 다 그림';
+}
 async function out(list) {
   const all = cands();
   const pick = numbers(list).map((p) => { const [n, k] = p.split('.'); return { n: p, t: all[n].v[+k || 0] }; });
@@ -138,6 +146,7 @@ addEventListener('unhandledrejection', (e) => { document.getElementById('sum').t
   if (q.get('find')) return find(q.get('find'), +q.get('page') || 0);
   if (q.get('views')) return views(q.get('views'));
   if (q.get('out')) return out(q.get('out'));
+  if (q.get('show')) return show(q.get('show'));
   const big = q.has('big');
   if (big) document.body.classList.add('big');
   let works = window.WORKS;
