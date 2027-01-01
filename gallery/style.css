@@ -177,9 +177,11 @@ article::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;
 .row-btn span{color:var(--dim);font-size:20px}
 #lock>*{max-width:560px;margin-inline:auto}
 .lock-lead{margin-block:16px;color:var(--dim);font-size:14px;line-height:1.6;word-break:keep-all}
-#lockScope{display:flex;flex-wrap:wrap;gap:8px}
-#lockScope button{padding:7px 13px;border:1px solid var(--line);border-radius:20px;font-size:13px}
-#lockScope button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#17130d}
+#lockScope,#lockSets{display:flex;flex-wrap:wrap;gap:8px}
+#lockSets{margin-top:8px}
+#lockSets:empty{display:none}
+#lockScope button,#lockSets button{padding:7px 13px;border:1px solid var(--line);border-radius:20px;font-size:13px}
+#lockScope button[aria-pressed="true"],#lockSets button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#17130d}
 #lock .primary{display:block;width:100%;margin-top:12px;padding:13px;border-radius:12px;background:var(--accent);color:#17130d;font-weight:700;font-size:15px}
 #lock .primary[hidden]{display:none}
 #lock .primary:disabled{opacity:.5}

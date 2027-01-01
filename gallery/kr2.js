@@ -39,7 +39,7 @@
   P('gyujanggak', '규장각도', '奎章閣圖', '김홍도', '1776', '국립중앙박물관', '비단에 채색', '규장각도, 김홍도.jpg', 'https://www.museum.go.kr/site/main/relic/search/view?relicId=2665', '새 임금이 지은 책의 집');
   P('goryeo-amita', '아미타삼존도', '阿彌陀三尊圖', '고려의 화승', '13세기 무렵', NY, '비단에 채색과 금 · 114.9×59.1cm', '아미타삼존도 고려-阿彌陀三尊圖 高麗-Amitabha triad MET DT5218.jpg', MET + '39882', '금빛으로 앉은 서방의 부처');
   P('goryeo-amita-jijang', '아미타불과 지장보살', '阿彌陀佛・地藏菩薩圖', '고려의 화승', '14세기 전반', NY, '비단에 채색 · 94.6×55.6cm', '아미타불과 지장보살도- 고려-阿彌陀佛・地藏菩薩圖-高麗-Amitabha and Kshitigarba MET DT202809.jpg', MET + '39881', '두 분이 나란히 선 화폭');
-  P('beophwa', '법화경 변상도', '妙法蓮華經變相圖', '고려의 사경승', '1340년 무렵', NY, '감색 종이에 금·은 · 절첩본', '법화경변상도 고려-妙法蓮華經卷第二變相圖 高麗-Illustrated Manuscript of the Lotus Sutra MET DP270192.jpg', MET + '36451', '남색 종이에 금으로 쓴 경전');
+  P('beophwa', '감지 금니 법화경', '妙法蓮華經 寫經', '고려의 사경승', '1340년 무렵', NY, '감색 종이에 금·은 · 절첩본', '법화경변상도 고려-妙法蓮華經卷第二變相圖 高麗-Illustrated Manuscript of the Lotus Sutra MET DP270192.jpg', MET + '36451', '남색 종이에 금으로 쓴 경전');
   P('seokga-samjon', '석가삼존도', '釋迦三尊圖', '조선의 화승', '1565', NY, '비단에 채색과 금 · 60.5×32cm', '석가삼존도 조선-釋迦三尊圖 朝鮮-Shakyamuni triad MET DP355788.jpg', MET + '74813', '어두운 비단 위의 금선');
   P('sinjung', '신중도', '神衆圖', '조선의 화승', '16세기 후반', NY, '삼베에 채색 · 215.9×221cm', '범천왕을 중심으로 한 신중도 조선-神衆圖 朝鮮-Brahma with attendants and musicians MET DT5233.jpg', MET + '39887', '법을 지키는 하늘의 무리');
   P('amita-hoe', '아미타 극락회도 초본', '阿彌陀極樂會圖', '조선의 화승', '18세기 말~19세기 초', NY, '종이에 먹 · 151.1×151.1cm', '극락에서 설법하는 아미타불-조선-阿彌陀極樂會圖 朝鮮-Amitabha Buddha’s assembly in the Western Paradise MET DP253266.jpg', MET + '76764', '채색하기 전의 밑그림');
@@ -62,10 +62,10 @@
   D('goryeo-pyoju', '고려 표주박 모양 병', '瓢形甁', '고려의 도공', '12세기 초', NY, '도기 · 높이 41.6cm', '표주박 모양 병 고려-瓢形甁 高麗-Gourd-shaped bottle MET DT4134.jpg', MET + '39521', '유약이 절로 앉은 병');
   D('cheolhwa-yeon', '청자 철화 연꽃 매병', '靑磁鐵畫蓮花文梅甁', '고려의 도공', '11세기', NY, '청자 철화 · 높이 26.7cm', '청자 철화 연꽃 무늬 매병 고려-靑磁鐵畫蓮花文梅甁 高麗-Maebyeong with lotus decoration MET DP341420.jpg', MET + '42305', '검은 붓으로 핀 연꽃');
   D('unhak-maebyeong2', '청자 상감 운학 작은 매병', '靑磁象嵌雲鶴文梅甁', '고려의 도공', '12세기 후반', NY, '청자 상감 · 높이 33.7cm', '청자 상감 구름 학 무늬 매병 고려-靑磁象嵌雲鶴文梅甁 高麗-Maebyeong decorated with cranes and clouds MET DP240199.jpg', MET + '42301', '구름 사이의 학');
-  D('moran-eo', '청자 상감 물고기 대접', '靑磁象嵌牡丹魚文大楪', '고려의 도공', '12세기 후반', NY, '청자 상감 · 지름 17.8cm', '청자 상감 모란 물고기 무늬 대접 고려-靑磁象嵌牡丹魚文大楪 高麗-Bowl with decoration of fish MET DP253572.jpg', MET + '51358', '그릇 속에서 노는 물고기');
+  D('moran-eo', '청자 상감 꽃무늬 대접', '靑磁象嵌牡丹魚文大楪', '고려의 도공', '12세기 후반', NY, '청자 상감 · 지름 17.8cm', '청자 상감 모란 물고기 무늬 대접 고려-靑磁象嵌牡丹魚文大楪 高麗-Bowl with decoration of fish MET DP253572.jpg', MET + '51358', '바깥에 박아 넣은 꽃 한 송이');
   D('yong-geoul', '고려 두 마리 용 거울', '銅製雙龍文圓形鏡', '고려의 장인', '11~12세기', NY, '청동 · 지름 26.7cm', '동제 두 마리 용 무늬 거울 고려-銅製雙龍文圓形鏡 高麗-Mirror decorated with dragons MET DP100670.jpg', MET + '49618', '뒷면에 도는 두 마리 용');
 
-  R('geumdong-small', '통일신라 금동여래 작은 입상', '金銅如來立像', '통일신라의 장인', '8세기', NY, '금동 · 높이 17.1cm', '금동여래입상 통일신라 -金銅如來立像 統一新羅-Standing Buddha MET DP253262.jpg', MET + '51304', '손바닥만 한 부처');
+  R('geumdong-small', '통일신라 금동여래 작은 입상', '金銅如來立像', '통일신라의 장인', '8세기', NY, '금동 · 높이 17.1cm', '금동여래입상 통일신라 -金銅如來立像 統一新羅-Standing Buddha MET DP253260.jpg', MET + '51304', '손바닥만 한 부처');
   R('silla-jangyeong', '신라 긴목 항아리', '長頸壺', '신라의 도공', '5세기 중엽', NY, '도기 · 높이 33cm', '장경호 삼국 (신라)-長頸壺 三國 (新羅)-Footed Jar MET DP252971.jpg', MET + '39506', '굽다리 위의 긴 목');
   R('silla-gobae', '신라 뚜껑 굽다리접시', '有蓋高杯', '신라의 도공', '5~6세기', NY, '도기 · 높이 23.5cm', '뚜껑 있는 굽다리 접시 신라-有蓋高杯 新羅-Pedestal dish with cover MET DP100692.jpg', MET + '39502', '구멍 뚫린 높은 받침');
 })();

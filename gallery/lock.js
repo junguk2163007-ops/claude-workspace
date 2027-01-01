@@ -11,13 +11,17 @@
   const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
   const TOP = 0.27, BOTTOM = 0.165; // 시계 자리, 손전등·카메라 단추 자리
   const BATCH = 25;
+  const SET = 100; // 한 번에 만드는 최대 장수 (아이폰은 메모리가 적다)
 
   let scope = 'picked';
+  let set = 0; // 작품이 많을 때 몇 번째 100점인지
   let made = null; // { key, files, thumbs, failed }
   let busy = false;
 
   const picked = () => window.Gallery.picked();
-  const works = () => (scope === 'all' ? window.Gallery.all : picked().works);
+  const pool = () => (scope === 'all' ? window.Gallery.all : picked().works);
+  const sets = () => Math.max(1, Math.ceil(pool().length / SET));
+  const works = () => { set = Math.min(set, sets() - 1); return pool().slice(set * SET, (set + 1) * SET); };
   const keyOf = (list) => list.map((w) => w.id).join(',');
 
   /* ── 그림 받기 ── */
@@ -153,7 +157,7 @@
           try {
             const img = await loadImage(src.get(w.file));
             const title = w.title.replace(/[\\/:*?"<>|]/g, ' ');
-            done[i] = await render(img, `한점 ${String(i + 1).padStart(2, '0')} ${title}.jpg`);
+            done[i] = await render(img, `한점 ${String(set * SET + i + 1).padStart(2, '0')} ${title}.jpg`);
           } catch { result.failed++; }
           status.textContent = `${++count} / ${list.length} 만드는 중`;
         }
@@ -235,6 +239,9 @@
     if (mine.length === all) scope = 'all';
     const chip = (key, text) => `<button type="button" data-key="${key}" aria-pressed="${scope === key}"${busy ? ' disabled' : ''}>${text}</button>`;
     $('#lockScope').innerHTML = (mine.length === all ? '' : chip('picked', `${label} ${mine.length}점`)) + chip('all', `전체 ${all}점`);
+    const total = pool().length;
+    $('#lockSets').innerHTML = total > SET ? Array.from({ length: sets() }, (_, i) =>
+      `<button type="button" data-set="${i}" aria-pressed="${i === Math.min(set, sets() - 1)}"${busy ? ' disabled' : ''}>${i * SET + 1}~${Math.min(total, (i + 1) * SET)}번</button>`).join('') : '';
 
     const fresh = made && made.key === keyOf(works()) && !made.failed;
     const mk = $('#lockMake');
@@ -266,9 +273,16 @@
   $('#lockOpen').addEventListener('click', () => { panel.hidden = false; panel.scrollTop = 0; if (!busy) update(); });
   $('#lockClose').addEventListener('click', () => { panel.hidden = true; });
   $('#lockMake').addEventListener('click', make);
+  $('#lockSets').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || busy) return;
+    set = Number(b.dataset.set);
+    if (made && made.key !== keyOf(works())) made = null;
+    update();
+  });
   $('#lockScope').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || busy) return;
     scope = b.dataset.key;
+    set = 0;
     if (made && made.key !== keyOf(works())) made = null;
     update();
   });
