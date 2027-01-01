@@ -13,11 +13,11 @@ img{width:100%;height:110px;object-fit:contain;background:#222;display:block}
 li.bad{color:#ff8a75}
 body.big ul{grid-template-columns:repeat(4,1fr)}
 body.big img{height:292px}
-body.find ul{grid-template-columns:repeat(8,1fr);gap:6px}
-body.find li{position:relative;min-width:0}
-body.find li::before{content:attr(data-n);position:absolute;top:0;left:0;background:#000;color:#ffd479;font-size:12px;padding:0 4px}
-body.find img{height:130px}
-body.find li div{font-size:8px;line-height:1.2;height:20px;overflow:hidden;color:#999;word-break:break-all}
+body.find ul{display:flex;flex-wrap:wrap;gap:6px}
+body.find li{display:flex;gap:1px;position:relative;border:1px solid #444}
+body.find li b{position:absolute;top:0;left:0;background:#000;color:#ffd479;font-size:12px;padding:0 4px}
+body.find img{width:148px;height:124px}
+body.find pre{font-size:7px;line-height:1.1;color:#666;max-height:40px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -25,31 +25,52 @@ body.find li div{font-size:8px;line-height:1.2;height:20px;overflow:hidden;color
 <ul id="grid"></ul>
 <script src="works.js?v=7"></script>
 <script>
-// ?find=검색식&page=0 : 위키미디어 공용에서 자유 이용 후보를 48점씩 훑어보기 (작품 고를 때만 씀)
+// ?find=검색식&page=0 : 위키미디어 공용에서 자유 이용 후보 150개씩 훑어보기 (작품 고를 때만 씀)
+// 같은 물건을 여러 각도에서 찍은 사진(MET 번호가 이어지는 것)은 한 칸에 3장까지 묶는다
 async function find(query, page) {
   const sum = document.getElementById('sum'), grid = document.getElementById('grid');
   document.body.classList.add('find');
-  const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6'
-    + '&gsrlimit=48&gsroffset=' + page * 48 + '&gsrinfo=totalhits&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=250'
-    + '&iiextmetadatafilter=LicenseShortName&gsrsearch=' + encodeURIComponent(query));
-  const data = await res.json();
-  const list = (data.query?.pages || []).sort((a, b) => a.index - b.index);
-  sum.textContent = '전체 ' + (data.query?.searchinfo?.totalhits ?? '?') + ' · ' + page + '쪽';
-  let n = page * 48;
-  for (const p of list) {
-    const ii = p.imageinfo?.[0];
-    const lic = ii?.extmetadata?.LicenseShortName?.value || '';
-    n += 1;
-    if (!ii || !/^(cc0|public domain|pd|cc by|kogl)/i.test(lic)) continue;
-    const li = document.createElement('li'), img = new Image(), label = document.createElement('div');
-    label.textContent = n + ' | ' + p.title.slice(5) + ' | ' + ii.width + 'x' + ii.height + ' | ' + lic;
-    img.alt = '';
-    img.src = ii.thumburl || ii.url;
-    li.dataset.n = n;
-    li.append(img, label);
-    grid.append(li);
-    await new Promise((r) => setTimeout(r, 120));
+  grid.setAttribute('aria-hidden', 'true');
+  const out = document.createElement('pre');
+  grid.before(out);
+  const api = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*';
+  const s = await (await fetch(api + '&list=search&srnamespace=6&srinfo=totalhits&srlimit=150&sroffset=' + page * 150
+    + '&srsearch=' + encodeURIComponent(query))).json();
+  const titles = (s.query?.search || []).map((x) => x.title);
+  const info = new Map();
+  for (let i = 0; i < titles.length; i += 50) {
+    const r = await (await fetch(api + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=250&iiextmetadatafilter=LicenseShortName&titles='
+      + encodeURIComponent(titles.slice(i, i + 50).join('|')))).json();
+    for (const p of r.query.pages) if (p.imageinfo) info.set(p.title, p.imageinfo[0]);
   }
+  const groups = [];
+  for (const t of titles) {
+    const ii = info.get(t);
+    const lic = ii?.extmetadata?.LicenseShortName?.value || '';
+    if (!ii || !/^(cc0|public domain|pd|cc by|kogl)/i.test(lic) || Math.max(ii.width, ii.height) < 1600) continue;
+    const m = t.match(/^File:(.*?)\s*MET (DP)?(\d+)/);
+    const g = m && groups.find((x) => x.key === m[1] && Math.abs(x.no - m[3]) <= 20);
+    const one = { file: t.slice(5), ii, lic };
+    if (g) g.items.push(one);
+    else groups.push({ key: m?.[1], no: m && +m[3], items: [one] });
+  }
+  sum.textContent = '전체 ' + (s.query?.searchinfo?.totalhits ?? '?') + ' · ' + page + '쪽 · ' + groups.length + '칸';
+  const lines = [];
+  for (const [n, g] of groups.entries()) {
+    const li = document.createElement('li'), no = document.createElement('b');
+    no.textContent = n;
+    li.append(no);
+    g.items.slice(0, 3).forEach((c, k) => {
+      lines.push(n + '.' + k + ' | ' + c.file + ' | ' + c.ii.width + 'x' + c.ii.height + (/^cc0/i.test(c.lic) ? '' : ' | ' + c.lic));
+      const img = new Image();
+      img.alt = '';
+      img.src = c.ii.thumburl || c.ii.url;
+      li.append(img);
+    });
+    grid.append(li);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  out.textContent = lines.join('\n');
 }
 (async () => {
   // ?big&from=12 : 큰 그림으로 12점씩 훑어보기, ?files=이름|이름 : 후보 파일 비교
