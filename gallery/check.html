@@ -28,6 +28,7 @@ body.find pre{font-size:7px;line-height:1.1;color:#666;max-height:40px;overflow:
 // ?find=검색식&page=0 : 위키미디어 공용에서 자유 이용 후보 150개씩 훑어보기 (작품 고를 때만 씀)
 // 같은 물건을 여러 각도에서 찍은 사진(MET 번호가 이어지는 것)은 한 칸에 3장까지 묶는다
 async function find(query, page) {
+  addEventListener('unhandledrejection', (e) => { document.getElementById('sum').textContent = '실패: ' + e.reason; });
   const sum = document.getElementById('sum'), grid = document.getElementById('grid');
   document.body.classList.add('find');
   grid.setAttribute('aria-hidden', 'true');
@@ -39,8 +40,9 @@ async function find(query, page) {
   const titles = (s.query?.search || []).map((x) => x.title);
   const info = new Map();
   for (let i = 0; i < titles.length; i += 50) {
-    const r = await (await fetch(api + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=250&iiextmetadatafilter=LicenseShortName&titles='
-      + encodeURIComponent(titles.slice(i, i + 50).join('|')))).json();
+    // 한글·한자 파일 이름은 주소가 너무 길어지므로 POST 로 보낸다
+    const r = await (await fetch(api, { method: 'POST', body: new URLSearchParams({ prop: 'imageinfo', iiprop: 'url|size|extmetadata',
+      iiurlwidth: '250', iiextmetadatafilter: 'LicenseShortName', titles: titles.slice(i, i + 50).join('|') }) })).json();
     for (const p of r.query.pages) if (p.imageinfo) info.set(p.title, p.imageinfo[0]);
   }
   const groups = [];
