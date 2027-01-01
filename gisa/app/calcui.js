@@ -7,7 +7,10 @@
   const SAVE_KEY = 'gisa-calc-v1';
   const DOCK_NARROW = 1000; // 오른쪽 AI 패널이 없을 때 왼쪽에 붙이는 최소 폭
   const DOCK_WIDE = 1280; // AI 패널이 있을 때(양쪽 패널) 최소 폭
-  const FLOAT_MIN = 940; // 이보다 좁으면(폰) 계산기를 숨김
+  const FLOAT_MIN = 940; // 이보다 좁으면(폰·아이패드 세로) 전체 화면으로 열기
+  const FULL_MAX = 1.6; // 전체 화면에서 최대 배율
+  const FULL_KEYS_H = 556; // 전체 화면의 머리글·액정·키패드 높이(배율 1)
+  const FULL_GAPS = 64; // 그 사이 여백
   const BASE_W = 340; // 계산기 칸 폭(배율 1)
   const BASE_H = 590; // 머리글·액정·키패드가 한 화면에 들어오는 데 필요한 높이(배율 1)
   const SOLO_MAX = 1.35; // 계산기만 켰을 때 최대 배율
@@ -96,6 +99,7 @@
 
   let root = null;
   let lcd = null;
+  let qbox = null;
   let toggle = null;
   let open = false;
 
@@ -361,6 +365,9 @@
     close.type = 'button';
     close.onclick = () => setOpen(false);
     head.appendChild(close);
+    qbox = h('div', 'calc-q'); // 전체 화면일 때 지금 문제를 위에 보여 줌
+    qbox.id = 'calc-q';
+    qbox.hidden = true;
 
     const panel = h('div', 'lcd-panel');
     const ind = h('div', 'lcd-ind');
@@ -379,7 +386,7 @@
     keys.append(top, num);
 
     const hint = h('div', 'calc-hint', '이 칸을 누르면 키보드로도 입력돼: 숫자·+−×÷·Enter·Backspace·방향키, s/c/t(삼각), l(log), n(ln), r(√), p(π)');
-    root.append(head, panel, keys, hint);
+    root.append(head, qbox, panel, keys, hint);
     root.addEventListener('keydown', onKey);
     document.body.classList.add('has-calc');
 
@@ -415,25 +422,60 @@
     const on = !G.tools || G.tools.on('calc'); // 사용자가 계산기를 꺼 두면 자리도 비운다
     const dock = on && w >= (hasSide ? DOCK_WIDE : DOCK_NARROW);
     const canFloat = on && !dock && w >= FLOAT_MIN;
+    const full = on && w < FLOAT_MIN;
     // 계산기만 켜 두면(AI 끔) 화면 폭·높이가 허락하는 만큼 크게. 메모판은 키우지 않고 넓어지기만 함
     const solo = on && !!G.tools && !G.tools.on('ai');
     let zoom = 1;
-    if (solo) {
+    if (!full && solo) {
       zoom = Math.min(SOLO_MAX, window.innerHeight / BASE_H);
       if (dock) zoom = Math.min(zoom, (w - CENTER_MIN) / BASE_W);
       zoom = Math.max(1, Math.round(zoom * 100) / 100);
     }
-    document.documentElement.style.setProperty('--calc-zoom', String(zoom));
     document.documentElement.style.setProperty('--calc-w', Math.round(BASE_W * zoom) + 'px');
-    document.body.classList.toggle('calc-solo', zoom > 1);
+    document.body.classList.toggle('calc-solo', !full && zoom > 1);
+    document.body.classList.toggle('calc-full', full);
     document.body.classList.toggle('calc-dock', dock);
     document.body.classList.toggle('calc-float', canFloat);
-    document.body.classList.toggle('calc-open', canFloat && open);
-    document.body.classList.toggle('calc-off', !dock && !canFloat);
+    document.body.classList.toggle('calc-open', (canFloat || full) && open);
+    document.body.classList.toggle('calc-off', !dock && !canFloat && !full);
+    if (full) zoom = fitFull(w);
+    document.documentElement.style.setProperty('--calc-zoom', String(zoom));
     if (toggle) toggle.hidden = !canFloat;
+  }
+  // 전체 화면: 폭은 꽉 채우고, 배율은 키패드 전체가 스크롤 없이 보이도록 높이에 맞춤
+  function fitFull(w) {
+    const cw = Math.min(w - 24, Math.round((BASE_W - 24) * FULL_MAX));
+    document.documentElement.style.setProperty('--calc-cw', cw + 'px');
+    if (root.querySelector('.demo')) return 0.9; // 풀이 시연은 설명까지 들어가야 해서 작게
+    const qh = qbox && !qbox.hidden ? qbox.offsetHeight : 0;
+    const z = Math.min(FULL_MAX, (cw / (BASE_W - 24)) * 1.1, (window.innerHeight - qh - FULL_GAPS) / FULL_KEYS_H);
+    return Math.max(0.9, Math.round(z * 100) / 100);
+  }
+  // 전체 화면 계산기 위쪽: 지금 화면의 문제(글과 그림)를 그대로 옮겨 보여 줌
+  function paintQuestion() {
+    if (!qbox) return;
+    qbox.textContent = '';
+    const q = document.querySelector('#view .qtext');
+    qbox.hidden = !q;
+    if (!q) return;
+    qbox.appendChild(q.cloneNode(true));
+    const card = q.closest('.qcard, article, section');
+    const fig = card && card.querySelector('.figure');
+    if (fig) qbox.appendChild(fig.cloneNode(true));
+  }
+  // 왼쪽에 붙일 수 없는 폭(떠 있는 패널·전체 화면)인가
+  const overlay = () => window.innerWidth < (document.body.classList.contains('has-side') ? DOCK_WIDE : DOCK_NARROW);
+  const shown = () => !overlay() || document.body.classList.contains('calc-open');
+  // 머리글 계산기 버튼(붙일 수 없는 폭): 끄고 켜는 대신 열고 닫기
+  function headerPress() {
+    if (!enabled()) {
+      G.tools.set('calc', true);
+      setOpen(true);
+    } else setOpen(!document.body.classList.contains('calc-open'));
   }
   function setOpen(v) {
     open = !!v;
+    if (open) paintQuestion();
     layout();
     if (open && root) root.focus({ preventScroll: true });
   }
@@ -473,7 +515,7 @@
 
   const enabled = () => !G.tools || G.tools.on('calc');
   if (G.tools) G.tools.onChange(() => layout()); // AI를 켜고 끄면 계산기 크기도 바뀜
-  G.calcUi = { enabled, calc, press, pressKeys, userPress, paint, paintKeys, save: persist, setOpen, layout, el: () => root, keyLabel, shiftLabel, markNext, flash };
+  G.calcUi = { enabled, calc, press, pressKeys, userPress, paint, paintKeys, save: persist, setOpen, overlay, shown, headerPress, layout, el: () => root, keyLabel, shiftLabel, markNext, flash };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
 })(globalThis.GISA);

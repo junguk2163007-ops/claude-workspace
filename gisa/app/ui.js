@@ -1328,7 +1328,12 @@
       title: info.label + (on ? ' 켜짐 · 누르면 끄기' : ' 꺼짐 · 누르면 켜기'),
       'aria-label': info.label + ' ' + (on ? '끄기' : '켜기'),
       'aria-pressed': String(on),
-      onclick: () => G.tools.toggle(name),
+      onclick: () => {
+        // 패널을 옆에 붙일 수 없는 폭(폰·아이패드)에서는 끄고 켜는 대신 화면에 열고 닫는다
+        const ui = name === 'calc' ? G.calcUi : G.aiTutor;
+        if (ui && ui.overlay && ui.overlay()) ui.headerPress();
+        else G.tools.toggle(name);
+      },
       html: info.svg,
     });
   }
@@ -1690,6 +1695,10 @@
         title: '계산기로 풀기: 왼쪽 계산기에서 키를 누르는 순서를 보여 줘',
         'aria-label': '계산기로 풀기',
         onclick: () => {
+          if (on && G.calcUi.shown && !G.calcUi.shown()) {
+            G.calcUi.setOpen(true); // 닫아 둔 계산기만 다시 열기(풀던 자리 그대로)
+            return;
+          }
           if (on) {
             G.calcDemo.stop();
             render();

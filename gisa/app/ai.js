@@ -92,6 +92,32 @@
   const sideMode = () => !!(sample && side && enabled() && wide());
   // 질문 창만 켜 두면(계산기 끔) 더 넓고 글자도 크게
   const solo = () => !!(side && enabled() && G.tools && !G.tools.on('calc'));
+  // 폰·아이패드 세로(패널을 옆에 못 붙이는 폭): 머리글 버튼으로 질문 창을 전체 화면으로 열고 닫는다
+  let fullOpen = false;
+  function fitFull() {
+    const host = document.getElementById('side');
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!host) return;
+    // 화면 키보드가 올라오면 입력칸이 가려지지 않게 보이는 높이에 맞춘다
+    host.style.top = fullOpen && vv ? vv.offsetTop + 'px' : '';
+    host.style.height = fullOpen && vv ? vv.height + 'px' : '';
+  }
+  function setFull(v) {
+    fullOpen = !!(v && side && enabled() && !wide());
+    document.body.classList.toggle('ai-full-open', fullOpen);
+    if (fullOpen) side.refresh();
+    fitFull();
+  }
+  function headerPress() {
+    if (!enabled()) {
+      G.tools.set('ai', true);
+      setFull(true);
+    } else setFull(!fullOpen);
+  }
+  if (typeof window !== 'undefined' && window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => fullOpen && fitFull());
+    window.visualViewport.addEventListener('scroll', () => fullOpen && fitFull());
+  }
   // 오른쪽 패널(has-side)은 AI가 켜져 있을 때만 자리를 차지한다
   function applySide() {
     document.body.classList.toggle('has-side', !!(side && enabled()));
@@ -102,13 +128,17 @@
     G.tools.onChange((n) => {
       applySide();
       if (n !== 'ai') return;
+      if (!enabled()) setFull(false);
       if (side && enabled()) side.refresh();
       layoutFns.forEach((f) => f());
     });
   }
 
   if (mql) {
-    const fire = () => layoutFns.forEach((f) => f());
+    const fire = () => {
+      if (wide()) setFull(false);
+      layoutFns.forEach((f) => f());
+    };
     if (mql.addEventListener) mql.addEventListener('change', fire);
     else if (mql.addListener) mql.addListener(fire);
   }
@@ -992,7 +1022,16 @@
       setDayPhoto(dayIdx(), f).catch(() => {});
       file.value = '';
     };
-    act.append(clear, reset);
+    // 전체 화면(폰·아이패드)에서만 보이는 버튼
+    const off = el('button', 'btn small side-off', 'AI 끄기');
+    off.type = 'button';
+    off.id = 'side-off';
+    off.onclick = () => G.tools && G.tools.set('ai', false);
+    const close = el('button', 'btn small primary side-close', '닫기');
+    close.type = 'button';
+    close.id = 'side-close';
+    close.onclick = () => setFull(false);
+    act.append(clear, reset, off, close);
     head.append(who, act, file);
     const ctxLine = el('div', 'side-ctx');
     const chat = buildChat({ getCtx, multiline: true, side: true, persist: THREAD_KEY, hint: '막히는 거 있어? 편하게 말해 줘. 지금 보고 있는 문제랑 같이 보면서 천천히 알려 줄게' });
@@ -1094,6 +1133,8 @@
       if (side) side.refresh();
     },
     sideMode,
+    overlay: () => !wide(),
+    headerPress,
     // 대화가 아니라 한 번 물어서 답만 받는다(기출 해설 같은 용도). onText는 지금까지 받은 전체 글을 넘겨 준다.
     async ask(content, o) {
       if (!sample) throw { code: 'unavailable' };

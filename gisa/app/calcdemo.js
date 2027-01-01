@@ -78,6 +78,7 @@
     resetCalc();
     U.setOpen(true);
     buildDom();
+    U.layout();
     U.paint();
     update();
     return true;
@@ -89,6 +90,7 @@
     const d = demo;
     demo = null;
     if (d.dom && d.dom.parentNode) d.dom.parentNode.removeChild(d.dom);
+    U.layout();
     U.markNext(null);
     calc.restore(d.snap);
     calc.clearScreen(true);
