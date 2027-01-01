@@ -3126,7 +3126,10 @@ body.why-open {
   font-size: calc(16px * var(--fs, 1));
 }
 .side-sub {
-  font-size: calc(11.5px * var(--fs, 1));
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  font-size: calc(13px * var(--fs, 1));
   color: var(--muted);
 }
 .side-sub::before {

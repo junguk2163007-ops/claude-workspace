@@ -984,7 +984,9 @@
     av.width = 44;
     av.height = 44;
     const nm = el('div', 'side-name');
-    nm.append(el('strong', null, tutor()), el('span', 'side-sub', '전기기사 필기 담당 · 언제든 편하게 물어봐'));
+    const sub = el('span', 'side-sub', 'Ask me anything.');
+    sub.lang = 'en';
+    nm.append(el('strong', null, tutor()), sub);
     // 사진 자체가 버튼(글자 없음): 누르면 내 사진으로 바꿀 수 있어
     const photo = el('button', 'side-photo');
     photo.type = 'button';
