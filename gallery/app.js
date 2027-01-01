@@ -547,7 +547,8 @@
     renderFilters();
     renderAuto();
     tallSwitch.setAttribute('aria-checked', String(tallOnly));
-    const n = ALL.filter(isTall).length;
+    // 그림 정보를 다 받기 전에는 일부만 센 숫자가 되므로 숫자를 빼고 보여준다
+    const n = ALL.every((w) => info.has(w.file)) ? ALL.filter(isTall).length : 0;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';
   }
   $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; allInfo().then(renderSettings); });
