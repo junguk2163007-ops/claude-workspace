@@ -1,6 +1,7 @@
 // 연결되면 새 파일, 끊기면 저장해 둔 파일
-const CACHE = 'apphub-v1';
-const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+const CACHE = 'apphub-v2';
+const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
+  ...'spark wiki substation manual diag study exam tempo rows note vee plate dumbbell train goal village cashflow bible quote wave kura pool frame veil crown briefcase clapper prompt cat'.split(' ').map(k => 'icons/app/' + k + '.webp')];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

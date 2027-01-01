@@ -44,6 +44,7 @@ h2+.grid{margin-top:0}
 .tile{display:flex;flex-direction:column;align-items:center;gap:6px}
 .tile a{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:inherit;width:100%;border-radius:14px}
 .ico{position:relative;flex:none;width:64px;height:64px;border-radius:23%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:21px;letter-spacing:-.04em;background:linear-gradient(160deg,hsl(var(--h,215) 62% 52%),hsl(var(--h,215) 60% 30%));box-shadow:0 1px 2px rgba(10,20,35,.22),0 6px 14px -4px rgba(10,20,35,.32)}
+.ico img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .ico svg{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;overflow:hidden}
 .ico::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.18);pointer-events:none}
 .tile a:active .ico{transform:scale(.93)}
@@ -160,8 +161,10 @@ const APPS=[
  ['현장·전기','전광석화','spark',W+'elec-guide/'],
  ['현장·전기','매뉴얼 자료실','manual',G+'eepdf/'],
  ['현장·전기','전기실 진단노트','diag',W+'elec-diag/'],
- ['생활·기록','다음 행동','rows',G+'next-actions/'],
+ ['생활·기록','다음 행동','rows',W+'next-actions/'],
+ ['생활·기록','Tempo (설치형)','tempo',G+'next-actions/'],
  ['생활·기록','심플노트','note',W+'notes/'],
+ ['생활·기록','운동 트레이너 (설치형)','dumbbell',W+'workout/'],
  ['취미·보관','Kura','kura',W+'kura/'],
  ['취미·보관','Poolbox','pool',W+'poolbox/'],
  ['취미·보관','밤이 갤러리','cat',W+'bami/'],
@@ -282,10 +285,13 @@ function controls(a){
 }
 const when=a=>sort==='recent'&&recent[a.url]?ago(recent[a.url]):'';
 // 직접 추가한 앱은 이름 글자로 아이콘을 만든다
+// 그림 아이콘이 있는 키 (icons/app/<키>.webp). 없는 키는 위의 SVG 를 쓴다
+const PICS=new Set('spark wiki substation manual diag study exam tempo rows note vee plate dumbbell train goal village cashflow bible quote wave kura pool frame veil crown briefcase clapper prompt cat'.split(' '));
 function face(a){
   const key=hasIcon(a.icon)?a.icon:a.tab==='영상'?'video':a.tab==='문서'?'doc':null;
   const box=el('span',{className:'ico'});
-  if(key)box.innerHTML=iconSvg(key);
+  if(key&&PICS.has(key))box.append(el('img',{src:'icons/app/'+key+'.webp',alt:''}));
+  else if(key)box.innerHTML=iconSvg(key);
   else{
     box.textContent=a.name.slice(0,2);
     box.style.setProperty('--h',[...a.name].reduce((h,c)=>(h*31+c.codePointAt(0))%360,7));
