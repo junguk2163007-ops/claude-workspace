@@ -1,4 +1,4 @@
-// QR로 다른 기기에 클라우드 설정 옮기기. QR은 이 기기에서 만들고 읽으며, 어디에도 보내지 않는다.
+// QR이나 복사한 글자로 다른 기기에 클라우드 설정 옮기기. 모두 이 기기 안에서 만들고 읽으며, 어디에도 보내지 않는다.
 // 내용은 주소(URL)가 아닌 글자라서 카메라 앱으로 찍어도 어느 서버로도 가지 않는다.
 const Pair = (() => {
   const TAG = 'KURA1:';
@@ -11,6 +11,30 @@ const Pair = (() => {
       const [host, bucket, accessKey, secretKey] = JSON.parse(text.slice(TAG.length));
       return Cloud.normalize({ endpoint: 'https://' + host + '.r2.cloudflarestorage.com', bucket, accessKey, secretKey });
     } catch (_) { return null; }
+  }
+
+  // ---------- 글자로 옮기기 ----------
+  // 메신저·메모를 거치며 생긴 줄바꿈·빈칸·둥근 따옴표는 되돌린다(값에는 원래 빈칸이 없다).
+  const fromText = text => decode(String(text).replace(/\s+/g, '').replace(/[“”]/g, '"'));
+  let copyTimer;
+  function resetCopy() {
+    clearTimeout(copyTimer);
+    $('key-copy').textContent = '연결 정보 복사';
+  }
+  async function copy() {
+    const cfg = Cloud.config;
+    if (!cfg) return;
+    resetCopy();
+    try {
+      await navigator.clipboard.writeText(encode(cfg));
+      $('key-copy').textContent = '복사했어요';
+    } catch (_) { $('key-copy').textContent = '복사하지 못했어요. 다시 눌러 주세요'; }
+    copyTimer = setTimeout(resetCopy, 4000);
+  }
+
+  function pasteError(text) {
+    $('key-msg').textContent = text;
+    $('key-msg').hidden = !text;
   }
 
   // ---------- 보여주기 ----------
@@ -110,12 +134,20 @@ const Pair = (() => {
   }
 
   function init(onFound) {
+    $('key-copy').onclick = copy;
+    $('key-paste').oninput = e => {
+      const text = e.target.value.trim(), cfg = text && fromText(text);
+      pasteError(text && !cfg ? 'Kura에서 복사한 연결 정보가 아니에요. 전체를 다시 붙여 넣어 주세요' : '');
+      if (!cfg) return;
+      e.target.value = '';
+      onFound(cfg, 'text');
+    };
     $('qr-show').onclick = show;
     $('qr-hide').onclick = hide;
     $('qr-scan').onclick = () => scan(onFound);
     $('scan-close').onclick = stop;
     $('scan').addEventListener('close', stop);
-    $('settings').addEventListener('close', () => { hide(); stop(); });
+    $('settings').addEventListener('close', () => { hide(); stop(); resetCopy(); pasteError(''); $('key-paste').value = ''; });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { hide(); stop(); } });
   }
 

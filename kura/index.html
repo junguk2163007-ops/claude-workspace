@@ -36,6 +36,7 @@
     <button id="random" aria-label="랜덤으로 하나 열기">🎲 랜덤</button>
   </div>
   <div class="gauges"><span id="g-device"></span><span id="g-cloud"></span></div>
+  <section id="starred" hidden><h2>★ 별표</h2><div id="starred-list" class="grid"></div></section>
   <section id="recent" hidden><h2>이어보기</h2><div id="recent-list" class="grid row"></div></section>
   <div id="crumbs"></div>
   <div id="listbar" class="listbar" hidden>
@@ -78,13 +79,14 @@
     <button id="v-close" aria-label="닫기">‹ 서재</button>
     <span id="v-title"></span>
     <button id="v-list" class="bookonly" aria-label="쪽 목록">목록</button>
+    <button id="v-fit" hidden>전체 보기</button>
     <button id="v-full" aria-label="전체 화면">⛶</button>
     <button id="v-gear" class="bookonly" aria-label="보기 설정">보기</button>
     <label class="videoonly">속도 <select id="v-speed"><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label>
   </div>
   <div id="v-options" hidden>
     <label>읽기 <select id="o-mode"><option value="paged">한 장씩 넘김</option><option value="strip">가로 스크롤</option><option value="scroll">세로 스크롤</option></select></label>
-    <label>맞춤 <select id="o-fit"><option value="screen">화면에 맞춤</option><option value="width">너비에 맞춤</option><option value="height">높이에 맞춤</option><option value="original">원본 크기</option></select></label>
+    <label>맞춤 <select id="o-fit"><option value="fill" id="o-fit-fill">화면 꽉 채우기</option><option value="screen">화면에 맞춤</option><option value="width">너비에 맞춤</option><option value="height">높이에 맞춤</option><option value="original">원본 크기</option></select></label>
     <label>배경 <select id="o-bg"><option value="black">검정</option><option value="gray">회색</option><option value="white">흰색</option></select></label>
     <label><input type="checkbox" id="o-rtl"> 오른쪽에서 왼쪽으로 (일본 만화)</label>
     <label><input type="checkbox" id="o-two"> 가로 화면에서 두 쪽 보기</label>
@@ -151,7 +153,16 @@
   <div class="pair">
     <button type="button" id="qr-scan" class="primary">QR로 연결</button>
     <p id="qr-scan-hint" class="hint">PC의 Kura에서 ⚙ → '다른 기기용 QR 보기'를 누른 뒤 찍으세요. 아래에 직접 입력해도 돼요</p>
+    <div id="key-paste-box">
+      <label>복사한 연결 정보 붙여넣기 <input id="key-paste" type="password" autocomplete="off" placeholder="연결된 기기에서 복사한 글자"></label>
+      <p id="key-msg" role="status" hidden></p>
+      <p class="hint">연결된 PC의 Kura에서 ⚙ → '연결 정보 복사'를 누른 뒤 여기에 붙여 넣으세요</p>
+    </div>
     <button type="button" id="qr-show">다른 기기용 QR 보기</button>
+    <div id="key-copy-box">
+      <button type="button" id="key-copy">연결 정보 복사</button>
+      <p class="hint">Secret 키가 들어 있어요. 남에게 보내지 말고, 옮길 때 쓴 메시지는 지워 주세요</p>
+    </div>
     <div id="qr-box" hidden>
       <canvas id="qr-canvas" width="0" height="0" role="img" aria-label="클라우드 연결 QR"></canvas>
       <p class="hint">이 QR에는 Secret 키가 들어 있어요. 캡처하거나 남에게 보여주지 마세요</p>
@@ -181,7 +192,7 @@
     <p class="hint">연결하면 넣는 파일이 자동으로 올라가요. 무료분은 보관 10GB까지예요(계정의 모든 버킷 합산). 넘으면 결제되기 때문에 Kura는 이 버킷에 9.5GB까지만 올려요</p>
   </details>
   <label class="hide-row">한동안 안 누르면 화면 가리기 <select id="s-hide"><option value="0">끔</option><option value="3">3분</option><option value="5">5분</option><option value="7">7분</option><option value="10">10분</option></select></label>
-  <label class="check"><input type="checkbox" id="s-lock"> 켜거나 다른 앱에 다녀오면 가리기</label>
+  <label class="check"><input type="checkbox" id="s-lock"> <span id="s-lock-text">켜거나 다른 앱에 다녀오면 가리기</span></label>
   <p id="s-ver" class="hint"></p>
   <div class="buttons"><button type="button" id="s-close">닫기</button></div>
 </dialog>

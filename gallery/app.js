@@ -1,35 +1,46 @@
 (() => {
   'use strict';
-  const CATS = { all:'전체', painting:'서양 회화', asia:'한국·동아시아', sculpture:'조각·유물', architecture:'건축', space:'우주' };
+  const REGIONS = { all:'전체', kr:'한국', east:'동양', west:'서양' };
+  const FIELDS = { all:'전체', painting:'명화', architecture:'건축', relic:'유물·조각', design:'디자인' };
+  // 우주 사진은 지역이 없어서 지역·분야가 모두 '전체'일 때만 나온다
+  const tag = (w) => (w.cat === 'space' ? '우주' : `${REGIONS[w.region]} · ${FIELDS[w.cat]}`);
   const $ = (s) => document.querySelector(s);
   const book = $('#book');
+  // 컴퓨터(마우스·트랙패드)에서는 style.css 가 그림을 자르지 않고 통째로 보여 준다
+  const desktop = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 동작 */ } }
   };
 
-  // 분야가 번갈아 나오도록 섞는다
+  // 지역과 분야가 고루 번갈아 나오도록 섞는다
+  const spread = (groups) => groups
+    .flatMap((g) => g.map((w, i) => ({ w, at: (i + 0.5) / g.length })))
+    .sort((x, y) => x.at - y.at)
+    .map((x) => x.w);
   function mixed(works) {
-    const queues = {};
-    for (const w of works) (queues[w.cat] ||= []).push(w);
-    const order = ['painting','asia','painting','sculpture','painting','architecture'];
-    const out = [];
-    for (let i = 0; out.length < works.length; i++) {
-      const q = queues[order[i % order.length]];
-      if (q && q.length) out.push(q.shift());
-      if (queues.space?.length && (out.length === 12 || out.length === 32)) out.push(queues.space.shift());
-      if (i > works.length * order.length) break;
-    }
-    return out.concat(Object.values(queues).flat());
+    const fields = Object.keys(FIELDS).slice(1);
+    const out = spread(Object.keys(REGIONS).slice(1)
+      .map((r) => spread(fields.map((f) => works.filter((w) => w.region === r && w.cat === f)))));
+    const space = works.filter((w) => w.cat === 'space');
+    space.forEach((w, i) => out.splice(Math.round(out.length * (i + 1) / (space.length + 1)), 0, w));
+    return out;
   }
 
   const ALL = mixed(window.WORKS);
-  let cat = 'all';      // 목록에서 보고 있는 분야
-  let listCat = 'all';  // 실제로 넘기고 있는 분야
+  // 고른 지역과 분야. 넘기는 순서에 바로 적용되고, 다음에 열어도 유지된다
+  let [region, field] = (store.get('hanjeom:cat') || '').split('/');
+  if (!Object.hasOwn(REGIONS, region)) region = 'all';
+  if (!Object.hasOwn(FIELDS, field)) field = 'all';
   let tallOnly = store.get('hanjeom:tall') === '1';
-  let list = ALL;
-  let index = Math.max(0, list.findIndex((w) => w.id === (location.hash.slice(1) || store.get('hanjeom:last'))));
+  const inCat = (w, r, f) => (r === 'all' || w.region === r) && (f === 'all' || w.cat === f);
+  const hashId = location.hash.slice(1);
+  // 주소로 특정 작품을 열었는데 고른 분류 밖이면 분류를 푼다
+  if (ALL.some((w) => w.id === hashId && !inCat(w, region, field))) region = field = 'all';
+  let list = ALL.filter((w) => inCat(w, region, field));
+  if (!list.length) { region = field = 'all'; list = ALL; }
+  let index = Math.max(0, list.findIndex((w) => w.id === (hashId || store.get('hanjeom:last'))));
 
   /* ── 그림 주소와 라이선스: 위키미디어 공용 API ── */
   const info = new Map();
@@ -70,14 +81,18 @@
   }
   const infoReady = window.PREVIEW ? Promise.resolve() : loadInfo(ALL).catch(() => {});
 
-  /* ── 필터: 분야 + 세로 작품만 ── */
+  /* ── 필터: 지역 → 분야, 세로 작품만 ── */
   const isTall = (w) => info.get(w.file)?.ratio < 1;
-  const pick = (c) => ALL.filter((w) => (c === 'all' || w.cat === c) && (!tallOnly || isTall(w)));
+  // 그림 정보를 못 받았으면 세로 여부를 모르니 거르지 않는다 (고른 분류가 풀리지 않게)
+  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || !info.size || isTall(w)));
+  const saveCat = () => store.set('hanjeom:cat', `${region}/${field}`);
 
   // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
   function apply(keepId) {
-    let next = pick(listCat);
-    if (!next.length) { cat = listCat = 'all'; next = pick(listCat); }
+    if (!pick().length) field = 'all';
+    if (!pick().length) region = 'all';
+    saveCat();
+    const next = pick();
     list = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
     const from = Math.max(0, ALL.findIndex((w) => w.id === keepId));
     const keep = [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => list.includes(w));
@@ -88,9 +103,16 @@
   /* ── 페이지 만들기 ── */
   function page(i) {
     const w = list[i];
+    const long = window.NOTES?.[w.id]; // notes.js 의 긴 해설이 있으면 그것을 보여 준다
+    const story = (long?.s ?? w.story).map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
+    const look = long?.l ?? w.look;
+    const more = [...new Set([...(long?.r ?? []), ...(window.STORIES?.[w.id]?.r ?? [])])].filter((u) => u !== w.ref)
+      .map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
+    const tale = window.STORIES?.[w.id]; // stories.js 의 더 긴 이야기
+    const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${
+      tale.p.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('')}</div></section>` : '';
     const el = document.createElement('section');
     el.className = 'page';
-    el.dataset.i = i;
     el.innerHTML = `
       <div class="hero">
         <img alt="${esc(w.title)}, ${esc(w.by)}" draggable="false">
@@ -98,11 +120,12 @@
         <div class="caption">
           <h1>${esc(w.title)}</h1>
           <p>${esc(w.by)} · ${esc(w.year)}</p>
-          <span class="down">⌃ 올려서 해설 보기</span>
+          <span class="down">${desktop ? '⌄ 스크롤해서 해설 보기' : '⌃ 올려서 해설 보기'}</span>
         </div>
       </div>
       <article>
-        <p class="kicker">${CATS[w.cat]} · 큐레이터 노트</p>
+        <div class="facts">
+        <p class="kicker">${tag(w)} · 큐레이터 노트</p>
         <h2>${esc(w.hook)}</h2>
         <p class="orig">${esc(w.title)} · ${esc(w.en)}</p>
         <dl>
@@ -111,15 +134,23 @@
           <dt>있는 곳</dt><dd>${esc(w.where)}</dd>
           <dt>형식</dt><dd>${esc(w.spec)}</dd>
         </dl>
-        <div class="story">${w.story.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+        </div>
+        <div class="notes">
+        <div class="story">${story}</div>
+        <div class="lookbox">
         <h3>감상 포인트</h3>
-        <ol class="look">${w.look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+        <ol class="look">${look.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>
+        </div>
+        ${story2}
+        </div>
         <p class="src">
           그림: <a class="credit" href="${esc(filePage(w.file))}" target="_blank" rel="noopener">Wikimedia Commons</a><br>
-          해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>
+          해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>${more}
         </p>
         <button class="next" type="button">다음 작품 넘기기</button>
       </article>`;
+
+    window.Terms?.mark(el);
 
     const hero = el.querySelector('.hero');
     const img = el.querySelector('img');
@@ -161,34 +192,110 @@
     el.classList.toggle('turning', deg < 0 && deg > -90);
   };
 
-  function render() {
-    book.textContent = '';
-    pages = { '-1': page(wrap(index - 1)), 0: page(index), 1: page(wrap(index + 1)) };
+  function place() {
     // 뒤에 깔리는 순서: 다음 < 현재 < 이전(왼쪽으로 접혀 있음)
-    pages[1].style.zIndex = 1; pages[0].style.zIndex = 2; pages[-1].style.zIndex = 3;
-    pose(pages[-1], -100);
-    book.append(pages[1], pages[0], pages[-1]);
-    $('#counter').textContent = `${index + 1} / ${list.length}`;
+    [[1, 1, 0], [0, 2, 0], [-1, 3, -100]].forEach(([k, z, deg]) => {
+      pages[k].style.zIndex = z;
+      pose(pages[k], deg);
+      pages[k].classList.toggle('current', k === 0);
+    });
+    const name = [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ');
+    $('#counter').textContent = `${name ? name + '  ' : ''}${index + 1} / ${list.length}`;
+    shade();
     store.set('hanjeom:last', list[index].id);
   }
 
+  // 컴퓨터의 넓은 화면: 해설을 좌우 단으로 나눠 한 화면에. 넘치면 글자를 조금 줄이고, 그래도 넘치면 그 단만 스크롤
+  const COLS = '.notes > .story, .notes > .tale, .notes > .lookbox';
+  const cols = (el) => [...el.querySelectorAll(COLS)];
+  const over = (c) => c.scrollHeight > c.clientHeight + 1;
+  function fit(el) {
+    if (!desktop) return;
+    const a = el.querySelector('article');
+    let k = 1;
+    a.style.setProperty('--k', k);
+    while (k > 0.84 && cols(a).some(over)) a.style.setProperty('--k', (k -= 0.02).toFixed(2));
+  }
+  const fitAll = () => Object.values(pages).forEach(fit);
+  let fitTimer;
+  addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => {
+    fitAll();
+    const el = pages[0];
+    const a = el?.querySelector('article');
+    if (desktop && a && $('#top').classList.contains('reading') && a.offsetHeight <= el.clientHeight + 1) el.scrollTop = a.offsetTop; // 창 크기를 바꿔도 해설 한 화면에 맞춤
+  }, 150); });
+  document.fonts?.ready.then(fitAll);
+
+  // 긴 해설을 읽는 동안에는 위쪽 버튼 줄 뒤를 가려 글자가 겹치지 않게 한다
+  function shade() {
+    const el = pages[0];
+    if (el) $('#top').classList.toggle('reading', el.scrollTop > el.clientHeight * 0.6);
+  }
+  // 해설로 내려가는 만큼 뒤에 남은 작품을 옅게 (style.css 의 --read)
+  function fade(el) {
+    const p = Math.min(1, el.scrollTop / (el.clientHeight * 0.85 || 1));
+    el.style.setProperty('--read', p.toFixed(3));
+    el.classList.toggle('dimmed', p > 0.5);
+  }
+  book.addEventListener('scroll', (e) => {
+    if (e.target.classList?.contains('page')) fade(e.target);
+    if (e.target === pages[0]) shade();
+  }, { capture: true, passive: true });
+
+  function render() {
+    book.textContent = '';
+    pages = { '-1': page(wrap(index - 1)), 0: page(index), 1: page(wrap(index + 1)) };
+    place();
+    book.append(pages[1], pages[0], pages[-1]);
+    fitAll();
+  }
+
+  // 넘긴 뒤: 이미 보이던 페이지는 그대로 두고, 반대쪽 끝 한 장만 새로 만든다
+  function shift(dir) {
+    index = wrap(index + dir);
+    pages[-dir].remove();
+    pages[-dir] = pages[0];
+    pages[0] = pages[dir];
+    pages[dir] = page(wrap(index + dir));
+    // 지나간 작품은 돌아왔을 때 그림부터 보이게
+    pages[-dir].scrollTop = 0;
+    fade(pages[-dir]);
+    cols(pages[-dir]).forEach((c) => { c.scrollTop = 0; });
+    pages[-dir].querySelector('.hero').classList.remove('fit');
+    place();
+    book.append(pages[dir]);
+    fit(pages[dir]);
+  }
+
+  let finishTurn = null; // 넘기는 중이면 바로 끝내는 함수
   function settle(el, deg, after) {
     busy = true;
+    void el.offsetWidth; // 방금 만든 페이지도 애니메이션이 되게
     el.classList.add('anim');
-    requestAnimationFrame(() => pose(el, deg));
-    setTimeout(() => { el.classList.remove('anim'); busy = false; after?.(); }, 580);
+    const done = () => {
+      clearTimeout(timer);
+      finishTurn = null;
+      el.classList.remove('anim');
+      pose(el, deg);
+      busy = false;
+      after?.();
+    };
+    const timer = setTimeout(done, 580);
+    finishTurn = done;
+    requestAnimationFrame(() => { if (finishTurn === done) pose(el, deg); });
   }
 
   function turn(dir) {
     if (busy || !pages[0]) return;
-    const done = () => { index = wrap(index + dir); render(); };
+    window.Terms?.hide();
+    const done = () => shift(dir);
     if (dir > 0) settle(pages[0], -100, done);
     else settle(pages[-1], 0, done);
   }
 
   let drag = null;
   book.addEventListener('pointerdown', (e) => {
-    if (busy || !pages[0] || !e.isPrimary || e.target.closest('a,button')) return;
+    if (busy || !pages[0] || !e.isPrimary || e.button > 0 || e.target.closest('a,button')) return;
     drag = { x: e.clientX, y: e.clientY, t: performance.now(), dir: 0, deg: 0, hero: e.target.closest('.hero') };
   });
   addEventListener('pointermove', (e) => {
@@ -203,12 +310,23 @@
     if (drag.dir > 0) pose(pages[0], -95 * p);
     else pose(pages[-1], -95 * (1 - p));
   });
+  // 그림을 두 번 누르면 확대 보기. 폰에서 한 번 누르면 꽉 채움 <-> 전체 보기
+  let tapped = null;
+  function heroTap(hero, x, y) {
+    const now = performance.now();
+    if (tapped && tapped.hero === hero && now - tapped.t < 320 && Math.hypot(x - tapped.x, y - tapped.y) < 30) {
+      clearTimeout(tapped.timer);
+      tapped = null;
+      window.Zoom?.open(hero.querySelector('img'), list[index].file, x, y);
+      return;
+    }
+    tapped = { hero, t: now, x, y, timer: desktop ? 0 : setTimeout(() => hero.classList.toggle('fit'), 320) };
+  }
   function release(e) {
     if (!drag) return;
     const d = drag; drag = null;
     if (!d.dir) {
-      // 그림을 살짝 누르면 꽉 채움 <-> 전체 보기
-      if (e.type === 'pointerup' && d.hero && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) d.hero.classList.toggle('fit');
+      if (e.type === 'pointerup' && d.hero && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) heroTap(d.hero, e.clientX, e.clientY);
       return;
     }
     const quick = performance.now() - d.t < 300 && d.p > 0.06;
@@ -218,37 +336,101 @@
   }
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
+  // 아래 키: 그림에서 해설로, 해설에서는 조금씩 더. 위 키: 반대로
+  function scrollPage(dir, repeat) {
+    const el = pages[0];
+    if (!el) return;
+    const top = el.querySelector('article').offsetTop;
+    const step = repeat ? 60 : el.clientHeight * 0.6;
+    const behavior = repeat ? 'auto' : 'smooth';
+    if (desktop && el.scrollTop >= top - 4) { // 해설면에서 넘친 단이 있으면 그 단을 먼저 움직인다
+      const can = cols(el).filter((c) => over(c) && (dir > 0 ? c.scrollTop + c.clientHeight < c.scrollHeight - 1 : c.scrollTop > 0));
+      if (can.length) { can.forEach((c) => c.scrollBy({ top: dir * (repeat ? 60 : c.clientHeight * 0.8), behavior })); return; }
+    }
+    const to = dir > 0
+      ? (el.scrollTop < top - 4 ? top : el.scrollTop + step)
+      : (el.scrollTop <= top + 4 ? 0 : Math.max(top, el.scrollTop - step));
+    el.scrollTo({ top: to, behavior });
+  }
+  // 컴퓨터: 휠을 한 번 내리면 해설면까지 한 번에, 해설 맨 위에서 한 번 올리면 작품으로
+  let wheelLock = 0;
+  if (desktop) book.addEventListener('wheel', (e) => {
+    const el = pages[0];
+    if (!el || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const now = performance.now();
+    const hold = (ms) => { e.preventDefault(); wheelLock = Math.max(wheelLock, now + ms); };
+    if (busy) return hold(0);
+    if (now < wheelLock) return hold(200); // 같은 손짓에서 이어지는 휠(관성)은 버린다
+    const top = el.querySelector('article').offsetTop;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 40 : 1);
+    const col = e.target.closest?.(COLS);
+    if (col && el.scrollTop >= top - 4 && over(col) && (dy > 0 || col.scrollTop > 0)) return; // 그 단 안에서 스크롤
+    if (el.scrollTop < top - 4) {
+      if (dy < 0 && el.scrollTop <= 0) return;
+      hold(600);
+      el.scrollTo({ top: dy > 0 ? top : 0, behavior: 'smooth' });
+    } else if (dy < 0 && el.scrollTop <= top + 4) {
+      hold(600);
+      el.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (dy < 0 && el.scrollTop + dy < top) {
+      hold(200);
+      el.scrollTop = top;
+    } // 해설이 화면보다 길면 그 안에서는 평소처럼 스크롤
+  }, { passive: false });
   addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') turn(1);
-    else if (e.key === 'ArrowLeft') turn(-1);
-    else if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; }
+    if (window.Zoom?.isOpen()) { if (e.key.startsWith('Arrow')) e.preventDefault(); return; }
+    if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; $('#lock').hidden = true; return; }
+    if (!$('#sheet').hidden || !$('#settings').hidden || !$('#lock').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+    const side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const down = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!side && !down) return;
+    e.preventDefault();
+    if (!e.repeat) finishTurn?.(); // 넘기는 중에 또 눌러도 바로 반응
+    if (side) turn(side);
+    else if (!busy) scrollPage(down, e.repeat);
   });
 
   /* ── 목록 ── */
+  const chips = (names, on, count) => Object.entries(names).map(([k, v]) => {
+    const n = count(k);
+    return `<button type="button" data-key="${k}" aria-pressed="${k === on}"${n || k === 'all' ? '' : ' disabled'}>${v} <small>${n}</small></button>`;
+  }).join('');
+  const picked = () => [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ') || '전체';
   function renderSheet() {
-    $('#filters').innerHTML = Object.entries(CATS)
-      .map(([k, v]) => `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${v}</button>`).join('');
-    $('#list').innerHTML = pick(cat)
-      .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${CATS[w.cat]}</span></button></li>`).join('')
-      || '<li class="empty">이 분야에는 세로 작품이 없어요</li>';
+    $('#pickNote').textContent = `${picked()} ${pick().length}점 · 분류는 설정에서 바꿔요`;
+    $('#list').innerHTML = pick()
+      .map((w) => `<li><button type="button" data-id="${w.id}"><b>${esc(w.title)}</b><span>${esc(w.by)} · ${tag(w)}</span></button></li>`).join('')
+      || '<li class="empty">이 분류에는 세로 작품이 없어요</li>';
   }
   $('#menuBtn').addEventListener('click', () => { renderSheet(); $('#sheet').hidden = false; $('#sheet').scrollTop = 0; });
   $('#closeBtn').addEventListener('click', () => { $('#sheet').hidden = true; });
-  $('#filters').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    cat = b.dataset.cat; renderSheet();
-  });
+  function renderFilters() {
+    $('#regions').innerHTML = chips(REGIONS, region, (r) => pick(r, 'all').length);
+    $('#fields').innerHTML = chips(FIELDS, field, (f) => pick(region, f).length);
+  }
+  function choose(e, set) {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const current = list[index].id;
+    set(b.dataset.key);
+    apply(current);
+    renderSettings();
+  }
+  $('#regions').addEventListener('click', (e) => choose(e, (k) => { region = k; }));
+  $('#fields').addEventListener('click', (e) => choose(e, (k) => { field = k; }));
   $('#list').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     $('#sheet').hidden = true;
-    listCat = cat;
     apply(b.dataset.id);
   });
+
+  // lock.js(잠금화면 배경)가 지금 고른 작품을 알 수 있게 한다
+  window.Gallery = { all: ALL, picked: () => ({ label: picked(), works: pick() }) };
 
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
   function renderSettings() {
+    renderFilters();
     tallSwitch.setAttribute('aria-checked', String(tallOnly));
     const n = ALL.filter(isTall).length;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';
@@ -274,5 +456,6 @@
     book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
     infoReady.then(() => apply(startId));
   } else render();
+  if (desktop) $('#hint').textContent = '↓ 해설 · ← → 다음 작품 · 그림 두 번 누르면 확대';
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
 })();
