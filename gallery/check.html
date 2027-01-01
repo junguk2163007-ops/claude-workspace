@@ -20,6 +20,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
 <h1 id="sum">점검 중</h1>
 <ul id="grid"></ul>
 <script src="works.js?v=7"></script>
+<script src="kr1.js?v=1"></script>
 <script>
 // 작품 고를 때만 쓰는 도구
 //  ?find=검색식&page=0 : 위키미디어 공용 후보를 번호 붙인 그림판으로 (번호는 이 브라우저에 쌓인다)
@@ -153,8 +154,9 @@ addEventListener('unhandledrejection', (e) => { document.getElementById('sum').t
   try {
     for (let i = 0; i < works.length; i += 50) {
       const titles = works.slice(i, i + 50).map((w) => 'File:' + w.file);
-      const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
-        + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=' + (big ? 500 : 330) + '&iiextmetadatafilter=LicenseShortName&titles=' + encodeURIComponent(titles.join('|')));
+      const res = await fetch(API + '?origin=*', { method: 'POST', body: new URLSearchParams({ action: 'query', format: 'json', formatversion: '2',
+        redirects: '1', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: String(big ? 500 : 330),
+        iiextmetadatafilter: 'LicenseShortName', titles: titles.join('|') }) });
       const { query } = await res.json();
       const alias = new Map([...(query.normalized || []), ...(query.redirects || [])].map((r) => [r.from, r.to]));
       const pages = new Map(query.pages.map((p) => [p.title, p]));

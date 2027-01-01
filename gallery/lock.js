@@ -25,9 +25,9 @@
     const out = new Map();
     for (let i = 0; i < list.length; i += 50) {
       const titles = list.slice(i, i + 50).map((w) => 'File:' + w.file);
-      const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
-        + '&prop=imageinfo&iiprop=url&iiurlwidth=1280&titles=' + encodeURIComponent(titles.join('|'));
-      const res = await fetch(url);
+      const res = await fetch('https://commons.wikimedia.org/w/api.php?origin=*', { method: 'POST', body: new URLSearchParams({
+        action: 'query', format: 'json', formatversion: '2', redirects: '1', prop: 'imageinfo', iiprop: 'url',
+        iiurlwidth: '1280', titles: titles.join('|') }) });
       if (!res.ok) throw new Error('commons ' + res.status);
       const { query } = await res.json();
       const alias = new Map();

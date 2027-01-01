@@ -62,10 +62,10 @@
     const wide = [];
     for (let i = 0; i < works.length; i += 50) {
       const titles = works.slice(i, i + 50).map((w) => 'File:' + w.file);
-      const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
-        + '&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=' + width + '&iiextmetadatafilter=LicenseShortName|Artist'
-        + '&titles=' + encodeURIComponent(titles.join('|'));
-      const res = await fetch(url);
+      // 한글·한자 파일 이름은 주소에 넣으면 너무 길어지므로 POST 로 보낸다
+      const res = await fetch('https://commons.wikimedia.org/w/api.php?origin=*', { method: 'POST', body: new URLSearchParams({
+        action: 'query', format: 'json', formatversion: '2', redirects: '1', prop: 'imageinfo', iiprop: 'url|size|extmetadata',
+        iiurlwidth: String(width), iiextmetadatafilter: 'LicenseShortName|Artist', titles: titles.join('|') }) });
       if (!res.ok) throw new Error('commons ' + res.status);
       const { query } = await res.json();
       const alias = new Map();
@@ -89,12 +89,37 @@
     }
     if (wide.length) await loadInfo(wide, 3840).catch(() => {});
   }
-  const infoReady = window.PREVIEW ? Promise.resolve() : loadInfo(ALL).catch(() => {});
+  // 작품이 많으므로 그림 정보는 보이는 작품부터 받고, 전체는 필요할 때(세로 필터 등) 받는다
+  const pending = new Map();
+  function ensure(works) {
+    if (window.PREVIEW) return Promise.resolve();
+    const miss = works.filter((w) => !info.has(w.file) && !pending.has(w.file));
+    if (miss.length) {
+      const p = loadInfo(miss).catch(() => {}).then(() => miss.forEach((w) => pending.delete(w.file)));
+      miss.forEach((w) => pending.set(w.file, p));
+    }
+    return Promise.all(works.map((w) => pending.get(w.file)));
+  }
+  const allInfo = () => ensure(ALL);
+
+  /* ── 묶음별 긴 해설: 그 작품을 볼 때 불러온다 ── */
+  const packs = new Map();
+  const packed = new Set();
+  function loadPack(name) {
+    if (!packs.has(name)) packs.set(name, new Promise((done, fail) => {
+      const s = document.createElement('script');
+      s.src = name + '-text.js?v=1';
+      s.onload = () => { packed.add(name); done(); };
+      s.onerror = () => { packs.delete(name); s.remove(); fail(new Error(name)); };
+      document.body.append(s);
+    }));
+    return packs.get(name);
+  }
 
   /* ── 필터: 지역 → 분야, 세로 작품만 ── */
   const isTall = (w) => info.get(w.file)?.ratio < 1;
   // 그림 정보를 못 받았으면 세로 여부를 모르니 거르지 않는다 (고른 분류가 풀리지 않게)
-  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || !info.size || isTall(w)));
+  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || !info.has(w.file) || isTall(w)));
   const saveCat = () => store.set('hanjeom:cat', `${region}/${field}`);
 
   // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
@@ -111,29 +136,17 @@
   }
 
   /* ── 페이지 만들기 ── */
-  function page(i) {
-    const w = list[i];
-    const long = window.NOTES?.[w.id]; // notes.js 의 긴 해설이 있으면 그것을 보여 준다
-    const story = (long?.s ?? w.story).map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
+  const paras = (list) => list.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
+  function body(w) {
+    const long = window.NOTES?.[w.id]; // notes.js 나 묶음 파일의 긴 해설이 있으면 그것을 보여 준다
+    const waiting = w.pack && !long;
+    const story = waiting ? '<p>해설을 불러오는 중</p>' : paras(long?.s ?? w.story);
     const look = long?.l ?? w.look;
     const more = [...new Set([...(long?.r ?? []), ...(window.STORIES?.[w.id]?.r ?? [])])].filter((u) => u !== w.ref)
       .map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
-    const tale = window.STORIES?.[w.id]; // stories.js 의 더 긴 이야기
-    const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${
-      tale.p.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('')}</div></section>` : '';
-    const el = document.createElement('section');
-    el.className = 'page';
-    el.innerHTML = `
-      <div class="hero">
-        <img alt="${esc(w.title)}, ${esc(w.by)}" draggable="false">
-        <div class="placeholder"><b>${esc(w.title)}</b><span>그림을 불러오는 중</span></div>
-        <div class="caption">
-          <h1>${esc(w.title)}</h1>
-          <p>${esc(w.by)} · ${esc(w.year)}</p>
-          <span class="down">${desktop ? '⌄ 스크롤해서 해설 보기' : '⌃ 올려서 해설 보기'}</span>
-        </div>
-      </div>
-      <article>
+    const tale = window.STORIES?.[w.id]; // 더 긴 이야기
+    const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${paras(tale.p)}</div></section>` : '';
+    return `
         <div class="facts">
         <p class="kicker">${tag(w)} · 큐레이터 노트</p>
         <h2>${esc(w.hook)}</h2>
@@ -157,10 +170,39 @@
           그림: <a class="credit" href="${esc(filePage(w.file))}" target="_blank" rel="noopener">Wikimedia Commons</a><br>
           해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>${more}
         </p>
-        <button class="next" type="button">다음 작품 넘기기</button>
-      </article>`;
+        <button class="next" type="button">다음 작품 넘기기</button>`;
+  }
+  function credit(el, w) {
+    const d = info.get(w.file), a = el.querySelector('.credit');
+    if (!d || !a) return;
+    a.href = d.page;
+    a.textContent = [d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
+  }
 
-    window.Terms?.mark(el);
+  function page(i) {
+    const w = list[i];
+    const el = document.createElement('section');
+    el.className = 'page';
+    el.innerHTML = `
+      <div class="hero">
+        <img alt="${esc(w.title)}, ${esc(w.by)}" draggable="false">
+        <div class="placeholder"><b>${esc(w.title)}</b><span>그림을 불러오는 중</span></div>
+        <div class="caption">
+          <h1>${esc(w.title)}</h1>
+          <p>${esc(w.by)} · ${esc(w.year)}</p>
+          <span class="down">${desktop ? '⌄ 스크롤해서 해설 보기' : '⌃ 올려서 해설 보기'}</span>
+        </div>
+      </div>
+      <article></article>`;
+    const fill = () => {
+      el.querySelector('article').innerHTML = body(w);
+      window.Terms?.mark(el);
+      credit(el, w);
+      el.querySelector('.next').addEventListener('click', () => turn(1));
+    };
+    fill();
+    if (w.pack && !packed.has(w.pack)) loadPack(w.pack).then(() => { fill(); if (el.isConnected) fit(el); })
+      .catch(() => { const p = el.querySelector('.notes > .story p'); if (p) p.textContent = '해설을 불러오지 못했어요. 새로고침해 주세요'; });
 
     const hero = el.querySelector('.hero');
     const img = el.querySelector('img');
@@ -178,16 +220,10 @@
       } else el.querySelector('.placeholder span').textContent = '그림을 불러오지 못했어요';
     });
     if (window.PREVIEW) el.querySelector('.placeholder span').textContent = '미리보기에는 그림이 뜨지 않아요. 넘김과 해설만 확인해 주세요';
-    else infoReady.then(() => {
-      const d = info.get(w.file);
-      img.src = d?.src || fallbackUrl(w.file);
-      if (d) {
-        const a = el.querySelector('.credit');
-        a.href = d.page;
-        a.textContent = [d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
-      }
+    else ensure([w]).then(() => {
+      img.src = info.get(w.file)?.src || fallbackUrl(w.file);
+      credit(el, w);
     });
-    el.querySelector('.next').addEventListener('click', () => turn(1));
     return el;
   }
 
@@ -472,13 +508,13 @@
     const n = ALL.filter(isTall).length;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';
   }
-  $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; infoReady.then(renderSettings); });
+  $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; allInfo().then(renderSettings); });
   $('#settingsClose').addEventListener('click', () => { $('#settings').hidden = true; });
   tallSwitch.addEventListener('click', async () => {
     const want = !tallOnly;
     if (want) {
       tallNote.textContent = '세로 작품을 고르는 중';
-      await infoReady;
+      await allInfo();
       if (!ALL.some(isTall)) { tallNote.textContent = '그림 정보를 받지 못해 지금은 켤 수 없어요. 새로고침해 주세요'; return; }
     }
     const current = list[index].id;
@@ -491,7 +527,7 @@
   if (tallOnly) {
     const startId = list[index].id;
     book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
-    infoReady.then(() => apply(startId));
+    allInfo().then(() => apply(startId));
   } else render();
   if (desktop) $('#hint').textContent = '↓ 해설 · ← → 다음 작품 · 그림 두 번 누르면 확대';
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
