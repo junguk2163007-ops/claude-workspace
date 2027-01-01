@@ -140,6 +140,32 @@ async function crop(min) {
   }));
   document.getElementById('sum').textContent = '가로 긴 작품 ' + wide.length + ' · 다 그림';
 }
+// ?gal=166,167 : 후보를 크게 세 칸으로 (해설을 쓰려고 그림 내용을 볼 때)
+async function gal(list) {
+  const all = cands();
+  const pick = numbers(list).filter((n) => all[n]).map((n) => ({ label: n, t: all[n].v[0] }));
+  const info = await imageinfo(pick.map((p) => p.t), 500);
+  const W = 408, H = 306, cols = 3;
+  const cv = document.createElement('canvas');
+  cv.width = W * cols; cv.height = H * Math.max(1, Math.ceil(pick.length / cols));
+  cv.style.cssText = 'display:block;width:' + cv.width + 'px';
+  document.getElementById('grid').replaceWith(cv);
+  const g = cv.getContext('2d');
+  const load = (src, n) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => (n ? setTimeout(() => load(src, n - 1).then(done), 2500) : done(null));
+    img.src = src;
+  });
+  await Promise.all(pick.map(async (p, i) => {
+    await new Promise((r) => setTimeout(r, i * 150));
+    const ii = info.get(p.t), img = await load(ii.thumburl || ii.url, 3);
+    const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+    if (img) { const k = Math.min((W - 6) / img.width, (H - 20) / img.height); g.drawImage(img, x + 3, y + 18, img.width * k, img.height * k); }
+    g.fillStyle = '#ffd479'; g.font = 'bold 13px sans-serif'; g.fillText(p.label + ' ' + shortName(p.t), x + 4, y + 13, W - 8);
+  }));
+  document.getElementById('sum').textContent = '다 그림 (큰)';
+}
 async function out(list) {
   const all = cands();
   const pick = numbers(list).map((p) => { const [n, k] = p.split('.'); return { n: p, t: all[n].v[+k || 0] }; });
@@ -173,6 +199,7 @@ addEventListener('unhandledrejection', (e) => { document.getElementById('sum').t
   if (q.get('find')) return find(q.get('find'), +q.get('page') || 0);
   if (q.get('views')) return views(q.get('views'));
   if (q.get('out')) return out(q.get('out'));
+  if (q.get('gal')) return gal(q.get('gal'));
   if (q.get('show')) return show(q.get('show'));
   if (q.get('crop')) return crop(+q.get('crop'));
   const big = q.has('big');

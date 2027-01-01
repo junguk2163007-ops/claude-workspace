@@ -19,10 +19,12 @@
     .flatMap((g) => g.map((w, i) => ({ w, at: (i + 0.5) / g.length })))
     .sort((x, y) => x.at - y.at)
     .map((x) => x.w);
+  // 같은 화첩(series)이 잇달아 나오지 않게 다른 작품 사이에 고르게 편다
+  const series = (works) => spread([...new Set(works.map((w) => w.series))].map((s) => works.filter((w) => w.series === s)));
   function mixed(works) {
     const fields = Object.keys(FIELDS).slice(1);
     const out = spread(Object.keys(REGIONS).slice(1)
-      .map((r) => spread(fields.map((f) => works.filter((w) => w.region === r && w.cat === f)))));
+      .map((r) => spread(fields.map((f) => series(works.filter((w) => w.region === r && w.cat === f))))));
     const space = works.filter((w) => w.cat === 'space');
     space.forEach((w, i) => out.splice(Math.round(out.length * (i + 1) / (space.length + 1)), 0, w));
     return out;
