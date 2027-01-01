@@ -42,6 +42,16 @@
   if (!list.length) { region = field = 'all'; list = ALL; }
   let index = Math.max(0, list.findIndex((w) => w.id === (hashId || store.get('hanjeom:last'))));
 
+  /* ── 자동 넘김 간격(분). 마지막으로 작품이 바뀐 때를 기기에 저장해, 닫았다 다시 열어도 이어서 센다 ── */
+  const EVERY = { 0:'끔', 15:'15분', 30:'30분', 60:'1시간', 120:'2시간' };
+  let every = Number(store.get('hanjeom:auto'));
+  if (!Object.hasOwn(EVERY, every)) every = 0;
+  let shownAt = Number(store.get('hanjeom:at')) || Date.now();
+  const touch = () => { shownAt = Date.now(); store.set('hanjeom:at', String(shownAt)); };
+  const due = () => every > 0 && Date.now() - shownAt >= every * 60000;
+  // 다시 열었을 때 정한 시간이 지났으면 다음 작품부터 (주소로 특정 작품을 연 때는 그대로)
+  if (!hashId && store.get('hanjeom:last') && due() && list.length > 1) index = (index + 1) % list.length;
+
   /* ── 그림 주소와 라이선스: 위키미디어 공용 API ── */
   const info = new Map();
   const fallbackUrl = (file) => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=1280';
@@ -202,6 +212,7 @@
     const name = [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ');
     $('#counter').textContent = `${name ? name + '  ' : ''}${index + 1} / ${list.length}`;
     shade();
+    if (store.get('hanjeom:last') !== list[index].id || !store.get('hanjeom:at')) touch();
     store.set('hanjeom:last', list[index].id);
   }
 
@@ -352,6 +363,20 @@
       : (el.scrollTop <= top + 4 ? 0 : Math.max(top, el.scrollTop - step));
     el.scrollTo({ top: to, behavior });
   }
+  // 자동 넘김. 해설을 읽거나 확대해 보거나 창이 열려 있으면 넘기지 않고, 시간을 거기서부터 다시 센다
+  const busyReading = () => !$('#sheet').hidden || !$('#settings').hidden || !$('#lock').hidden
+    || window.Zoom?.isOpen() || (pages[0]?.scrollTop ?? 0) > 40;
+  function tick() {
+    if (!every || document.hidden || !pages[0]) return;
+    if (busyReading()) return touch();
+    if (!due() || busy || drag || list.length < 2) return;
+    touch();
+    turn(1);
+  }
+  setInterval(tick, 5000);
+  document.addEventListener('visibilitychange', tick);
+  addEventListener('pageshow', tick);
+
   // 컴퓨터: 휠을 한 번 내리면 해설면까지 한 번에, 해설 맨 위에서 한 번 올리면 작품으로
   let wheelLock = 0;
   if (desktop) book.addEventListener('wheel', (e) => {
@@ -429,8 +454,20 @@
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
+  function renderAuto() {
+    $('#every').innerHTML = Object.entries(EVERY).sort((a, b) => a[0] - b[0])
+      .map(([k, v]) => `<button type="button" role="radio" data-min="${k}" aria-checked="${Number(k) === every}">${v}</button>`).join('');
+  }
+  $('#every').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    every = Number(b.dataset.min);
+    store.set('hanjeom:auto', String(every));
+    touch();
+    renderAuto();
+  });
   function renderSettings() {
     renderFilters();
+    renderAuto();
     tallSwitch.setAttribute('aria-checked', String(tallOnly));
     const n = ALL.filter(isTall).length;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -47,6 +47,11 @@
     <span><b>세로 작품만 보기</b><small id="tallNote"></small></span>
     <i aria-hidden="true"></i>
   </button>
+  <section id="auto">
+    <h3 id="autoLabel">자동 넘김</h3>
+    <div id="every" role="radiogroup" aria-labelledby="autoLabel"></div>
+    <p>정한 시간이 지나면 다음 작품으로 바뀌어요. 해설을 읽거나 확대해 볼 때는 안 넘어가요.</p>
+  </section>
   <button id="lockOpen" type="button" class="row-btn">아이폰 잠금화면 배경 만들기 <span aria-hidden="true">›</span></button>
 </aside>
 
@@ -78,7 +83,7 @@
 <script src="glossary.js?v=2"></script>
 <script src="terms.js?v=1"></script>
 <script src="zoom.js?v=1"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 <script src="lock.js?v=1"></script>
 </body>
 </html>
