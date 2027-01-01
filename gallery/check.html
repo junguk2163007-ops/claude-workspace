@@ -179,7 +179,7 @@ async function out(list) {
   const field = (w, names) => {
     for (const n of names) {
       const m = w.match(new RegExp('\\|\\s*' + n + '\\s*=([^\\n]*(?:\\n(?!\\s*\\||\\}\\})[^\\n]*)*)', 'i'));
-      if (m && m[1].trim()) return m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      if (m && m[1].trim()) return m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, +new URLSearchParams(location.search).get('len') || 160);
     }
     return '';
   };
