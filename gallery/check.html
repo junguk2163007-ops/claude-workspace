@@ -13,11 +13,7 @@ img{width:100%;height:110px;object-fit:contain;background:#222;display:block}
 li.bad{color:#ff8a75}
 body.big ul{grid-template-columns:repeat(4,1fr)}
 body.big img{height:292px}
-body.find ul{display:flex;flex-wrap:wrap;gap:6px}
-body.find li{display:flex;gap:1px;position:relative;border:1px solid #444}
-body.find li b{position:absolute;top:0;left:0;background:#000;color:#ffd479;font-size:12px;padding:0 4px}
-body.find img{width:148px;height:124px}
-body.find pre{font-size:7px;line-height:1.1;color:#666;max-height:40px;overflow:hidden}
+pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
 </style>
 </head>
 <body>
@@ -25,59 +21,115 @@ body.find pre{font-size:7px;line-height:1.1;color:#666;max-height:40px;overflow:
 <ul id="grid"></ul>
 <script src="works.js?v=7"></script>
 <script>
-// ?find=검색식&page=0 : 위키미디어 공용에서 자유 이용 후보 150개씩 훑어보기 (작품 고를 때만 씀)
-// 같은 물건을 여러 각도에서 찍은 사진(MET 번호가 이어지는 것)은 한 칸에 3장까지 묶는다
-async function find(query, page) {
-  addEventListener('unhandledrejection', (e) => { document.getElementById('sum').textContent = '실패: ' + e.reason; });
-  const sum = document.getElementById('sum'), grid = document.getElementById('grid');
-  document.body.classList.add('find');
-  grid.setAttribute('aria-hidden', 'true');
-  const out = document.createElement('pre');
-  grid.before(out);
-  const api = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*';
-  const s = await (await fetch(api + '&list=search&srnamespace=6&srinfo=totalhits&srlimit=150&sroffset=' + page * 150
-    + '&srsearch=' + encodeURIComponent(query))).json();
-  const titles = (s.query?.search || []).map((x) => x.title);
+// 작품 고를 때만 쓰는 도구
+//  ?find=검색식&page=0 : 위키미디어 공용 후보를 번호 붙인 그림판으로 (번호는 이 브라우저에 쌓인다)
+//  ?views=12,30 : 그 번호의 다른 각도 사진 / ?out=0-5,9,12.1 : 고른 번호의 파일 이름과 작품 정보
+const API = 'https://commons.wikimedia.org/w/api.php';
+const ask = async (params) => (await fetch(API + '?origin=*', { method: 'POST',
+  body: new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...params }) })).json();
+const cands = () => { try { return JSON.parse(localStorage.getItem('cand')) || []; } catch { return []; } };
+async function imageinfo(titles, width) {
   const info = new Map();
   for (let i = 0; i < titles.length; i += 50) {
-    // 한글·한자 파일 이름은 주소가 너무 길어지므로 POST 로 보낸다
-    const r = await (await fetch(api, { method: 'POST', body: new URLSearchParams({ prop: 'imageinfo', iiprop: 'url|size|extmetadata',
-      iiurlwidth: '250', iiextmetadatafilter: 'LicenseShortName', titles: titles.slice(i, i + 50).join('|') }) })).json();
+    const r = await ask({ prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: String(width),
+      iiextmetadatafilter: 'LicenseShortName', titles: titles.slice(i, i + 50).join('|') });
     for (const p of r.query.pages) if (p.imageinfo) info.set(p.title, p.imageinfo[0]);
   }
-  const groups = [];
+  return info;
+}
+async function sheet(cells) { // cells: [{label, sub, src}]
+  const W = 154, H = 166, cols = 8;
+  const cv = document.createElement('canvas');
+  cv.width = W * cols; cv.height = H * Math.max(1, Math.ceil(cells.length / cols));
+  cv.style.cssText = 'display:block;width:' + cv.width + 'px';
+  document.getElementById('grid').replaceWith(cv);
+  const g = cv.getContext('2d');
+  const load = (src, again) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => (again ? setTimeout(() => load(src).then(done), 2500) : done(null));
+    img.src = src;
+  });
+  await Promise.all(cells.map(async (c, i) => {
+    await new Promise((r) => setTimeout(r, i * 130));
+    const img = await load(c.src, true);
+    const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+    g.fillStyle = '#1c1c1c'; g.fillRect(x + 1, y + 1, W - 2, H - 2);
+    if (img) {
+      const k = Math.min((W - 4) / img.width, (H - 24) / img.height);
+      g.drawImage(img, x + (W - img.width * k) / 2, y + 2 + (H - 24 - img.height * k) / 2, img.width * k, img.height * k);
+    }
+    g.fillStyle = '#000'; g.fillRect(x + 1, y + 1, 8 + 8 * String(c.label).length, 16);
+    g.fillStyle = '#ffd479'; g.font = 'bold 13px sans-serif'; g.fillText(c.label, x + 5, y + 14);
+    g.fillStyle = '#aaa'; g.font = '10px sans-serif'; g.fillText(c.sub, x + 4, y + H - 8, W - 8);
+  }));
+}
+const shortName = (t) => t.slice(5).replace(/\s*MET .*$/, '').replace(/\.(jpe?g|png|tiff?)$/i, '').slice(0, 24);
+const numbers = (text) => text.split(',').flatMap((p) => {
+  const [a, b] = p.split('-');
+  return b ? Array.from({ length: b - a + 1 }, (_, i) => String(+a + i)) : [a];
+});
+async function find(query, page) {
+  const sum = document.getElementById('sum');
+  const s = await ask({ list: 'search', srnamespace: '6', srinfo: 'totalhits', srlimit: '150', sroffset: String(page * 150), srsearch: query });
+  const titles = (s.query?.search || []).map((x) => x.title);
+  const info = await imageinfo(titles, 250);
+  const all = cands(), seen = new Set(all.flatMap((c) => c.v)), fresh = [];
   for (const t of titles) {
     const ii = info.get(t);
     const lic = ii?.extmetadata?.LicenseShortName?.value || '';
-    if (!ii || !/^(cc0|public domain|pd|cc by|kogl)/i.test(lic) || Math.max(ii.width, ii.height) < 1600) continue;
+    if (!ii || seen.has(t) || !/^(cc0|public domain|pd|cc by|kogl)/i.test(lic) || Math.max(ii.width, ii.height) < 1600) continue;
     const m = t.match(/^File:(.*?)\s*MET (DP)?(\d+)/);
-    const g = m && groups.find((x) => x.key === m[1] && Math.abs(x.no - m[3]) <= 20);
-    const one = { file: t.slice(5), ii, lic };
-    if (g) g.items.push(one);
-    else groups.push({ key: m?.[1], no: m && +m[3], items: [one] });
+    const g = m && fresh.find((x) => x.key === m[1] && Math.abs(x.no - m[3]) <= 20);
+    if (g) g.v.push(t);
+    else fresh.push({ key: m?.[1], no: m && +m[3], v: [t] });
   }
-  sum.textContent = '전체 ' + (s.query?.searchinfo?.totalhits ?? '?') + ' · ' + page + '쪽 · ' + groups.length + '칸';
-  const lines = [];
-  for (const [n, g] of groups.entries()) {
-    const li = document.createElement('li'), no = document.createElement('b');
-    no.textContent = n;
-    li.append(no);
-    g.items.slice(0, 3).forEach((c, k) => {
-      lines.push(n + '.' + k + ' | ' + c.file + ' | ' + c.ii.width + 'x' + c.ii.height + (/^cc0/i.test(c.lic) ? '' : ' | ' + c.lic));
-      const img = new Image();
-      img.alt = '';
-      img.src = c.ii.thumburl || c.ii.url;
-      li.append(img);
-    });
-    grid.append(li);
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  out.textContent = lines.join('\n');
+  const start = all.length;
+  localStorage.setItem('cand', JSON.stringify(all.concat(fresh.map((x) => ({ key: x.key, v: x.v })))));
+  sum.textContent = '전체 ' + (s.query?.searchinfo?.totalhits ?? '?') + ' · ' + page + '쪽 · 새 후보 ' + fresh.length + ' (' + start + '~' + (start + fresh.length - 1) + ')';
+  await sheet(fresh.map((x, i) => ({ label: start + i, sub: shortName(x.v[0]) + (x.v.length > 1 ? ' ×' + x.v.length : ''), src: info.get(x.v[0]).thumburl || info.get(x.v[0]).url })));
+  sum.textContent += ' · 다 그림';
 }
+async function views(list) {
+  const all = cands();
+  const pick = numbers(list).flatMap((n) => all[n].v.slice(0, 8).map((t, k) => ({ label: n + '.' + k, t })));
+  const info = await imageinfo(pick.map((p) => p.t), 250);
+  await sheet(pick.map((p) => ({ label: p.label, sub: shortName(p.t), src: info.get(p.t).thumburl || info.get(p.t).url })));
+  document.getElementById('sum').textContent = '다 그림';
+}
+async function out(list) {
+  const all = cands();
+  const pick = numbers(list).map((p) => { const [n, k] = p.split('.'); return { n: p, t: all[n].v[+k || 0] }; });
+  const text = new Map(), size = await imageinfo(pick.map((p) => p.t), 250);
+  for (let i = 0; i < pick.length; i += 50) {
+    const r = await ask({ prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: pick.slice(i, i + 50).map((p) => p.t).join('|') });
+    for (const p of r.query.pages) text.set(p.title, p.revisions?.[0]?.slots?.main?.content || '');
+  }
+  const field = (w, names) => {
+    for (const n of names) {
+      const m = w.match(new RegExp('\\|\\s*' + n + '\\s*=([^\\n]*(?:\\n(?!\\s*\\||\\}\\})[^\\n]*)*)', 'i'));
+      if (m && m[1].trim()) return m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+    }
+    return '';
+  };
+  const pre = document.createElement('pre');
+  pre.textContent = pick.map((p) => {
+    const w = text.get(p.t) || '', ii = size.get(p.t);
+    return ['#' + p.n + ' ' + p.t.slice(5), ii.width + 'x' + ii.height,
+      'date=' + field(w, ['date']), 'artist=' + field(w, ['artist', 'author']), 'medium=' + field(w, ['medium', 'technique']),
+      'dim=' + field(w, ['dimensions']), 'acc=' + field(w, ['accession number', 'id']), 'desc=' + field(w, ['description']),
+      'src=' + field(w, ['source'])].join(' | ');
+  }).join('\n');
+  document.getElementById('grid').replaceWith(pre);
+  document.getElementById('sum').textContent = '다 씀';
+}
+addEventListener('unhandledrejection', (e) => { document.getElementById('sum').textContent = '실패: ' + e.reason; });
 (async () => {
   // ?big&from=12 : 큰 그림으로 12점씩 훑어보기, ?files=이름|이름 : 후보 파일 비교
   const q = new URLSearchParams(location.search);
   if (q.get('find')) return find(q.get('find'), +q.get('page') || 0);
+  if (q.get('views')) return views(q.get('views'));
+  if (q.get('out')) return out(q.get('out'));
   const big = q.has('big');
   if (big) document.body.classList.add('big');
   let works = window.WORKS;
