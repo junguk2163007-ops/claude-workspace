@@ -71,8 +71,15 @@ const numbers = (text) => text.split(',').flatMap((p) => {
 });
 async function find(query, page) {
   const sum = document.getElementById('sum');
-  const s = await ask({ list: 'search', srnamespace: '6', srinfo: 'totalhits', srlimit: '150', sroffset: String(page * 150), srsearch: query });
-  const titles = (s.query?.search || []).map((x) => x.title);
+  // ';' 로 여러 검색식을 이으면 하나마다 16개씩 모아 한 판에 보여 준다
+  const parts = query.split(';'), limit = parts.length > 1 ? 16 : 150;
+  const found = [];
+  let s;
+  for (const q of parts) {
+    s = await ask({ list: 'search', srnamespace: '6', srinfo: 'totalhits', srlimit: String(limit), sroffset: String(page * limit), srsearch: q });
+    found.push(...(s.query?.search || []).map((x) => x.title));
+  }
+  const titles = [...new Set(found)];
   const info = await imageinfo(titles, 250);
   const all = cands(), seen = new Set(all.flatMap((c) => c.v)), fresh = [];
   for (const t of titles) {
