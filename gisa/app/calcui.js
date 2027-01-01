@@ -6,7 +6,10 @@
 
   const SAVE_KEY = 'gisa-calc-v1';
   const DOCK_NARROW = 1000; // 오른쪽 AI 패널이 없을 때 왼쪽에 붙이는 최소 폭
-  const DOCK_WIDE = 1280; // AI 패널이 있을 때(양쪽 패널) 최소 폭
+  const DOCK_WIDE = 1000; // AI 패널이 있을 때(양쪽 패널) 최소 폭(아이패드 가로 포함)
+  const ROOMY = 1280; // 이보다 좁으면 양쪽 패널을 화면 폭에 비례해 좁힘
+  const SHARE = 0.27; // 좁을 때 한쪽 패널이 차지하는 비율
+  const NARROW_W = 270;
   const FLOAT_MIN = 940; // 이보다 좁으면(폰·아이패드 세로) 전체 화면으로 열기
   const FULL_MAX = 1.6; // 전체 화면에서 최대 배율
   const FULL_KEYS_H = 556; // 전체 화면의 머리글·액정·키패드 높이(배율 1)
@@ -431,7 +434,11 @@
       if (dock) zoom = Math.min(zoom, (w - CENTER_MIN) / BASE_W);
       zoom = Math.max(1, Math.round(zoom * 100) / 100);
     }
-    document.documentElement.style.setProperty('--calc-w', Math.round(BASE_W * zoom) + 'px');
+    // 양쪽 패널을 다 붙이는데 화면이 좁으면 계산기 폭도 비율로 줄임(키 높이는 그대로)
+    const tight = dock && hasSide && w < ROOMY;
+    const width = tight ? Math.max(NARROW_W, Math.min(BASE_W, Math.round(w * SHARE))) : Math.round(BASE_W * zoom);
+    document.documentElement.style.setProperty('--calc-w', width + 'px');
+    document.body.classList.toggle('calc-tight', tight);
     document.body.classList.toggle('calc-solo', !full && zoom > 1);
     document.body.classList.toggle('calc-full', full);
     document.body.classList.toggle('calc-dock', dock);

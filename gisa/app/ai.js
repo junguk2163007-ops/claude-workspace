@@ -88,6 +88,11 @@
   const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(WIDE_QUERY) : null;
 
   const wide = () => !!(mql && mql.matches);
+  // 터치 기기에는 Enter 안내를 빼서 입력칸 안에서 글이 잘리지 않게
+  const sideHint = (n) => {
+    const touch = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    return n + '한테 궁금한 걸 편하게 물어봐' + (touch ? '' : ' (Enter로 보내기, Shift+Enter 줄바꿈)');
+  };
   const enabled = () => !G.tools || G.tools.on('ai'); // 사용자가 AI 모드를 꺼 두면 전부 숨긴다
   const sideMode = () => !!(sample && side && enabled() && wide());
   // 질문 창만 켜 두면(계산기 끔) 더 넓고 글자도 크게
@@ -326,7 +331,7 @@
     const r = root || document;
     const n = tutor();
     r.querySelectorAll('[data-tutor-input]').forEach((i) => {
-      i.placeholder = i.dataset.tutorInput === 'side' ? n + '한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : n + '한테 이 문제에서 궁금한 걸 물어봐';
+      i.placeholder = i.dataset.tutorInput === 'side' ? sideHint(n) : n + '한테 이 문제에서 궁금한 걸 물어봐';
       i.setAttribute('aria-label', n + '에게 질문');
     });
     r.querySelectorAll('[data-tutor-summary]').forEach((e) => (e.textContent = n + '에게 묻기'));
@@ -573,7 +578,7 @@
     if (!o.multiline) input.type = 'text';
     else input.rows = 2;
     input.dataset.tutorInput = o.multiline ? 'side' : 'inline';
-    input.placeholder = o.multiline ? tutor() + '한테 궁금한 걸 편하게 물어봐 (Enter로 보내기, Shift+Enter 줄바꿈)' : tutor() + '한테 이 문제에서 궁금한 걸 물어봐';
+    input.placeholder = o.multiline ? sideHint(tutor()) : tutor() + '한테 이 문제에서 궁금한 걸 물어봐';
     input.setAttribute('aria-label', tutor() + '에게 질문');
     input.id = o.side ? 'ai-side-input' : 'ai-input';
     const send = el('button', 'btn small primary', '보내기');
@@ -906,11 +911,16 @@
     } catch (e) {
       /* 기본 폭 */
     }
-    setSideWidth(w || sideDefault(), false);
+    let v = w || sideDefault();
+    // 계산기까지 양쪽에 붙는데 화면이 좁으면(아이패드 가로) 본문이 남도록 비율로 줄임
+    const iw = window.innerWidth;
+    const both = enabled() && G.tools && G.tools.on('calc') && iw >= 1000 && iw < 1280;
+    if (both) v = Math.min(v, Math.max(270, Math.round(iw * 0.27)));
+    setSideWidth(v, false);
   }
   const sideMax = () => Math.max(340, Math.min(900, Math.round(window.innerWidth * 0.6)));
   function setSideWidth(w, save) {
-    const v = Math.max(300, Math.min(sideMax(), Math.round(w)));
+    const v = Math.max(270, Math.min(sideMax(), Math.round(w)));
     document.documentElement.style.setProperty('--side-w', v + 'px');
     if (save) {
       try {
@@ -1135,6 +1145,7 @@
     sideMode,
     overlay: () => !wide(),
     headerPress,
+    closeFull: () => setFull(false),
     // 대화가 아니라 한 번 물어서 답만 받는다(기출 해설 같은 용도). onText는 지금까지 받은 전체 글을 넘겨 준다.
     async ask(content, o) {
       if (!sample) throw { code: 'unavailable' };

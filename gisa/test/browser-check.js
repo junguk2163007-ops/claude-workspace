@@ -756,9 +756,21 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       check(v.l >= 340 - 1 && v.r <= 1440 - 380 + 1, '계산기: 본문이 양쪽 패널 사이에 있음 (' + v.l + '~' + v.r + ')');
       check(await noOverflow(page), '계산기: 3단 가로 넘침 없음');
       await page.screenshot({ path: path.join(SHOTS, '17-three-columns.png') });
-      await page.setViewportSize({ width: 1100, height: 860 });
+      // 아이패드 가로 폭: 떠서 본문을 덮지 않고 양쪽에 비율로 붙음
+      for (const w of [1024, 1180]) {
+        await page.setViewportSize({ width: w, height: 720 });
+        await page.waitForFunction(() => document.body.classList.contains('calc-tight'));
+        await page.waitForTimeout(100);
+        const c = await box('#calc');
+        const s = await box('#side');
+        const m = await box('#view');
+        check(c.r <= m.l + 1 && m.r <= s.l + 1 && m.r - m.l >= 440 && c.r >= 270 && s.r - s.l >= 270, '계산기: ' + w + 'px에서 세 칸으로 나눠 본문이 안 가림 ' + JSON.stringify([c, m, s]));
+        check(await noOverflow(page), '계산기: ' + w + 'px 가로 넘침 없음');
+      }
+      await page.screenshot({ path: path.join(SHOTS, '17b-ipad-three-columns.png') });
+      await page.setViewportSize({ width: 960, height: 860 });
       await page.waitForFunction(() => document.body.classList.contains('calc-float'));
-      check(!(await page.isVisible('#calc')) && (await page.isVisible('.calc-toggle')), '계산기: 1100에선 숨기고 여는 버튼만');
+      check(!(await page.isVisible('#calc')) && (await page.isVisible('.calc-toggle')), '계산기: 960에선 숨기고 여는 버튼만');
       await page.click('.calc-toggle');
       check(await page.isVisible('#calc'), '계산기: 버튼으로 떠 있는 패널 열기');
       await page.screenshot({ path: path.join(SHOTS, '18-calc-float.png') });
@@ -2433,9 +2445,11 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // 미끄러져 들어오는 효과를 끄고 위치를 확인
     await page.goto(FILE);
-    await page.waitForSelector('#tool-ai');
-    check((await page.isVisible('#tool-calc')) && !(await page.isVisible('#calc')) && !(await page.isVisible('#side')), '폰: 머리글에 계산기·AI 버튼, 패널은 닫힘');
+    await page.waitForSelector('#fab-ai');
+    check((await page.isVisible('#fab-calc')) && !(await page.isVisible('#tool-calc')) && !(await page.isVisible('#calc')) && !(await page.isVisible('#side')), '폰: 오른쪽 아래 계산기·질문 버튼(머리글의 작은 버튼 대신), 패널은 닫힘');
+    check(await page.evaluate(() => document.querySelector('#fab-calc').getBoundingClientRect().width >= 56 && document.querySelector('#home-btn').getBoundingClientRect().width >= 32), '폰: 버튼이 큼직함');
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     check((await page.$$('.ai-box')).length === 1, '폰: AI 켜짐이면 질문 상자 있음');
     await page.evaluate(() => { document.querySelector('.ai-box').open = true; GISA.aiTutor._setDay(4); });
@@ -2444,7 +2458,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')).startsWith('김채연한테') && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
     await page.evaluate(() => GISA.aiTutor.setName(4, ''));
     const full = (sel) => page.evaluate((k) => { const r = document.querySelector(k).getBoundingClientRect(); return r.x === 0 && r.y === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; }, sel);
-    await page.click('#tool-calc');
+    await page.click('#fab-calc');
     check((await page.isVisible('#calc')) && (await full('#calc')), '폰: 계산기 버튼을 누르면 화면 전체');
     check((await page.textContent('#calc-q')).includes('저항'), '폰: 전체 화면 계산기 위에 지금 문제');
     check(await page.evaluate(() => [...document.querySelectorAll('#calc .key')].every((k) => { const r = k.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })), '폰: 키가 전부 스크롤 없이 화면 안');
@@ -2459,39 +2473,70 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.isVisible('#demo-say')) && (await page.evaluate(() => GISA.calcDemo.active())), '폰: 닫았다가 다시 누르면 풀던 시연이 다시 열림');
     await page.click('#demo-close');
     await page.click('#calc .calc-close');
-    await page.click('#tool-ai');
+    await page.click('#fab-ai');
     check((await page.isVisible('#side')) && (await full('#side')), '폰: AI 버튼을 누르면 질문 창이 화면 전체');
     await page.fill('#side textarea', '이거 왜 그래?');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('#side .ai-thread').textContent.includes('응'));
     await page.click('#side-close');
     check(!(await page.isVisible('#side')) && (await page.$$('.ai-box')).length === 1, '폰: 닫으면 문제 화면으로(문제 아래 상자는 그대로)');
-    await page.click('#tool-ai');
+    await page.click('#fab-ai');
     await page.click('#side-off');
     check(!(await page.isVisible('#side')) && (await page.$$('.ai-box')).length === 0, '폰: 창 안의 "AI 끄기"로 끄면 질문 상자 사라짐');
-    await page.click('#tool-ai');
+    await page.click('#fab-ai');
     check((await page.isVisible('#side')) && (await page.evaluate(() => GISA.tools.on('ai'))), '폰: 꺼진 상태에서 누르면 켜면서 열림');
     await page.click('#side-close');
-    check(await noOverflow(page), '폰 머리글 가로 넘침 없음');
+    // 연속 정답 숫자가 커져도 머리글이 넘치지 않음
+    await page.evaluate(() => { GISA.ui._state().streak.cur = 888; document.getElementById('tab-review').click(); });
+    check((await noOverflow(page)) && (await page.isVisible('#build-stamp')), '390px: 연속 888이어도 머리글 넘침 없음(업데이트 시각 유지)');
+    await page.evaluate(() => { GISA.ui._state().streak.cur = 0; document.getElementById('tab-practice').click(); GISA.ui._load('t:ohm-current#3'); });
+    // 밀어서 여닫기: 왼쪽으로 밀면 계산기, 오른쪽으로 밀면 질문 창
+    const cdp = await ctx.newCDPSession(page);
+    const drag = async (x1, x2, y) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x1, y }] });
+      for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1 + ((x2 - x1) * i) / 5, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(150);
+    };
+    await drag(330, 60, 600);
+    check(await page.isVisible('#calc'), '폰: 왼쪽으로 밀면 계산기');
+    await drag(60, 330, 500);
+    check(!(await page.isVisible('#calc')), '폰: 계산기에서 오른쪽으로 밀면 닫힘');
+    await drag(60, 330, 600);
+    check(await page.isVisible('#side'), '폰: 오른쪽으로 밀면 질문 창');
+    await drag(330, 60, 300);
+    check(!(await page.isVisible('#side')) && !(await page.isVisible('#calc')), '폰: 질문 창에서 왼쪽으로 밀면 닫힘');
+    const tabY = await page.evaluate(() => { const r = document.querySelector('.tabs').getBoundingClientRect(); return r.y + r.height / 2; });
+    await drag(330, 60, tabY);
+    check(!(await page.isVisible('#calc')), '폰: 탭 줄을 옆으로 미는 건 계산기를 열지 않음');
+    await drag(200, 240, 600);
+    check(!(await page.isVisible('#calc')) && !(await page.isVisible('#side')), '폰: 살짝 움직인 건 무시');
     // 아이패드 세로(터치): 같은 방식
     await page.setViewportSize({ width: 820, height: 1106 });
-    await page.click('#tool-calc');
+    await page.click('#fab-calc');
     check((await full('#calc')) && (await page.evaluate(() => document.querySelector('#calc .keys').getBoundingClientRect().bottom <= innerHeight)), '아이패드 세로: 계산기 화면 전체, 키패드가 화면 안');
     await page.click('#calc .calc-close');
-    await page.click('#tool-ai');
+    await page.click('#fab-ai');
     check(await full('#side'), '아이패드 세로: 질문 창 화면 전체');
     await page.setViewportSize({ width: 1180, height: 760 });
     await page.waitForFunction(() => !document.body.classList.contains('ai-full-open'));
     check((await page.isVisible('#side')) && !(await page.isVisible('#side-close')), '가로로 돌리면 오른쪽 패널로 돌아감');
+    check(await page.isVisible('#calc'), '아이패드 가로: 계산기도 옆에 붙어 있음');
     await page.click('#tool-calc');
-    check(await page.isVisible('#calc'), '아이패드 가로: 머리글 버튼으로 떠 있는 계산기 열기');
+    check(!(await page.isVisible('#calc')) && !(await page.evaluate(() => GISA.tools.on('calc'))), '아이패드 가로: 머리글 버튼으로 끄기');
     await page.click('#tool-calc');
-    check(!(await page.isVisible('#calc')) && (await page.evaluate(() => GISA.tools.on('calc'))), '다시 누르면 닫힘(끄는 게 아님)');
+    await page.setViewportSize({ width: 960, height: 700 });
+    await page.waitForFunction(() => document.body.classList.contains('calc-float'));
+    await page.setViewportSize({ width: 960, height: 700 });
+    await page.click('#tool-calc');
+    check(await page.isVisible('#calc'), '960px: 머리글 버튼으로 떠 있는 계산기 열기');
+    await page.click('#tool-calc');
+    check(!(await page.isVisible('#calc')) && (await page.evaluate(() => GISA.tools.on('calc'))), '960px: 다시 누르면 닫힘(끄는 게 아님)');
     // 머리글 버튼이 가려지거나 넘치지 않음
     for (const w of [320, 375, 940, 1024]) {
       await page.setViewportSize({ width: w, height: 700 });
       await page.waitForTimeout(150);
-      const hidden = await page.evaluate(() => ['home-btn', 'wiki-open', 'font-btn', 'tool-calc', 'tool-ai'].filter((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(r.width && r.right <= innerWidth && t && e.contains(t)); }));
+      const hidden = await page.evaluate(() => ['home-btn', 'wiki-open', 'font-btn', ...(innerWidth < 940 ? ['fab-calc', 'fab-ai'] : ['tool-calc', 'tool-ai'])].filter((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(r.width && r.right <= innerWidth && t && e.contains(t)); }));
       check(hidden.length === 0 && (await noOverflow(page)), w + 'px 머리글 버튼이 모두 눌림 ' + hidden.join());
     }
     check(errors.length === 0, '폰 토글 콘솔 오류: ' + errors.join(' | '));
@@ -3344,7 +3389,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(FILE);
-    await page.waitForSelector('#tool-ai');
+    await page.waitForSelector('#tool-ai', { state: 'attached' }); // 폰 폭에서는 머리글 버튼 대신 아래 버튼
     check((await page.evaluate(() => GISA.aiTutor.getSpeed())) === 'slow', width + 'px: AI 답 속도 기본값은 "천천히"');
     await page.evaluate(() => GISA.aiTutor.setSpeed('fast'));
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));

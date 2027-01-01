@@ -33,13 +33,14 @@
 - `engine/qnum.js` 정확한 값(분수·√·π, BigInt) / `calc-fmt.js` 액정 표시 규칙 / `calc-eval.js` 식 해석(카시오 우선순위) / `calc-stat.js` STAT 회귀 / `calc.js` 본체(키 → 화면)
 - `app/calcui.js` 키패드·액정 그리기. 키 입력은 `G.calcUi.press('SHIFT')`처럼 키 이름으로 한다.
 - 모드는 COMP·STAT·TABLE만 있다(이 기종에는 복소수·CALC·SOLVE가 없음). 메모리·설정은 localStorage에 저장(기록 동기화와는 별개).
-- 폭 ≥1280px(AI 패널 있을 땐) 또는 ≥1000px(AI 패널 없을 땐)에 왼쪽에 붙고, 그보다 좁으면 "계산기" 버튼으로 여는 떠 있는 패널, 940px 미만(폰·아이패드 세로)에서는 머리글 버튼으로 전체 화면(`calc-full`)으로 연다.
+- 폭 ≥1000px에 왼쪽에 붙고, 그보다 좁으면 "계산기" 버튼으로 여는 떠 있는 패널, 940px 미만(폰·아이패드 세로)에서는 머리글 버튼으로 전체 화면(`calc-full`)으로 연다.
 
 ## 계산기 · AI 모드 켜고 끄기 (`app/tools.js`)
 - 머리글(돋보기 오른쪽)의 `#tool-calc`, `#tool-ai` 토글. 상태는 `G.tools.on('calc'|'ai')` / `set` / `toggle` / `onChange`, 이 기기의 localStorage `gisa-tools`에만 저장(기록 동기화와 별개, 기본 둘 다 켜짐).
 - 하나만 켜면 더 크게: 계산기만 → `calcui.js layout()`이 `calc-solo` + `--calc-zoom`(최대 1.35, 메모판은 확대하지 않음) + `--calc-w`. 질문 창만 → `ai.js`가 `ai-solo`(글자 1.15배)와 기본 폭 540px(폭 저장 키는 `gisa-side-w-solo`로 따로). 어느 쪽이든 본문에 720px는 남긴다.
 - 계산기 끔: `calcui.js layout()` 이 `calc-dock/float/open` 을 모두 걷어 왼쪽 자리까지 비우고, `calcButton(q)`("계산기로 풀기")도 null. 
 - 머리글 버튼은 패널을 옆에 붙일 수 있는 폭에서는 켜기/끄기, 못 붙이는 폭(`overlay()`)에서는 열기/닫기(`headerPress()`). <940px 질문 창은 `ai-full-open`(안에 "AI 끄기"·"닫기"). 화면 키보드는 `visualViewport`로 높이를 맞춘다.
+- <940px(`app/mobile.js`): 머리글 도구 버튼 대신 오른쪽 아래 `#fab-calc`·`#fab-ai`, 왼쪽으로 밀면 계산기·오른쪽으로 밀면 질문 창(옆으로 스크롤되는 줄·입력칸·캔버스·화면 가장자리에서 시작하면 무시). 1000~1279px에서 양쪽 패널이 다 켜지면 `calc-tight`(패널 270~340px, 폭의 27%).
 - AI 끔: `ai.js` 의 `applySide()` 가 `has-side` 를 걷고, `panel()` 은 null, `G.aiTutor.available()` 은 false라서 기출 해설·"더 쉽게 설명" 같은 `ask()` 기능도 같이 꺼진다. 환경이 AI를 지원할 때만(`supported()`) AI 버튼이 나온다.
 
 ## 계산기로 풀기 (문제 옆 🖩 버튼)
