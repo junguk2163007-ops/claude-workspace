@@ -43,11 +43,12 @@
   let index = Math.max(0, list.findIndex((w) => w.id === (hashId || store.get('hanjeom:last'))));
 
   /* ── 자동 넘김 간격(초). 마지막으로 작품이 바뀐 때를 기기에 저장해, 닫았다 다시 열어도 이어서 센다 ── */
-  const EVERY = [[0, '끔'], [900, '15분'], [1800, '30분'], [3600, '1시간'], [7200, '2시간']];
-  const UNITS = { s: [1, '초'], m: [60, '분'], h: [3600, '시간'] };
-  const MIN = 10, MAX = 86400;
+  const EVERY = [[0, '끔'], [5, '5초'], [30, '30초'], [60, '1분'], [900, '15분'], [1800, '30분'], [3600, '1시간'], [7200, '2시간']];
+  // 게이지 눈금. 짧은 쪽을 촘촘히 두어 손가락으로도 잘 맞게 한다
+  const STEPS = [5, 10, 15, 20, 30, 45, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200];
+  const MIN = STEPS[0], MAX = STEPS[STEPS.length - 1];
   let every = Number(store.get('hanjeom:every') ?? Number(store.get('hanjeom:auto')) * 60); // 예전 값은 분
-  if (!(every === 0 || (every >= MIN && every <= MAX))) every = 0;
+  every = every > 0 ? Math.min(MAX, Math.max(MIN, every)) : 0;
   let shownAt = Number(store.get('hanjeom:at')) || Date.now();
   const touch = () => { shownAt = Date.now(); store.set('hanjeom:at', String(shownAt)); };
   const due = () => every > 0 && Date.now() - shownAt >= every * 1000;
@@ -208,11 +209,7 @@
 
     const hero = el.querySelector('.hero');
     const img = el.querySelector('img');
-    img.addEventListener('load', () => {
-      img.classList.add('ready');
-      const screen = hero.clientWidth / hero.clientHeight || 0.46;
-      if (img.naturalWidth / img.naturalHeight > screen * 2) hero.classList.add('wide');
-    });
+    img.addEventListener('load', () => img.classList.add('ready'));
     let retried = false;
     img.addEventListener('error', () => {
       if (!retried) { // 일시적인 실패는 한 번 더 시도
@@ -359,9 +356,24 @@
     if (drag.dir > 0) pose(pages[0], -95 * p);
     else pose(pages[-1], -95 * (1 - p));
   });
+  /* ── 위쪽 목록·설정: 평소에는 숨기고, 화면을 한 번 누르거나(컴퓨터는 마우스를 움직이면) 잠깐 보여준다 ── */
+  const bar = $('#top');
+  let barTimer = 0;
+  const barShown = () => bar.classList.contains('show');
+  function showBar() {
+    bar.classList.add('show');
+    clearTimeout(barTimer);
+    barTimer = setTimeout(() => {
+      if (desktop && bar.matches(':hover')) showBar(); // 마우스를 올려 둔 동안은 그대로
+      else bar.classList.remove('show');
+    }, 4000);
+  }
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showBar(); });
+  bar.addEventListener('pointerdown', () => { if (barShown()) showBar(); });
+
   // 그림을 두 번 누르면 확대 보기. 폰에서 한 번 누르면 꽉 채움 <-> 전체 보기
   let tapped = null;
-  function heroTap(hero, x, y) {
+  function heroTap(hero, x, y, first) { // first: 숨어 있던 목록·설정을 꺼낸 첫 누름 — 다른 동작은 하지 않는다
     const now = performance.now();
     if (tapped && tapped.hero === hero && now - tapped.t < 320 && Math.hypot(x - tapped.x, y - tapped.y) < 30) {
       clearTimeout(tapped.timer);
@@ -369,13 +381,17 @@
       window.Zoom?.open(hero.querySelector('img'), list[index].file, x, y);
       return;
     }
-    tapped = { hero, t: now, x, y, timer: desktop ? 0 : setTimeout(() => hero.classList.toggle('fit'), 320) };
+    tapped = { hero, t: now, x, y, timer: desktop || first ? 0 : setTimeout(() => hero.classList.toggle('fit'), 320) };
   }
   function release(e) {
     if (!drag) return;
     const d = drag; drag = null;
     if (!d.dir) {
-      if (e.type === 'pointerup' && d.hero && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) heroTap(d.hero, e.clientX, e.clientY);
+      if (e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) {
+        const first = !barShown();
+        showBar();
+        if (d.hero) heroTap(d.hero, e.clientX, e.clientY, first);
+      }
       return;
     }
     const quick = performance.now() - d.t < 300 && d.p > 0.06;
@@ -494,55 +510,34 @@
   const tallNote = $('#tallNote');
   const spell = (sec) => [[Math.floor(sec / 3600), '시간'], [Math.floor(sec % 3600 / 60), '분'], [sec % 60, '초']]
     .filter(([n]) => n).map(([n, u]) => n + u).join(' ');
-  // 직접 입력한 숫자와 단위 (마지막에 넣은 값을 남겨 둔다)
-  let [num, unit] = (store.get('hanjeom:custom') || '/s').split('/');
-  if (!Object.hasOwn(UNITS, unit)) unit = 's';
-  function renderAuto(note) {
+  const nearest = (sec) => STEPS.reduce((best, s, i) => Math.abs(Math.log(s / sec)) < Math.abs(Math.log(STEPS[best] / sec)) ? i : best, 0);
+  const range = $('#range');
+  range.max = String(STEPS.length - 1);
+  function drawGauge(sec) {
+    range.style.setProperty('--fill', `${Number(range.value) / (STEPS.length - 1) * 100}%`);
+    range.setAttribute('aria-valuetext', spell(Number(STEPS[range.value])));
+    $('#rangeValue').textContent = sec ? `${spell(sec)}마다` : '꺼짐';
+    $('#gauge').classList.toggle('off', !sec);
+  }
+  function renderAuto() {
     $('#every').innerHTML = EVERY
       .map(([sec, v]) => `<button type="button" role="radio" data-sec="${sec}" aria-checked="${sec === every}">${v}</button>`).join('');
-    $('#units').innerHTML = Object.entries(UNITS)
-      .map(([k, v]) => `<button type="button" role="radio" data-unit="${k}" aria-checked="${k === unit}">${v[1]}</button>`).join('');
-    const input = $('#num');
-    if (document.activeElement !== input) input.value = num;
-    const own = every > 0 && !EVERY.some(([sec]) => sec === every);
-    $('#custom').classList.toggle('on', own);
-    if (note !== undefined || !$('#autoNote').dataset.keep) {
-      $('#autoNote').textContent = note || (own ? `지금은 직접 넣은 ${spell(every)}마다 넘어가요` : '');
-      $('#autoNote').dataset.keep = note ? '1' : '';
-    }
+    range.value = String(nearest(every || Number(store.get('hanjeom:gauge')) || 30));
+    drawGauge(every);
   }
-  function setEvery(sec, note) {
+  function setEvery(sec) {
     every = sec;
     store.set('hanjeom:every', String(every));
+    if (sec) store.set('hanjeom:gauge', String(sec)); // 껐다 켤 때 게이지 자리를 기억
     touch();
-    $('#autoNote').dataset.keep = '';
-    renderAuto(note);
+    renderAuto();
   }
   $('#every').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     setEvery(Number(b.dataset.sec));
   });
-  $('#units').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    unit = b.dataset.unit;
-    num = $('#num').value;
-    renderAuto();
-  });
-  $('#custom').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = $('#num');
-    const n = Math.floor(Number(input.value));
-    if (!(n > 0)) { $('#autoNote').dataset.keep = ''; renderAuto('숫자를 넣어 주세요'); return; }
-    const want = n * UNITS[unit][0];
-    const sec = Math.min(MAX, Math.max(MIN, want));
-    if (sec !== want) { unit = sec === MIN ? 's' : 'h'; num = String(sec === MIN ? MIN : MAX / 3600); }
-    else num = String(n);
-    store.set('hanjeom:custom', `${num}/${unit}`);
-    input.blur();
-    input.value = num;
-    const limit = want < MIN ? '가장 짧게는 10초예요. ' : want > MAX ? '가장 길게는 24시간이에요. ' : '';
-    setEvery(sec, `${limit}${spell(sec)}마다 넘어가요`);
-  });
+  range.addEventListener('input', () => drawGauge(STEPS[range.value])); // 미는 동안 값을 바로 보여 주고
+  range.addEventListener('change', () => setEvery(STEPS[range.value])); // 손을 떼면 적용
   function renderSettings() {
     renderFilters();
     renderAuto();
@@ -572,6 +567,6 @@
     book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
     allInfo().then(() => apply(startId));
   } else render();
-  if (desktop) $('#hint').textContent = '↓ 해설 · ← → 다음 작품 · 그림 두 번 누르면 확대';
+  if (desktop) $('#hint').textContent = '마우스를 움직이면 목록·설정 · ↓ 해설 · ← → 다음 작품 · 그림 두 번 누르면 확대';
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
 })();

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -21,7 +21,7 @@
   <span id="counter"></span>
   <button id="settingsBtn" type="button">설정</button>
 </header>
-<p id="hint">위로 올리면 해설 · 옆으로 넘기면 다음 작품 · 두 번 누르면 확대</p>
+<p id="hint">한 번 누르면 목록·설정 · 위로 올리면 해설 · 옆으로 넘기면 다음 작품 · 두 번 누르면 확대</p>
 
 <aside id="sheet" class="panel" hidden>
   <div class="sheet-head">
@@ -49,14 +49,12 @@
   </button>
   <section id="auto">
     <h3 id="autoLabel">자동 넘김</h3>
-    <div id="every" class="seg" role="radiogroup" aria-labelledby="autoLabel"></div>
-    <form id="custom" novalidate>
-      <label for="num">직접 입력</label>
-      <input id="num" type="number" inputmode="numeric" pattern="[0-9]*" min="1" placeholder="30" autocomplete="off">
-      <div id="units" class="seg" role="radiogroup" aria-label="단위"></div>
-      <button type="submit">적용</button>
-    </form>
-    <p id="autoNote" role="status"></p>
+    <div id="every" class="seg grid" role="radiogroup" aria-labelledby="autoLabel"></div>
+    <div id="gauge">
+      <div class="gauge-head"><label for="range">게이지로 정하기</label><output id="rangeValue" for="range"></output></div>
+      <input id="range" type="range" min="0" step="1">
+      <div class="gauge-ends" aria-hidden="true"><span>5초</span><span>2시간</span></div>
+    </div>
     <p>정한 시간이 지나면 다음 작품으로 바뀌어요. 해설을 읽거나 확대해 볼 때는 안 넘어가요.</p>
   </section>
   <button id="lockOpen" type="button" class="row-btn">아이폰 잠금화면 배경 만들기 <span aria-hidden="true">›</span></button>
@@ -91,7 +89,7 @@
 <script src="glossary.js?v=3"></script>
 <script src="terms.js?v=1"></script>
 <script src="zoom.js?v=1"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=21"></script>
 <script src="lock.js?v=2"></script>
 </body>
 </html>
