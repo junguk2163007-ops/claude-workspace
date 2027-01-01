@@ -43,7 +43,7 @@
         + '&prop=imageinfo&iiprop=url|size&iiurlwidth=3840&titles=' + encodeURIComponent('File:' + file));
       const ii = (await res.json()).query.pages[0].imageinfo[0];
       // 아주 긴 두루마리는 3840px 로도 세로가 흐려서, 너무 크지 않으면 원본을 쓴다
-      const url = ii.width > ii.height * 3 && ii.size < 30e6 ? ii.url : (ii.thumburl || ii.url);
+      const url = !/\.tiff?$/i.test(file) && ii.width > ii.height * 3 && ii.size < 30e6 ? ii.url : (ii.thumburl || ii.url);
       if (mine !== job || url === shown) return done();
       const next = new Image();
       next.onload = () => { if (mine === job) { img.src = url; done(); } };
