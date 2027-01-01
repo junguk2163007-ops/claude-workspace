@@ -181,7 +181,7 @@
     const d = info.get(w.file), a = el.querySelector('.credit');
     if (!d || !a) return;
     a.href = d.page;
-    a.textContent = [/unknown/i.test(d.author) ? '' : d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
+    a.textContent = [/unknown|anonymous/i.test(d.author) ? '' : d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
   }
 
   function page(i) {
