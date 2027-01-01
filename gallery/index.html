@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -47,6 +47,29 @@
     <span><b>세로 작품만 보기</b><small id="tallNote"></small></span>
     <i aria-hidden="true"></i>
   </button>
+  <button id="lockOpen" type="button" class="row-btn">아이폰 잠금화면 배경 만들기 <span aria-hidden="true">›</span></button>
+</aside>
+
+<aside id="lock" class="panel" hidden>
+  <div class="sheet-head">
+    <h2>잠금화면 배경</h2>
+    <button id="lockClose" type="button">닫기</button>
+  </div>
+  <p class="lock-lead">작품 전체가 보이게 아이폰 화면 크기로 만들어요. 위의 시계 자리와 아래 손전등·카메라 자리는 비워 둬요.</p>
+  <div id="lockScope" role="group" aria-label="담을 작품"></div>
+  <button id="lockMake" type="button" class="primary">만들기</button>
+  <p id="lockStatus" role="status"></p>
+  <div id="lockSave"></div>
+  <section class="lock-steps">
+    <h3>잠글 때마다 작품이 바뀌게 하기</h3>
+    <ol>
+      <li>‘사진에 저장’을 누르고 ‘이미지 저장’을 골라요.</li>
+      <li>사진 앱에서 저장한 그림을 모두 선택해 ‘앨범에 추가’ → 새 앨범 ‘한 점’.</li>
+      <li>설정 → 배경화면 → 새로운 배경화면 추가 → 사진 셔플 → 앨범에서 ‘한 점’.</li>
+      <li>셔플 빈도를 ‘잠글 때’로 고르고 추가해요.</li>
+    </ol>
+  </section>
+  <ul id="lockThumbs"></ul>
 </aside>
 
 <script src="works.js?v=7"></script>
@@ -55,6 +78,7 @@
 <script src="glossary.js?v=2"></script>
 <script src="terms.js?v=1"></script>
 <script src="zoom.js?v=1"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
+<script src="lock.js?v=1"></script>
 </body>
 </html>

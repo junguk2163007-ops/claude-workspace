@@ -379,8 +379,8 @@
   }, { passive: false });
   addEventListener('keydown', (e) => {
     if (window.Zoom?.isOpen()) { if (e.key.startsWith('Arrow')) e.preventDefault(); return; }
-    if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; return; }
-    if (!$('#sheet').hidden || !$('#settings').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; $('#lock').hidden = true; return; }
+    if (!$('#sheet').hidden || !$('#settings').hidden || !$('#lock').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
     const side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     const down = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!side && !down) return;
@@ -422,6 +422,9 @@
     $('#sheet').hidden = true;
     apply(b.dataset.id);
   });
+
+  // lock.js(잠금화면 배경)가 지금 고른 작품을 알 수 있게 한다
+  window.Gallery = { all: ALL, picked: () => ({ label: picked(), works: pick() }) };
 
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
