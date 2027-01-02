@@ -9,6 +9,8 @@
   // 컴퓨터(마우스·트랙패드)에서는 style.css 가 그림을 자르지 않고 통째로 보여 준다
   const desktop = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // 소장처·위치. 곳이 아닌 설명(책 삽화, 제작처 등)만 적힌 값은 비워 둔다
+  const holder = (w) => (/^(『|조선 왕실$|국립중앙박물관 특별전$)|스튜디오 제작$/.test(w.where) ? '' : w.where || '');
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 못 해도 동작 */ } }
@@ -228,8 +230,8 @@
         <dl>
           <dt>만든 이</dt><dd>${esc(w.by)}</dd>
           <dt>때</dt><dd>${esc(w.year)}</dd>
-          <dt>있는 곳</dt><dd>${esc(w.where)}</dd>
-          <dt>형식</dt><dd>${esc(w.spec)}</dd>${w.verse ? `
+${holder(w) ? `          <dt>있는 곳</dt><dd>${esc(holder(w))}</dd>
+` : ''}          <dt>형식</dt><dd>${esc(w.spec)}</dd>${w.verse ? `
           <dt>성경</dt><dd>${esc(w.verse)}</dd>` : ''}
         </dl>
         </div>
@@ -266,6 +268,7 @@
         <div class="caption">
           <h1>${esc(w.title)}</h1>
           <p>${esc(w.by)} · ${esc(w.year)}</p>
+          ${holder(w) ? `<p class="at">${esc(holder(w))}</p>` : ''}
           <span class="down">${desktop ? '⌄ 스크롤해서 해설 보기' : '⌃ 올려서 해설 보기'}</span>
         </div>
       </div>
