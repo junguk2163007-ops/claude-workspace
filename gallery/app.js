@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const REGIONS = { all:'전체', kr:'한국', east:'동양', west:'서양' };
-  const FIELDS = { all:'전체', painting:'명화', architecture:'건축', relic:'유물·조각', design:'디자인' };
+  const FIELDS = { all:'전체', painting:'명화', architecture:'건축', relic:'유물·조각', design:'디자인', bible:'성경' };
   // 우주 사진은 지역이 없어서 지역·분야가 모두 '전체'일 때만 나온다
   const tag = (w) => (w.cat === 'space' ? '우주' : `${REGIONS[w.region]} · ${FIELDS[w.cat]}`);
   const $ = (s) => document.querySelector(s);
@@ -36,11 +36,13 @@
   if (!Object.hasOwn(REGIONS, region)) region = 'all';
   if (!Object.hasOwn(FIELDS, field)) field = 'all';
   let tallOnly = store.get('hanjeom:tall') === '1';
-  const inCat = (w, r, f) => (r === 'all' || w.region === r) && (f === 'all' || w.cat === f);
+  const inCat = (w, r, f) => (r === 'all' || w.region === r) && (f === 'all' || (f === 'bible' ? Boolean(w.bible) : w.cat === f));
+  // '성경' 분류는 창세기부터 요한계시록까지 이야기 차례로 넘긴다
+  const inOrder = (works, f) => (f === 'bible' ? [...works].sort((a, b) => a.bible - b.bible) : works);
   const hashId = location.hash.slice(1);
   // 주소로 특정 작품을 열었는데 고른 분류 밖이면 분류를 푼다
   if (ALL.some((w) => w.id === hashId && !inCat(w, region, field))) region = field = 'all';
-  let list = ALL.filter((w) => inCat(w, region, field));
+  let list = inOrder(ALL.filter((w) => inCat(w, region, field)), field);
   if (!list.length) { region = field = 'all'; list = ALL; }
   let index = Math.max(0, list.findIndex((w) => w.id === (hashId || store.get('hanjeom:last'))));
 
@@ -170,7 +172,7 @@
     store.set('hanjeom:tallmap', JSON.stringify(tallKnown));
   }
   // 그림 정보를 못 받았으면 세로 여부를 모르니 거르지 않는다 (고른 분류가 풀리지 않게)
-  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || tallOf(w) !== false));
+  const pick = (r = region, f = field) => inOrder(ALL.filter((w) => inCat(w, r, f) && (!tallOnly || tallOf(w) !== false)), f);
   const saveCat = () => store.set('hanjeom:cat', `${region}/${field}`);
 
   // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
@@ -181,7 +183,8 @@
     const next = pick();
     const nextList = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
     const from = Math.max(0, ALL.findIndex((w) => w.id === keepId));
-    const keep = [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => nextList.includes(w));
+    // 보던 작품이 빠지면 다음 작품부터. '성경'은 첫 장면부터 시작한다
+    const keep = nextList.find((w) => w.id === keepId) ?? (field === 'bible' ? nextList[0] : [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => nextList.includes(w)));
     const nextIndex = Math.max(0, nextList.indexOf(keep));
     const w = nextList[nextIndex];
     const mine = ++job;
@@ -215,7 +218,8 @@
           <dt>만든 이</dt><dd>${esc(w.by)}</dd>
           <dt>때</dt><dd>${esc(w.year)}</dd>
           <dt>있는 곳</dt><dd>${esc(w.where)}</dd>
-          <dt>형식</dt><dd>${esc(w.spec)}</dd>
+          <dt>형식</dt><dd>${esc(w.spec)}</dd>${w.verse ? `
+          <dt>성경</dt><dd>${esc(w.verse)}</dd>` : ''}
         </dl>
         </div>
         <div class="notes">
@@ -549,7 +553,7 @@
     || window.Zoom?.isOpen() || (pages[0]?.scrollTop ?? 0) > 40;
   function tick() {
     if (!every || document.hidden || !pages[0]) return;
-    if (busyReading()) return touch();
+    if (showing || busyReading()) return touch();
     if (!due() || busy || drag || list.length < 2) return;
     touch();
     turn(1, nextFx());
@@ -585,6 +589,7 @@
   }, { passive: false });
   addEventListener('keydown', (e) => {
     if (window.Zoom?.isOpen()) { if (e.key.startsWith('Arrow')) e.preventDefault(); return; }
+    if (showing) { e.preventDefault(); if (e.key === 'Escape') endFx(); return; }
     if (e.key === 'Escape') { $('#sheet').hidden = true; $('#settings').hidden = true; $('#lock').hidden = true; return; }
     if (!$('#sheet').hidden || !$('#settings').hidden || !$('#lock').hidden || e.altKey || e.ctrlKey || e.metaKey) return;
     const side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
@@ -665,6 +670,48 @@
   for (const key of ['sat', 'con']) $('#' + key).addEventListener('input', (e) => setTone({ [key]: Number(e.target.value) }));
   applyTone();
 
+  /* ── 효과 미리보기: 효과를 누르면 설정 창을 잠깐 접고 실제 작품으로 바로 보여 준 뒤 되돌아온다 ── */
+  const stage = $('#fxStage');
+  let showing = 0; // 지금 미리보기 번호. 0 이면 없음
+  let shows = 0;
+  let settingsAt = 0;
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+  const fxName = (k) => FX.find(([key]) => key === k)[1];
+  async function showFx(kind) {
+    if (list.length < 2 || busy || !pages[0]) return;
+    const mine = showing = ++shows;
+    settingsAt = $('#settings').scrollTop;
+    $('#settings').hidden = true;
+    pages[0].scrollTop = 0;
+    // '섞어서'는 세 가지를 이어서
+    const kinds = kind === 'mix' ? [...MIX].sort(() => Math.random() - .5).slice(0, 3) : [kind];
+    stage.hidden = false;
+    for (const k of kinds) {
+      $('#fxName').textContent = `${fxName(k)} · 누르면 설정으로`;
+      await pause(500);
+      if (showing !== mine) return;
+      const from = index;
+      turn(1, k);
+      const since = Date.now();
+      while (showing === mine && (busy || index === from) && Date.now() - since < 10000) await pause(50);
+      await pause(500);
+      if (showing !== mine) return;
+    }
+    endFx();
+  }
+  function endFx() {
+    if (!showing) return;
+    showing = 0;
+    job++; // 아직 시작 못 한 넘김은 버린다
+    finishTurn?.();
+    stage.hidden = true;
+    $('#settings').hidden = false;
+    renderSettings();
+    $('#settings').scrollTop = settingsAt;
+    touch();
+  }
+  stage.addEventListener('click', endFx);
+
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
@@ -705,6 +752,7 @@
     fx = b.dataset.fx;
     store.set('hanjeom:fx', fx);
     renderAuto();
+    showFx(fx);
   });
   range.addEventListener('input', () => drawGauge(STEPS[range.value])); // 미는 동안 값을 바로 보여 주고
   range.addEventListener('change', () => setEvery(STEPS[range.value])); // 손을 떼면 적용

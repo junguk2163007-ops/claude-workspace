@@ -2,11 +2,11 @@
 (() => {
   const DOCS = 'https://commons.wikimedia.org/wiki/File:';
   const A = (cat, id, title, en, by, year, where, spec, file, hook) =>
-    window.WORKS.push({ id: 'b-' + id, cat, bible: 1, region: 'west', pack: 'bb1', title, en, by, year, where, spec, file,
+    window.WORKS.push({ id: 'b-' + id, cat, region: 'west', pack: 'bb1', title, en, by, year, where, spec, file,
       ref: DOCS + encodeURIComponent(file.replace(/ /g, '_')), hook, story: [], look: [] });
 
   // ── 구약 ──
-  A('painting', 'eden', '낙원에서의 추방', 'Expulsion from the Garden of Eden', '마사초', '1425년 무렵', '피렌체 산타 마리아 델 카르미네 성당', '프레스코', 'Masaccio-TheExpulsionOfAdamAndEveFromEden-Restoration.jpg', '울며 낙원을 나서는 두 사람');
+  A('painting', 'eden', '낙원에서의 추방', 'Expulsion from the Garden of Eden', '마사초', '1425년 무렵', '피렌체 산타 마리아 델 카르미네 성당', '프레스코', 'Cappella brancacci, Cacciata di Adamo ed Eva (restaurato), Masaccio.jpg', '울며 낙원을 나서는 두 사람');
   A('painting', 'adameve', '아담과 하와', 'Adam and Eve', '알브레히트 뒤러', '1507', '마드리드 프라도 미술관', '패널에 유채 · 두 폭', 'Albrecht Dürer - Adam and Eve (Prado) 2FXD.jpg', '열매를 든 첫 사람들');
   A('painting', 'ark', '노아의 방주', "Noah's Ark", '에드워드 힉스', '1846', '필라델피아 미술관', '캔버스에 유채', "Edward Hicks, American - Noah's Ark - Google Art Project.jpg", '줄지어 방주에 오르는 짐승들');
   A('painting', 'deluge', '대홍수', 'The Deluge', '귀스타브 도레', '1866', '『도레 성서』 삽화', '판화', 'Gustave Doré - The Holy Bible - Plate I, The Deluge.jpg', '마지막 바위 위의 사람들');
@@ -24,13 +24,13 @@
   A('painting', 'daniel', '사자 굴의 다니엘', "Daniel in the Lions' Den", '페테르 파울 루벤스', '1615년 무렵', '워싱턴 국립미술관', '캔버스에 유채', "Sir Peter Paul Rubens - Daniel in the Lions' Den - Google Art Project.jpg", '실물 크기의 사자들');
   A('painting', 'jonah', '요나와 고래', 'Jonah and the Whale', '피터르 라스트만', '1621', '뒤셀도르프 쿤스트팔라스트 미술관', '패널에 유채', 'Pieter Lastman - Jonah and the Whale - Google Art Project.jpg', '물고기 입에서 튀어나온 예언자');
   A('painting', 'judith', '홀로페르네스의 목을 베는 유디트', 'Judith Beheading Holofernes', '카라바조', '1599년 무렵', '로마 바르베리니 궁 국립고전회화관', '캔버스에 유채', 'Judith Beheading Holofernes - Caravaggio.jpg', '망설임과 결단의 얼굴');
-  A('relic', 'gates', '천국의 문', 'Gates of Paradise', '로렌초 기베르티', '1425–1452', '피렌체 산 조반니 세례당', '금박 청동 부조', 'Porta del Paradiso.jpg', '열 칸에 담은 구약 이야기');
+  A('relic', 'gates', '천국의 문', 'Gates of Paradise', '로렌초 기베르티', '1425–1452', '피렌체 두오모 오페라 박물관 (원작)', '금박 청동 부조', 'Lorenzo ghiberti, porta del paradiso, 1425-52, 00.JPG', '열 칸에 담은 구약 이야기');
 
   // ── 예수의 탄생과 어린 시절 ──
   A('painting', 'annunciation', '수태고지', 'Annunciation', '레오나르도 다빈치', '1472년 무렵', '피렌체 우피치 미술관', '패널에 유채와 템페라', 'Leonardo da Vinci - Annunciazione - Google Art Project.jpg', '정원에 내려앉은 천사');
   A('painting', 'annangelico', '수태고지 (산 마르코)', 'Annunciation', '프라 안젤리코', '1440년대', '피렌체 산 마르코 수도원', '프레스코', 'Fra Angelico - The Annunciation - WGA00555.jpg', '계단 끝에서 만나는 고요');
   A('design', 'nativitymini', '예수 탄생 (베리 공의 기도서)', 'The Nativity, Très Riches Heures', '랭부르 형제', '1416년 이전', '샹티이 콩데 미술관', '양피지 채색 필사본', 'Folio 44v - The Nativity.jpg', '손바닥만 한 성탄');
-  A('painting', 'shepherds', '목자들의 경배', 'Adoration of the Shepherds', '헤리트 판 혼트호르스트', '1622', '쾰른 발라프 리하르츠 미술관', '캔버스에 유채', 'Gerard van Honthorst - Adoration of the Shepherds (1622).jpg', '아기에게서 나오는 빛');
+  A('painting', 'shepherds', '목자들의 경배', 'Adoration of the Shepherds', '헤리트 판 혼트호르스트', '1622', '그라이프스발트 포메른 주립박물관', '캔버스에 유채', 'Gerard van Honthorst - Adoration of the Shepherds (1622).jpg', '아기에게서 나오는 빛');
   A('painting', 'magi', '동방박사의 경배', 'Adoration of the Magi', '젠틸레 다 파브리아노', '1423', '피렌체 우피치 미술관', '패널에 템페라', 'Gentile da Fabriano - Adorazione dei Magi - Google Art Project.jpg', '금빛으로 밀려오는 행렬');
   A('painting', 'mystic', '신비의 탄생', 'Mystic Nativity', '산드로 보티첼리', '1500', '런던 내셔널 갤러리', '캔버스에 유채', 'Mystic Nativity, Sandro Botticelli.jpg', '춤추는 천사들의 성탄');
   A('painting', 'sistinemadonna', '시스티나 성모', 'Sistine Madonna', '라파엘로', '1512–1513년 무렵', '드레스덴 옛 거장 회화관', '캔버스에 유채', 'RAFAEL - Madonna Sixtina (Gemäldegalerie Alter Meister, Dresden, 1513-14. Óleo sobre lienzo, 265 x 196 cm).jpg', '구름 위를 걸어 나오는 어머니');
@@ -69,4 +69,23 @@
   A('design', 'saintechapelle', '생트샤펠의 색유리', 'Sainte-Chapelle Windows', '파리의 유리 장인들', '1240년대', '파리 생트샤펠', '스테인드글라스', 'Sainte Chapelle Interior Stained Glass.jpg', '유리로 지은 성경');
   A('design', 'kells', '켈스의 서, 키 로 장', 'Book of Kells, Chi Rho page', '켈트 수도사들', '800년 무렵', '더블린 트리니티 칼리지', '양피지 채색 필사본', 'KellsFol034rChiRhoMonogram.jpg', '두 글자로 채운 한 쪽');
   A('design', 'lindisfarne', '린디스판 복음서, 마태복음 첫 장', 'Lindisfarne Gospels, Matthew incipit', '이드프리스 주교 (전)', '700년 무렵', '런던 영국도서관', '양피지 채색 필사본', 'LindisfarneFol27rIncipitMatt.jpg', '글자가 무늬가 되다');
+  // '성경' 분류에 드는 작품을 성경 이야기 차례로. 처음부터 있던 다섯 점도 함께 넣는다
+  [['adam', '창세기 1장 26~27절'], ['garden', '창세기 2장'], ['b-adameve', '창세기 3장 1~6절'], ['b-eden', '창세기 3장 23~24절'],
+   ['b-ark', '창세기 6~7장'], ['b-deluge', '창세기 7장'], ['b-babel', '창세기 11장 1~9절'], ['b-isaac', '창세기 22장 1~14절'],
+   ['b-ladder', '창세기 28장 10~17절'], ['b-jacob', '창세기 32장 24~30절'], ['b-tablets', '출애굽기 32장 · 34장'], ['b-moses', '출애굽기 34장 29~35절'],
+   ['b-samson', '사사기 16장'], ['b-ruth', '룻기 2장'], ['b-goliath', '사무엘상 17장'], ['david', '사무엘상 17장'], ['b-solomon', '열왕기상 3장 16~28절'],
+   ['b-belshazzar', '다니엘 5장'], ['b-daniel', '다니엘 6장'], ['b-jonah', '요나 1~2장'], ['b-judith', '유딧기 13장 (외경)'], ['b-gates', '창세기 ~ 열왕기상'],
+   ['b-annunciation', '누가복음 1장 26~38절'], ['b-annangelico', '누가복음 1장 38절'], ['b-nativitymini', '누가복음 2장 1~20절'], ['b-shepherds', '누가복음 2장 8~20절'],
+   ['b-magi', '마태복음 2장 1~12절'], ['b-mystic', '누가복음 2장 14절'], ['b-sistinemadonna', '누가복음 1장 48절'], ['b-carpenter', '누가복음 2장 39~52절'],
+   ['b-baptism', '마태복음 3장 13~17절'], ['matthew', '마태복음 9장 9절'], ['b-cana', '요한복음 2장 1~11절'], ['b-storm', '마가복음 4장 35~41절'],
+   ['b-prodigal', '누가복음 15장 11~32절'], ['b-transfiguration', '마태복음 17장 1~20절'], ['supper', '마태복음 26장 20~29절'], ['b-agony', '마태복음 26장 36~46절'],
+   ['b-judaskiss', '마태복음 26장 47~56절'], ['b-crucified', '요한복음 19장 17~30절'], ['b-descent', '요한복음 19장 38~42절'], ['b-pieta', '요한복음 19장 25~42절'],
+   ['b-lament', '요한복음 19장 38~42절'], ['b-resurrection', '마태복음 28장 1~10절'], ['b-emmaus', '누가복음 24장 13~35절'], ['b-thomas', '요한복음 20장 24~29절'],
+   ['b-pentecost', '사도행전 2장 1~13절'], ['b-paul', '사도행전 9장 1~19절'], ['b-goodshepherd', '요한복음 10장 11절'], ['b-deesis', '요한계시록 1장 8절'],
+   ['b-chartres', '마태복음 4장 · 요한복음 2장'], ['b-saintechapelle', '창세기 ~ 요한계시록'], ['b-kells', '마태복음 1장 18절'], ['b-lindisfarne', '마태복음 1장 1절'],
+   ['b-riders', '요한계시록 6장 1~8절'], ['b-wrath', '요한계시록 6장 12~17절'], ['b-lastjudgment', '마태복음 25장 31~46절'], ['b-ghent', '요한계시록 7장 9~17절']
+  ].forEach(([id, verse], i) => {
+    const w = window.WORKS.find((x) => x.id === id);
+    if (w) { w.bible = i + 1; w.verse = verse; }
+  });
 })();

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -72,10 +72,12 @@
     <p>정한 시간이 지나면 다음 작품으로 바뀌어요. 해설을 읽거나 확대해 볼 때는 안 넘어가요.</p>
     <h4 id="fxLabel">넘어갈 때 효과</h4>
     <div id="fx" class="seg grid" role="radiogroup" aria-labelledby="fxLabel"></div>
-    <p>자동으로 넘어갈 때 써요. 손으로 넘길 때는 책장처럼 넘어가요.</p>
+    <p>누르면 바로 한 번 보여 줘요. 이 효과는 자동으로 넘어갈 때 쓰고, 손으로 넘길 때는 책장처럼 넘어가요.</p>
   </section>
   <button id="lockOpen" type="button" class="row-btn">아이폰 잠금화면 배경 만들기 <span aria-hidden="true">›</span></button>
 </aside>
+
+<button id="fxStage" type="button" hidden><span id="fxName" role="status"></span></button>
 
 <aside id="lock" class="panel" hidden>
   <div class="sheet-head">
@@ -110,6 +112,7 @@
 <script src="kr7.js?v=1"></script>
 <script src="kr8.js?v=2"></script>
 <script src="kr9.js?v=2"></script>
+<script src="bb1.js?v=2"></script>
 <script src="notes.js?v=4"></script>
 <script src="stories.js?v=4"></script>
 <script src="glossary.js?v=12"></script>
@@ -117,7 +120,7 @@
 <script src="deep.js?v=14"></script>
 <script src="zoom.js?v=2"></script>
 <script src="motion.js?v=3"></script>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 <script src="lock.js?v=3"></script>
 </body>
 </html>
