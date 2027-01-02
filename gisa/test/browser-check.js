@@ -2437,7 +2437,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
   }
   // 폰 폭: AI를 끄면 문제 아래 질문 상자가 없고, 계산기 버튼은 아예 안 보임. AI 미지원(파일로 열기)이면 AI 버튼이 없음.
   {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, colorScheme: 'light' });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, colorScheme: 'light', hasTouch: true });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await ctx.addInitScript(() => {
       window.claude = { use: async (n) => (n === 'sample' ? async () => ({ text: '응', truncated: false }) : null) };
@@ -2447,9 +2447,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     page.on('pageerror', (e) => errors.push(e.message));
     await page.emulateMedia({ reducedMotion: 'reduce' }); // 미끄러져 들어오는 효과를 끄고 위치를 확인
     await page.goto(FILE);
-    await page.waitForSelector('#fab-ai');
-    check((await page.isVisible('#fab-calc')) && !(await page.isVisible('#tool-calc')) && !(await page.isVisible('#calc')) && !(await page.isVisible('#side')), '폰: 오른쪽 아래 계산기·질문 버튼(머리글의 작은 버튼 대신), 패널은 닫힘');
-    check(await page.evaluate(() => document.querySelector('#fab-calc').getBoundingClientRect().width >= 56 && document.querySelector('#home-btn').getBoundingClientRect().width >= 32), '폰: 버튼이 큼직함');
+    await page.waitForSelector('#tool-ai');
+    check((await page.isVisible('#tool-calc')) && !(await page.isVisible('#calc')) && !(await page.isVisible('#side')) && !(await page.isVisible('#edge-calc')), '폰: 머리글에 계산기·AI 버튼(아래 동그란 버튼·손잡이 없음), 패널은 닫힘');
+    check((await page.$$('.fab')).length === 0 && (await page.evaluate(() => ['tool-calc', 'tool-ai', 'home-btn'].every((id) => document.getElementById(id).getBoundingClientRect().width >= 32))), '폰: 머리글 버튼 크기 32px');
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     check((await page.$$('.ai-box')).length === 1, '폰: AI 켜짐이면 질문 상자 있음');
     await page.evaluate(() => { document.querySelector('.ai-box').open = true; GISA.aiTutor._setDay(4); });
@@ -2458,7 +2458,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')).startsWith('김채연한테') && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
     await page.evaluate(() => GISA.aiTutor.setName(4, ''));
     const full = (sel) => page.evaluate((k) => { const r = document.querySelector(k).getBoundingClientRect(); return r.x === 0 && r.y === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; }, sel);
-    await page.click('#fab-calc');
+    await page.click('#tool-calc');
     check((await page.isVisible('#calc')) && (await full('#calc')), '폰: 계산기 버튼을 누르면 화면 전체');
     check((await page.textContent('#calc-q')).includes('저항'), '폰: 전체 화면 계산기 위에 지금 문제');
     check(await page.evaluate(() => [...document.querySelectorAll('#calc .key')].every((k) => { const r = k.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })), '폰: 키가 전부 스크롤 없이 화면 안');
@@ -2473,23 +2473,23 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.isVisible('#demo-say')) && (await page.evaluate(() => GISA.calcDemo.active())), '폰: 닫았다가 다시 누르면 풀던 시연이 다시 열림');
     await page.click('#demo-close');
     await page.click('#calc .calc-close');
-    await page.click('#fab-ai');
+    await page.click('#tool-ai');
     check((await page.isVisible('#side')) && (await full('#side')), '폰: AI 버튼을 누르면 질문 창이 화면 전체');
     await page.fill('#side textarea', '이거 왜 그래?');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => document.querySelector('#side .ai-thread').textContent.includes('응'));
     await page.click('#side-close');
     check(!(await page.isVisible('#side')) && (await page.$$('.ai-box')).length === 1, '폰: 닫으면 문제 화면으로(문제 아래 상자는 그대로)');
-    await page.click('#fab-ai');
+    await page.click('#tool-ai');
     await page.click('#side-off');
     check(!(await page.isVisible('#side')) && (await page.$$('.ai-box')).length === 0, '폰: 창 안의 "AI 끄기"로 끄면 질문 상자 사라짐');
-    await page.click('#fab-ai');
+    await page.click('#tool-ai');
     check((await page.isVisible('#side')) && (await page.evaluate(() => GISA.tools.on('ai'))), '폰: 꺼진 상태에서 누르면 켜면서 열림');
     await page.click('#side-close');
     // 연속 정답 숫자가 커져도 머리글이 넘치지 않음
     await page.evaluate(() => { GISA.ui._state().streak.cur = 888; document.getElementById('tab-review').click(); });
     const oneLine = () => page.evaluate(() => { const br = document.querySelector('#bar .brand'); const kids = [...br.children].filter((k) => k.offsetWidth); const mid = kids.map((k) => { const r = k.getBoundingClientRect(); return r.y + r.height / 2; }); return Math.max(...mid) - Math.min(...mid) < 12 && kids.pop().getBoundingClientRect().right <= br.getBoundingClientRect().right + 0.5; });
-    check((await noOverflow(page)) && (await oneLine()), '390px: 연속 888이어도 머리글 한 줄');
+    check((await noOverflow(page)) && (await oneLine()) && (await page.isVisible('#build-stamp')), '390px: 연속 888이어도 머리글 한 줄(업데이트 시각은 제목 아래)');
     await page.evaluate(() => { GISA.ui._state().streak.cur = 0; document.getElementById('tab-practice').click(); GISA.ui._load('t:ohm-current#3'); });
     // 밀어서 여닫기: 왼쪽으로 밀면 계산기, 오른쪽으로 밀면 질문 창
     const cdp = await ctx.newCDPSession(page);
@@ -2512,12 +2512,28 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(!(await page.isVisible('#calc')), '폰: 탭 줄을 옆으로 미는 건 계산기를 열지 않음');
     await drag(200, 240, 600);
     check(!(await page.isVisible('#calc')) && !(await page.isVisible('#side')), '폰: 살짝 움직인 건 무시');
+    const pull = async (x, y1, y2) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: y1 }] });
+      for (let i = 1; i <= 5; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y1 + ((y2 - y1) * i) / 5 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(150);
+    };
+    await drag(388, 60, 600);
+    check(await page.isVisible('#calc'), '폰: 화면 끝에서 당겨도 계산기');
+    await pull(120, 30, 300);
+    check(!(await page.isVisible('#calc')), '폰: 계산기를 아래로 내리면 닫힘');
+    await drag(2, 330, 600);
+    check(await page.isVisible('#side'), '폰: 화면 끝에서 당겨도 질문 창');
+    await pull(200, 300, 520);
+    check(await page.isVisible('#side'), '폰: 대화 칸에서 아래로 넘기는 건 닫지 않음');
+    await pull(200, 25, 260);
+    check(!(await page.isVisible('#side')), '폰: 질문 창 윗부분을 아래로 내리면 닫힘');
     // 아이패드 세로(터치): 같은 방식
     await page.setViewportSize({ width: 820, height: 1106 });
-    await page.click('#fab-calc');
+    await page.click('#tool-calc');
     check((await full('#calc')) && (await page.evaluate(() => document.querySelector('#calc .keys').getBoundingClientRect().bottom <= innerHeight)), '아이패드 세로: 계산기 화면 전체, 키패드가 화면 안');
     await page.click('#calc .calc-close');
-    await page.click('#fab-ai');
+    await page.click('#tool-ai');
     check(await full('#side'), '아이패드 세로: 질문 창 화면 전체');
     await page.setViewportSize({ width: 1180, height: 760 });
     await page.waitForFunction(() => !document.body.classList.contains('ai-full-open'));
@@ -2563,8 +2579,51 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       check((await shows()) === '01', w + 'px: 계산기 키 위에서 바깥으로 밀면 들어감(키는 안 눌림) ' + (await shows()));
       check((await page.evaluate(() => GISA.calcUi.calc.text())) === '', w + 'px: 밀 때 계산기에 글자가 안 찍힘');
     }
+    // 화면 맨 끝에서 당겨 꺼내기, 손잡이 눌러 꺼내기
+    for (const [w, h] of [[1180, 746], [1024, 694]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate(() => { GISA.tools.set('calc', false); GISA.tools.set('ai', false); });
+      await page.waitForTimeout(200);
+      check((await page.isVisible('#edge-calc')) && (await page.isVisible('#edge-ai')), w + 'px: 넣어 두면 양쪽 끝에 손잡이');
+      await drag(2, 220, 600);
+      await settle();
+      check((await shows()) === '10', w + 'px: 왼쪽 맨 끝에서 당기면 계산기가 나옴 ' + (await shows()));
+      await drag(w - 2, w - 220, 600);
+      await settle();
+      check((await shows()) === '11' && !(await page.isVisible('#edge-calc')) && !(await page.isVisible('#edge-ai')), w + 'px: 오른쪽 맨 끝에서 당기면 질문 창이 나오고 손잡이는 숨음 ' + (await shows()));
+      await page.evaluate(() => { GISA.tools.set('calc', false); GISA.tools.set('ai', false); });
+      await settle();
+      await page.tap('#edge-calc');
+      await settle();
+      await page.tap('#edge-ai');
+      await settle();
+      check((await shows()) === '11', w + 'px: 손잡이를 눌러도 나옴 ' + (await shows()));
+      await page.evaluate(() => { GISA.tools.set('calc', false); GISA.tools.set('ai', false); });
+      await settle();
+      const grip = await page.evaluate(() => { const r = document.querySelector('#edge-calc').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await drag(grip.x, grip.x + 200, grip.y);
+      await settle();
+      check((await shows()) === '10', w + 'px: 손잡이를 잡고 당겨도 나옴 ' + (await shows()));
+      await page.evaluate(() => GISA.tools.set('ai', true));
+    }
     await page.setViewportSize({ width: 820, height: 1106 });
     await page.waitForTimeout(200);
+    await page.evaluate(() => { GISA.calcUi.setOpen(false); GISA.aiTutor.closeFull(); });
+    check((await page.isVisible('#edge-calc')) && (await page.isVisible('#edge-ai')), '아이패드 세로: 닫혀 있으면 양쪽 끝에 손잡이');
+    await page.tap('#edge-calc');
+    await settle();
+    check((await page.isVisible('#calc')) && !(await page.isVisible('#edge-ai')), '아이패드 세로: 손잡이를 누르면 열리고, 열린 동안 손잡이는 숨음');
+    await page.evaluate(() => GISA.calcUi.setOpen(false));
+    await drag(2, 400, 600);
+    await settle();
+    check(await page.isVisible('#calc'), '아이패드 세로: 왼쪽 끝에서 당겨도 계산기');
+    await drag(600, 100, 200);
+    await settle();
+    await drag(818, 420, 600);
+    await settle();
+    check(await page.isVisible('#side'), '아이패드 세로: 오른쪽 끝에서 당겨도 질문 창');
+    await drag(100, 500, 300);
+    await settle();
     await drag(100, 500, 700);
     await settle();
     check((await shows()) === '10', '아이패드 세로: 오른쪽으로 당기면 왼쪽 서랍(계산기) ' + (await shows()));
@@ -2590,7 +2649,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     for (const w of [320, 375, 940, 1024]) {
       await page.setViewportSize({ width: w, height: 700 });
       await page.waitForTimeout(150);
-      const hidden = await page.evaluate(() => ['home-btn', 'wiki-open', 'font-btn', ...(innerWidth < 940 ? ['fab-calc', 'fab-ai'] : ['tool-calc', 'tool-ai'])].filter((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(r.width && r.right <= innerWidth && t && e.contains(t)); }));
+      const hidden = await page.evaluate(() => ['home-btn', 'wiki-open', 'font-btn', 'tool-calc', 'tool-ai'].filter((id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(r.width && r.right <= innerWidth && t && e.contains(t)); }));
       check(hidden.length === 0 && (await noOverflow(page)), w + 'px 머리글 버튼이 모두 눌림 ' + hidden.join());
     }
     // 아이패드: 연속 정답 자릿수나 글자 크기가 커져도 질문 버튼이 다음 줄로 밀리지 않음
@@ -2598,7 +2657,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await page.setViewportSize({ width: w, height: 720 });
       await page.evaluate(() => { GISA.ui._state().streak.cur = 1888; GISA.ui._state().settings.fontScale = 1.3; document.documentElement.style.setProperty('--fs', '1.3'); document.getElementById('tab-review').click(); });
       await page.waitForTimeout(200);
-      check((await oneLine()) && (await page.isVisible(w < 940 ? '#fab-ai' : '#tool-ai')), w + 'px: 글자 크게·연속 1888에서도 머리글 한 줄');
+      check((await oneLine()) && (await page.isVisible('#tool-ai')), w + 'px: 글자 크게·연속 1888에서도 머리글 한 줄');
     }
     check(errors.length === 0, '폰 토글 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();
