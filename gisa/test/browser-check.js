@@ -1494,6 +1494,32 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const sent = await page.evaluate(() => (window.__lastTurns = null, true));
     // 사진은 글자 없이 그림만, 그 오른쪽에 질문했던 목록 버튼
     {
+      // 선생님 사진: 내가 넣은 사진은 확대해서 원에 꽉 차게, 설정에서 맞춤(실제 사람 아닌 그림)
+      const made = await page.evaluate(async () => {
+        const c = document.createElement('canvas'); c.width = c.height = 300; const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 300); g.fillStyle = '#c33'; g.fillRect(90, 80, 120, 120);
+        const u = c.toDataURL('image/png');
+        const T = GISA.aiTutor; const d = T.today();
+        const blob = await (await fetch(u)).blob();
+        await T.setPhoto(d, new File([blob], 'a.png', { type: 'image/png' }));
+        await new Promise((r) => setTimeout(r, 600));
+        const size = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i.width; };
+        const full = await size(JSON.parse(localStorage.getItem('gisa-ai-avatars')).p[d]);
+        const shown = await size(document.querySelector('#side img.side-avatar').src);
+        const def = T.zoomFor(d).s;
+        T.setZoom(d, { s: 2, x: 50, y: 50 });
+        await new Promise((r) => setTimeout(r, 300));
+        const two = await size(document.querySelector('#side img.side-avatar').src);
+        T.setZoom(d, { s: 1, x: 50, y: 50 });
+        await new Promise((r) => setTimeout(r, 300));
+        const one = await size(document.querySelector('#side img.side-avatar').src);
+        T.clearPhoto(d);
+        await new Promise((r) => setTimeout(r, 300));
+        return { def, full, shown, two, one, base: document.querySelector('#side img.side-avatar').src === T.defaultPhoto };
+      });
+      check(made.def === 1.4 && Math.abs(made.shown - made.full / 1.4) <= 1 && Math.abs(made.two - made.full / 2) <= 1 && made.one === made.full && made.base, '선생님 사진 확대: 기본 1.4배, 배율 조절, 기본 사진은 그대로 ' + JSON.stringify(made));
+    }
+    {
       // 켜짐 알림
       const pulsing = () => page.evaluate(() => document.documentElement.classList.contains('pulsing'));
       await page.evaluate(() => { GISA.pulse.reset(); GISA.pulse._add(59000); });
