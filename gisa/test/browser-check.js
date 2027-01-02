@@ -1494,6 +1494,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     const sent = await page.evaluate(() => (window.__lastTurns = null, true));
     // 사진은 글자 없이 그림만, 그 오른쪽에 질문했던 목록 버튼
     check((await page.textContent('#side .side-photo')).trim() === '' && (await page.isVisible('#side .side-photo img.side-avatar')), '사진 바꾸기는 글자 없이 사진만 보임');
+    check((await page.evaluate(() => document.querySelector('#side img.side-avatar').getBoundingClientRect().width)) >= 70, 'AI 선생님 사진이 큼직함');
     check(!(await page.textContent('#side .side-head')).includes('사진 바꾸기'), '머리에 "사진 바꾸기" 글자가 없음');
     const order = await page.evaluate(() => { const a = document.querySelector('#side .side-photo').getBoundingClientRect(); const b = document.querySelector('#ai-history-btn').getBoundingClientRect(); return b.left > a.right - 1; });
     check(order && (await page.isVisible('#ai-history-btn')), '사진 오른쪽에 질문 목록 버튼');

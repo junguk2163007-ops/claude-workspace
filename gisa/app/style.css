@@ -698,8 +698,8 @@ body.ai-solo #side {
   --fs: calc(var(--fs-user, 1) * 1.15);
 }
 body.ai-solo #side .side-avatar {
-  width: 56px;
-  height: 56px;
+  width: 128px;
+  height: 128px;
 }
 
 /* ── 동기화 상태 ── */
@@ -3109,8 +3109,8 @@ body.why-open {
 }
 .side-avatar {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   object-fit: cover;
   background: var(--surface-2);
@@ -3144,8 +3144,8 @@ body.why-open {
 .ai-msg.ai,
 .ai-hint {
   position: relative;
-  padding-left: 52px;
-  min-height: 52px;
+  padding-left: 64px;
+  min-height: 64px;
 }
 .ai-msg.ai::before,
 .ai-hint::before {
@@ -3153,8 +3153,8 @@ body.why-open {
   position: absolute;
   left: 9px;
   top: 9px;
-  width: 32px;
-  height: 32px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: var(--ai-avatar) center / cover no-repeat;
   box-shadow: 0 0 0 2px var(--surface);
@@ -5517,6 +5517,19 @@ body.calc-tight .pad-title span:not(.pad-mark) {
   /* 계산기 열기 알약 버튼은 손잡이가 대신함 */
   body.calc-float .calc-toggle {
     display: none;
+  }
+}
+
+/* 질문 창이 좁거나(양쪽 패널) 화면이 낮으면 사진을 조금 줄여 대화 자리를 남김 */
+body.calc-tight #side .side-avatar {
+  width: 76px;
+  height: 76px;
+}
+@media (max-height: 600px) {
+  .side-avatar,
+  body.ai-solo #side .side-avatar {
+    width: 64px;
+    height: 64px;
   }
 }
 

@@ -259,21 +259,29 @@
     const u = readPhotos().p[String(i)];
     return typeof u === 'string' && u.indexOf('data:image/') === 0 ? u : null;
   };
-  // 고른 사진 파일을 정사각 192px 로 잘라 줄여서 data URL 로
+  // 고른 사진 파일을 정사각으로 잘라 줄여서 data URL 로. 크게 보여도 선명하게 320px 부터 시도하고,
+  // 7장이 계정 문서 한도(230000자)에 들어가게 한 장이 PH_MAX 를 넘으면 화질·크기를 낮춘다
+  const PH_MAX = 31000;
+  const PH_STEPS = [[320, 0.82], [320, 0.7], [256, 0.76], [224, 0.72], [192, 0.72], [160, 0.7]];
   function fitPhoto(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
         const c = document.createElement('canvas');
-        c.width = 192;
-        c.height = 192;
         const m = Math.min(img.width, img.height);
         // 얼굴이 보통 위쪽에 있어서 세로로 긴 사진은 위쪽 가운데를 중심으로 자른다
         const sy = img.height > img.width ? Math.max(0, (img.height - m) * 0.25) : (img.height - m) / 2;
-        c.getContext('2d').drawImage(img, (img.width - m) / 2, sy, m, m, 0, 0, 192, 192);
+        let out = '';
+        for (const [size, q] of PH_STEPS) {
+          c.width = size;
+          c.height = size;
+          c.getContext('2d').drawImage(img, (img.width - m) / 2, sy, m, m, 0, 0, size, size);
+          out = c.toDataURL('image/jpeg', q);
+          if (out.length <= PH_MAX) break;
+        }
         URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.82));
+        resolve(out);
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
@@ -981,8 +989,8 @@
     const who = el('div', 'side-who');
     const av = el('img', 'side-avatar');
     av.alt = tutor() + ' 사진';
-    av.width = 44;
-    av.height = 44;
+    av.width = 96;
+    av.height = 96;
     const nm = el('div', 'side-name');
     const sub = el('span', 'side-sub', 'Ask me anything.');
     sub.lang = 'en';
