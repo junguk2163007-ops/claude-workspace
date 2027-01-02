@@ -1003,10 +1003,37 @@
         file.value = '';
         if (f) T.setPhoto(i, f).catch(() => toast('사진을 읽지 못했어'));
       };
+      const thumb = h('img', { class: 'tutor-thumb', src: T.photoFor(i), alt: T.nameFor(i) + ' 사진', width: 64, height: 64 });
+      // 원 안에 얼굴 맞추기(내가 고른 사진에만)
+      let adjust = null;
+      if (T.canZoom(i)) {
+        const z = T.zoomFor(i);
+        const slider = (key, label, min, max, step) =>
+          h(
+            'label',
+            { class: 'tutor-zoom' },
+            h('span', { class: 'small muted' }, label),
+            h('input', {
+              type: 'range',
+              id: 'tutor-' + key + '-' + i,
+              min,
+              max,
+              step,
+              value: String(z[key]),
+              'aria-label': T.dayLabels[i] + '요일 사진 ' + label,
+              oninput: (e) => {
+                z[key] = Number(e.target.value);
+                thumb.src = T.photoFor(i, z); // 움직이는 동안 바로 보임
+              },
+              onchange: () => T.setZoom(i, z),
+            })
+          );
+        adjust = h('div', { class: 'tutor-adjust' }, slider('s', '확대', 1, 2.5, 0.1), slider('x', '좌우', 0, 100, 2), slider('y', '위아래', 0, 100, 2));
+      }
       return h(
         'div',
         { class: 'row tutor-row', 'data-day': String(i) },
-        h('img', { class: 'tutor-thumb', src: T.photoFor(i), alt: T.nameFor(i) + ' 사진', width: 48, height: 48 }),
+        thumb,
         h(
           'div',
           { class: 'tutor-info' },
@@ -1014,7 +1041,8 @@
           i === today ? h('span', { class: 'state open' }, '오늘') : null,
           h('input', { type: 'text', class: 'tutor-name', id: 'tutor-name-' + i, maxlength: 12, placeholder: T.defaultNameFor(i), value: T.customName(i), 'aria-label': T.dayLabels[i] + '요일 이름', onchange: (e) => T.setName(i, e.target.value) })
         ),
-        h('div', { class: 'inline' }, h('button', { class: 'btn small', type: 'button', onclick: () => file.click() }, '사진 바꾸기'), T.hasPhoto(i) ? h('button', { class: 'btn small soft', type: 'button', onclick: () => T.clearPhoto(i) }, '기본 사진') : null, file)
+        h('div', { class: 'inline' }, h('button', { class: 'btn small', type: 'button', onclick: () => file.click() }, '사진 바꾸기'), T.hasPhoto(i) ? h('button', { class: 'btn small soft', type: 'button', onclick: () => T.clearPhoto(i) }, '기본 사진') : null, file),
+        adjust
       );
     });
     root.appendChild(

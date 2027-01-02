@@ -244,7 +244,7 @@
     const r = await G.sync.peek('avatars', 3500);
     if (!r || typeof r !== 'object' || !r.p || !(r.t > readPhotos().t)) return;
     try {
-      localStorage.setItem(PH_KEY, JSON.stringify({ t: r.t, p: r.p, n: r.n && typeof r.n === 'object' ? r.n : {} }));
+      localStorage.setItem(PH_KEY, JSON.stringify({ t: r.t, p: r.p, n: r.n && typeof r.n === 'object' ? r.n : {}, z: r.z && typeof r.z === 'object' ? r.z : {} }));
     } catch (e) {
       /* 무시 */
     }
@@ -259,7 +259,7 @@
   // 고른 사진 파일을 정사각으로 잘라 줄여서 data URL 로. 크게 보여도 선명하게 320px 부터 시도하고,
   // 7장이 계정 문서 한도(230000자)에 들어가게 한 장이 PH_MAX 를 넘으면 화질·크기를 낮춘다
   const PH_MAX = 31000;
-  const PH_STEPS = [[320, 0.82], [320, 0.7], [256, 0.76], [224, 0.72], [192, 0.72], [160, 0.7]];
+  const PH_STEPS = [[384, 0.8], [320, 0.82], [320, 0.7], [256, 0.76], [224, 0.72], [192, 0.72], [160, 0.7]];
   function fitPhoto(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -341,8 +341,63 @@
     });
     r.querySelectorAll('[data-tutor-summary]').forEach((e) => (e.textContent = n + '에게 묻기'));
   }
+  // ───────── 사진 확대: 원 안에 얼굴이 꽉 차게. 원본은 두고 보여줄 때만 잘라 씀 ─────────
+  // s = 배율(1~2.5), x·y = 확대할 자리(0~100, CSS object-position 과 같은 뜻)
+  const Z_DEF = { s: 1.4, x: 50, y: 40 };
+  const photoKey = (i) => (dayPhoto(i) ? String(i) : customAvatar() ? 'c' : null);
+  const between = (v, lo, hi, d) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+  function zoomOf(i) {
+    const k = photoKey(i);
+    const z = (k && (readPhotos().z || {})[k]) || {};
+    return { s: between(z.s, 1, 2.5, Z_DEF.s), x: between(z.x, 0, 100, Z_DEF.x), y: between(z.y, 0, 100, Z_DEF.y) };
+  }
+  function setZoom(i, z) {
+    const k = photoKey(i);
+    if (!k) return;
+    const v = readPhotos();
+    v.z = v.z && typeof v.z === 'object' ? v.z : {};
+    v.z[k] = { s: z.s, x: z.x, y: z.y };
+    writePhotos(v);
+    applyAvatar();
+    photoFns.forEach((f) => f());
+  }
+  const pictures = new Map(); // 원본 data URL → 읽어 둔 Image
+  const crops = new Map(); // 원본+배율+자리 → 잘라 둔 data URL
+  function cropped(src, z) {
+    if (!(z.s > 1.001) || typeof Image === 'undefined') return src;
+    let img = pictures.get(src);
+    if (!img) {
+      img = new Image();
+      pictures.set(src, img);
+      img.onload = () => {
+        applyAvatar();
+        photoFns.forEach((f) => f());
+      };
+      img.src = src;
+    }
+    if (!img.complete || !img.naturalWidth) return src; // 다 읽히면 위에서 다시 그림
+    const key = z.s + '|' + z.x + '|' + z.y + '|' + src;
+    let out = crops.get(key);
+    if (!out) {
+      const w = img.naturalWidth / z.s;
+      const h = img.naturalHeight / z.s;
+      const c = document.createElement('canvas');
+      c.width = Math.round(w);
+      c.height = Math.round(h);
+      c.getContext('2d').drawImage(img, ((img.naturalWidth - w) * z.x) / 100, ((img.naturalHeight - h) * z.y) / 100, w, h, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', 0.92);
+      if (crops.size > 60) crops.clear();
+      crops.set(key, out);
+    }
+    return out;
+  }
+  // 그 요일에 화면에 보일 사진(내가 고른 사진만 확대, 기본 사진은 그대로)
+  function shownPhoto(i, z) {
+    const own = dayPhoto(i) || customAvatar();
+    return own ? cropped(own, z || zoomOf(i)) : DEFAULT_AVATAR;
+  }
   function applyAvatar() {
-    const src = dayPhoto(dayIdx()) || customAvatar() || DEFAULT_AVATAR;
+    const src = shownPhoto(dayIdx());
     document.documentElement.style.setProperty('--ai-avatar', 'url("' + src + '")');
     document.querySelectorAll('img.side-avatar').forEach((i) => (i.src = src));
     document.querySelectorAll('.ai-avatar-reset').forEach((b) => (b.hidden = !(dayPhoto(dayIdx()) || customAvatar())));
@@ -1128,7 +1183,10 @@
       dayOverride = i;
       applyAvatar();
     },
-    photoFor: (i) => dayPhoto(i) || customAvatar() || DEFAULT_AVATAR,
+    photoFor: shownPhoto,
+    canZoom: (i) => !!photoKey(i),
+    zoomFor: zoomOf,
+    setZoom,
     hasPhoto: (i) => !!dayPhoto(i),
     defaultPhoto: DEFAULT_AVATAR,
     setPhoto: setDayPhoto,

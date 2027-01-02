@@ -4778,8 +4778,8 @@ body.calc-full #calc .demo ~ .calc-q {
   flex-wrap: wrap;
 }
 .tutor-thumb {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   object-fit: cover;
   border: 2px solid var(--line);
@@ -5560,5 +5560,26 @@ html.pulsing .brand .bolt {
   45% {
     filter: drop-shadow(0 0 5px var(--gold)) brightness(1.5);
   }
+}
+
+/* 사진을 원 안에 맞추는 슬라이더(확대·좌우·위아래) */
+.tutor-adjust {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 2px;
+}
+.tutor-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tutor-zoom > span {
+  flex: none;
+  width: 3.6em;
+}
+.tutor-zoom input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--gold);
 }
 
