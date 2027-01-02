@@ -5589,3 +5589,8 @@ html.pulsing-long .brand .bolt {
   accent-color: var(--gold);
 }
 
+/* 쉬는 동안 먼저 건넨 한마디(app/nudge.js) */
+.ai-msg.ai.nudge {
+  border-left: 3px solid var(--gold);
+}
+

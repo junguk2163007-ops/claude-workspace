@@ -587,6 +587,7 @@
     };
   }
 
+  let sideChat = null; // 옆 창 대화(쉬는 동안 한마디를 여기에 붙임)
   // ───────── 대화 상자(인라인·사이드 공통) ─────────
   // o = { getCtx, multiline, side }
   function buildChat(o) {
@@ -751,16 +752,35 @@
       return b;
     }
 
+    // 쉬는 동안 먼저 건네는 한마디(저장·질문 목록에는 안 남음). 이어서 물으면 AI 가 알 수 있게 다음 질문에 붙임
+    let lastNudge = '';
+    const NUDGE_KEEP = 3;
+    const NUDGE_MS = 60 * 60 * 1000;
+    function nudge(text) {
+      if (!text || busy) return false;
+      tidy();
+      const b = bubble('assistant', text);
+      b.classList.add('nudge');
+      b.dataset.at = String(Date.now());
+      if (G.mathUi) G.mathUi.typeset(b, { force: true });
+      Array.from(thread.querySelectorAll('.ai-msg.nudge')).slice(0, -NUDGE_KEEP).forEach((n) => n.remove());
+      lastNudge = text;
+      thread.scrollTop = thread.scrollHeight;
+      return true;
+    }
+
     async function ask(text) {
       text = String(text || '').trim();
       if (!text || busy || !sample) return;
       const quote = replyTo;
       const kind = replyKind;
-      const sendText = quote
+      const asks = quote
         ? kind === 'sentence'
           ? '[앞선 AI 답변 중 이 문장에 대한 질문]\n문장: "' + String(quote).slice(0, 500) + '"\n(이 문장은 바로 위 대화의 네 답변 안에 있어. 그 흐름을 이어서 이 문장에 대해서만 답해 줘.)\n질문: ' + text
           : '[앞선 AI 답변에 대한 질문]\n앞선 답변: "' + String(quote).slice(0, 700) + '"\n질문: ' + text
         : text;
+      const sendText = lastNudge ? '[네가 조금 전에 먼저 건넨 말: "' + lastNudge.slice(0, 400) + '"]\n' + asks : asks;
+      lastNudge = '';
       const asked = bubble('user', text, quote, kind);
       usedAt = Date.now();
       log.push({ role: 'user', text, content: sendText, quote: quote || null, kind, ts: usedAt });
@@ -863,11 +883,14 @@
       }
       setReply(null);
       thread.textContent = '';
+      lastNudge = '';
     }
     // 한동안 안 썼으면 대화창만 깨끗하게. 쓰는 중(답 받는 중·입력 중·답글 고른 상태)이면 그대로 둔다
     function tidy() {
       if (!o.persist || busy || replyTo || String(input.value).trim() || document.activeElement === input) return;
-      if (!thread.querySelector('.ai-msg') || Date.now() - usedAt < TIDY_MS) return;
+      // 먼저 건넨 한마디는 한 시간 뒤에 지움
+      thread.querySelectorAll('.ai-msg.nudge').forEach((n) => Date.now() - Number(n.dataset.at) > NUDGE_MS && n.remove());
+      if (!thread.querySelector('.ai-msg:not(.nudge)') || Date.now() - usedAt < TIDY_MS) return;
       turns.length = 0;
       log.length = 0;
       try {
@@ -875,7 +898,7 @@
       } catch (e) {
         /* 무시 */
       }
-      thread.textContent = '';
+      Array.from(thread.children).forEach((n) => n.classList.contains('nudge') || n.remove());
     }
     if (o.persist) {
       const touched = () => {
@@ -920,7 +943,7 @@
       }
     }
     refresh();
-    return { el: body, refresh, clear, tidy, _age: (ms) => (usedAt -= ms) };
+    return { el: body, refresh, clear, tidy, nudge, _age: (ms) => (usedAt -= ms) };
   }
 
   // ───────── 인라인(폰): 문제 아래 접힌 상자 ─────────
@@ -1098,6 +1121,7 @@
     head.append(who, act, file);
     const ctxLine = el('div', 'side-ctx');
     const chat = buildChat({ getCtx, multiline: true, side: true, persist: THREAD_KEY });
+    sideChat = chat;
     clear.onclick = () => chat.clear();
     // 질문했던 목록: 질문마다 눌러서 그때의 답을 다시 볼 수 있어
     const hist = el('div', 'ai-history');
@@ -1199,6 +1223,7 @@
       if (side) side.refresh();
     },
     sideMode,
+    nudge: (text) => !!(sideChat && enabled() && sideChat.nudge(text)),
     overlay: () => !wide(),
     headerPress,
     closeFull: () => setFull(false),

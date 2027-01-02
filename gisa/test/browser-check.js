@@ -1466,6 +1466,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await ctx.addInitScript(() => {
       const fake = async (input, opts) => {
+        window.__calls = (window.__calls || 0) + 1;
         const t = '좋은 질문이야. 천천히 같이 보자. 먼저 식을 써 볼까?';
         opts.onText({ text: t, delta: '' });
         return { text: t, truncated: false, modelTierApplied: 'default' };
@@ -1518,6 +1519,36 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
         return { def, full, shown, two, one, base: document.querySelector('#side img.side-avatar').src === T.defaultPhoto };
       });
       check(made.def === 1.4 && Math.abs(made.shown - made.full / 1.4) <= 1 && Math.abs(made.two - made.full / 2) <= 1 && made.one === made.full && made.base, '선생님 사진 확대: 기본 1.4배, 배율 조절, 기본 사진은 그대로 ' + JSON.stringify(made));
+    }
+    {
+      // 쉬는 동안 한마디: AI 를 부르지 않고 지금 단원 내용으로
+      const nudges = () => page.$$eval('#side .ai-msg.nudge', (n) => n.map((x) => x.textContent));
+      const idle = (m) => page.evaluate((m) => { GISA.pulse._idle(m * 60000); GISA.nudge._tick(); }, m);
+      await page.evaluate(() => { document.getElementById('tab-practice').click(); GISA.ui._load('t:ohm-current#3'); GISA.nudge.reset(); });
+      const before = await page.evaluate(() => window.__calls || 0);
+      await idle(9);
+      check((await nudges()).length === 0, '한마디: 10분 전에는 조용함');
+      await idle(10.2);
+      const one = await nudges();
+      check(one.length === 1 && one[0].includes('옴의 법칙'), '한마디: 10분 가만히 있으면 지금 단원 이야기 하나 ' + one.join('|').slice(0, 80));
+      await idle(12);
+      check((await nudges()).length === 1, '한마디: 다음 10분 전에는 또 말하지 않음');
+      await idle(20.2);
+      await idle(30.2);
+      await idle(40.2);
+      const more = await nudges();
+      check(more.length === 3 && new Set(more).size === 3, '한마디: 10분마다 다른 말, 화면에는 최근 3개');
+      for (const m of [50.2, 60.2, 70.2, 80.2]) await idle(m);
+      check((await page.evaluate(() => { const last = document.querySelector('#side .ai-msg.nudge:last-child').textContent; GISA.pulse._idle(90.2 * 60000); GISA.nudge._tick(); return document.querySelector('#side .ai-msg.nudge:last-child').textContent === last; })), '한마디: 계속 비우면 여섯 번에서 멈춤');
+      check((await page.evaluate(() => window.__calls || 0)) === before, '한마디는 AI 를 부르지 않음');
+      check(await page.evaluate(() => { const u = GISA.nudge.make({ cid: 'ohm', unanswered: true }); const all = []; for (let i = 0; i < 12; i++) all.push(GISA.nudge.make({ cid: 'ohm', unanswered: true })); return !!u && all.every((t) => t && !t.includes('자주 틀리는 곳') && !t.includes('핵심은 이거야')); }), '한마디: 안 푼 문제 앞에서는 함정·풀이 핵심을 말하지 않음');
+      check(await page.evaluate(() => Object.keys(GISA.conceptMap).every((cid) => { for (let i = 0; i < 6; i++) { const t = GISA.nudge.make({ cid }); if (!t || /undefined|null/.test(t)) return false; } return true; })), '한마디: 모든 단원에서 말이 만들어짐');
+      await page.evaluate(() => { GISA.pulse._idle(0); GISA.nudge._tick(); GISA.ui.startExam(); GISA.nudge.reset(); });
+      const n0 = (await nudges()).length;
+      await page.evaluate(() => { document.querySelectorAll('#side .ai-msg.nudge').forEach((x) => x.remove()); });
+      await idle(20);
+      check((await nudges()).length === 0, '한마디: 모의고사 중에는 조용함 ' + n0);
+      await page.evaluate(() => { GISA.pulse._idle(0); GISA.nudge._tick(); });
     }
     {
       // 켜짐 알림
@@ -1979,6 +2010,12 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.selectOption('#pulse-idle-select', '0');
     check(await page.evaluate(() => { GISA.pulse._idle(600 * 60000); GISA.pulse.fire(); return !document.documentElement.classList.contains('pulsing-long'); }), '길게 안 함이면 평소 길이');
     await page.selectOption('#pulse-idle-select', '60');
+    if (await page.$('#nudge-select')) {
+      check((await page.inputValue('#nudge-select')) === '10', '설정에 쉬는 동안 한마디(기본 10분)');
+      await page.selectOption('#nudge-select', '0');
+      check(await page.evaluate(() => { GISA.pulse._idle(60 * 60000); GISA.nudge._tick(); const p = GISA.ui._state().settings.pulse; return p.nudge === 0 && p.idle === 60 && !document.querySelector('#side .ai-msg.nudge'); }), '한마디 끔이면 조용하고 다른 알림 설정은 그대로');
+      await page.selectOption('#nudge-select', '10');
+    }
     await page.selectOption('#pulse-select', '1');
     check((await page.$$('#bg-art svg path')).length >= 5 && (await page.evaluate(() => getComputedStyle(document.querySelector('#bg-art .bg-wave')).animationName)) === 'wave-flow', '배경에 천천히 흐르는 3상 파형이 있음');
     check(errors.length === 0, 'AI 속도 콘솔 오류: ' + errors.join(' | '));

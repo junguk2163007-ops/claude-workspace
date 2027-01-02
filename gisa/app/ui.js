@@ -1415,11 +1415,35 @@
     const p = S.settings.pulse;
     return p && typeof p.idle === 'number' ? p.idle : G.pulse ? G.pulse.DEFAULT_IDLE : 0;
   };
+  // 이만큼(분) 가만히 있을 때마다 채팅에 한마디. 0 은 끔
+  const nudgeMin = () => {
+    const p = S.settings.pulse;
+    return p && typeof p.nudge === 'number' ? p.nudge : G.nudge ? G.nudge.DEFAULT_MIN : 0;
+  };
   function setPulse(change) {
     const cur = S.settings.pulse || {};
-    S.settings.pulse = Object.assign({ min: pulseMin(), idle: pulseIdle() }, change, { t: Math.max(Date.now(), (cur.t || 0) + 1) });
+    S.settings.pulse = Object.assign({ min: pulseMin(), idle: pulseIdle(), nudge: nudgeMin() }, change, { t: Math.max(Date.now(), (cur.t || 0) + 1) });
     save();
     if (G.pulse) G.pulse.reset();
+    if (G.nudge) G.nudge.reset();
+  }
+  // 한마디의 주제가 될 단원: 지금 보는 문제·레슨·단원, 없으면 마지막으로 푼 문제의 단원
+  function nudgeTarget() {
+    if (view.tab === 'exam' && view.ex && !view.ex.result) return null; // 시험 중에는 조용히
+    if (live.on && Date.now() - live.seenAt < 10 * 60000) return null; // 다른 기기에서 공부 중
+    const cx = aiContext();
+    let cid = null;
+    let unanswered = false;
+    if (cx.kind === 'question') {
+      cid = cx.q.conceptId;
+      unanswered = !cx.answered;
+    } else if (cx.kind === 'lesson') cid = cx.lesson.concept;
+    else if (cx.kind === 'unit') cid = cx.concept.id;
+    if (!cid) {
+      const last = S.history[S.history.length - 1];
+      cid = last ? last.cid : null;
+    }
+    return { cid, unanswered };
   }
   function pulseField() {
     if (!G.pulse) return null;
@@ -1436,6 +1460,16 @@
       G.pulse.IDLE_OPTIONS.map((m) => h('option', { value: String(m) }, m ? span(m) + ' 뒤부터' : '길게 안 함'))
     );
     idleSel.value = String(G.pulse.IDLE_OPTIONS.indexOf(pulseIdle()) >= 0 ? pulseIdle() : G.pulse.DEFAULT_IDLE);
+    let nudgeField = null;
+    if (G.nudge && G.aiTutor && G.aiTutor.supported && G.aiTutor.supported()) {
+      const nudgeSel = h(
+        'select',
+        { id: 'nudge-select', onchange: (e) => setPulse({ nudge: Number(e.target.value) }) },
+        G.nudge.OPTIONS.map((m) => h('option', { value: String(m) }, m ? span(m) + '마다' : '끔'))
+      );
+      nudgeSel.value = String(G.nudge.OPTIONS.indexOf(nudgeMin()) >= 0 ? nudgeMin() : G.nudge.DEFAULT_MIN);
+      nudgeField = h('div', { class: 'field' }, h('label', { for: 'nudge-select' }, h('strong', null, '쉬는 동안 한마디'), h('br'), h('span', { class: 'muted small' }, '아무 동작이 없으면 질문 창에 지금 단원의 비유나 이어 갈 말을 하나 남겨. AI 사용량은 안 들어.')), nudgeSel);
+    }
     return [
       h(
         'div',
@@ -1445,6 +1479,7 @@
         h('button', { class: 'btn small', id: 'pulse-try', onclick: () => G.pulse.fire() }, '지금 보기')
       ),
       h('div', { class: 'field' }, h('label', { for: 'pulse-idle-select' }, h('strong', null, '길게 깜빡이기'), h('br'), h('span', { class: 'muted small' }, '이 시간 동안 아무 동작이 없으면 더 길게 깜빡여. 만지면 바로 멈춰.')), idleSel),
+      nudgeField,
     ];
   }
   function adoptLocalTheme() {
@@ -4879,6 +4914,7 @@
     applyTheme();
     mountBackdrop();
     if (G.pulse) G.pulse.start(pulseMin, pulseIdle);
+    if (G.nudge) G.nudge.start(nudgeMin, nudgeTarget);
     const local = lsGet(VIEW_KEY);
     const hasClaude = () => typeof window.claude !== 'undefined' && window.claude && typeof window.claude.use === 'function';
     // 기출 CBT·단락 없는 기출 화면은 기출 보관함을 읽은 다음에 복원

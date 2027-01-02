@@ -45,7 +45,7 @@
     lastAct = Date.now();
     if (document.documentElement.classList.contains('pulsing-long')) stop();
   }
-  ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((t) => document.addEventListener(t, act, { capture: true, passive: true }));
+  ['pointerdown', 'pointermove', 'touchstart', 'keydown', 'wheel'].forEach((t) => document.addEventListener(t, act, { capture: true, passive: true }));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && act()); // 다시 돌아온 것도 동작
   function add(ms) {
     const min = getMin();
@@ -73,5 +73,5 @@
   }
   const reset = () => (seen = 0);
 
-  G.pulse = { OPTIONS, DEFAULT_MIN, IDLE_OPTIONS, DEFAULT_IDLE, start, reset, fire, _add: add, _idle: (ms) => (lastAct = Date.now() - ms) };
+  G.pulse = { OPTIONS, DEFAULT_MIN, IDLE_OPTIONS, DEFAULT_IDLE, start, reset, fire, idleMs: () => Date.now() - lastAct, _add: add, _idle: (ms) => (lastAct = Date.now() - ms) };
 })(globalThis.GISA);
