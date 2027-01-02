@@ -2488,8 +2488,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.click('#side-close');
     // 연속 정답 숫자가 커져도 머리글이 넘치지 않음
     await page.evaluate(() => { GISA.ui._state().streak.cur = 888; document.getElementById('tab-review').click(); });
-    const oneLine = () => page.evaluate(() => { const br = document.querySelector('#bar .brand'); const kids = [...br.children].filter((k) => k.offsetWidth); const mid = kids.map((k) => { const r = k.getBoundingClientRect(); return r.y + r.height / 2; }); return Math.max(...mid) - Math.min(...mid) < 12 && kids.pop().getBoundingClientRect().right <= br.getBoundingClientRect().right + 0.5; });
+    const oneLine = () => page.evaluate(() => { const br = document.querySelector('#bar .brand'); const kids = [...br.children].filter((k) => k.offsetWidth && getComputedStyle(k).position !== 'absolute'); const mid = kids.map((k) => { const r = k.getBoundingClientRect(); return r.y + r.height / 2; }); return Math.max(...mid) - Math.min(...mid) < 12 && kids.pop().getBoundingClientRect().right <= br.getBoundingClientRect().right + 0.5; });
     check((await noOverflow(page)) && (await oneLine()) && (await page.isVisible('#build-stamp')), '390px: 연속 888이어도 머리글 한 줄(업데이트 시각은 제목 아래)');
+    check(await page.evaluate(() => { const s = document.getElementById('build-stamp').getBoundingClientRect(); const t = document.getElementById('brand-title').getBoundingClientRect(); const tabs = document.getElementById('tab-review').getBoundingClientRect(); return s.top >= t.bottom - 3 && s.bottom <= tabs.top + 1; }), '390px: 업데이트 시각이 제목·탭과 겹치지 않음');
     await page.evaluate(() => { GISA.ui._state().streak.cur = 0; document.getElementById('tab-practice').click(); GISA.ui._load('t:ohm-current#3'); });
     // 밀어서 여닫기: 왼쪽으로 밀면 계산기, 오른쪽으로 밀면 질문 창
     const cdp = await ctx.newCDPSession(page);

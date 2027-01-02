@@ -96,13 +96,17 @@
     document.body.appendChild(b);
     return b;
   }
-  const calcTab = G.calcUi && G.tools ? edgeTab('calc', '계산기', () => swipeDocked('right', 0)) : null;
-  const aiTab = G.aiTutor && G.tools ? edgeTab('ai', '질문', () => swipeDocked('left', window.innerWidth)) : null;
+  const calcTab = G.calcUi && G.tools ? edgeTab('calc', '계산기', () => swipe('right', 0)) : null;
+  const aiTab = G.aiTutor && G.tools ? edgeTab('ai', '질문', () => swipe('left', window.innerWidth)) : null;
+  // 전체 화면 폭(<940)에서는 "열려 있는지", 옆에 붙는 폭에서는 "그 패널이 보이는지"로 숨김
   function paintTabs() {
-    if (calcTab) calcTab.hidden = calcShown();
-    if (aiTab) aiTab.hidden = !hasAi() || cls('has-side');
+    const full = window.innerWidth < NARROW;
+    const covered = full && (calcOpen() || aiOpen());
+    if (calcTab) calcTab.hidden = full ? covered : calcShown();
+    if (aiTab) aiTab.hidden = !hasAi() || (full ? covered : cls('has-side'));
   }
   paintTabs();
+  window.addEventListener('resize', () => setTimeout(paintTabs, 0));
   new MutationObserver(paintTabs).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   G.tools && G.tools.onChange(paintTabs);
   if (G.aiTutor && G.aiTutor.onReady) G.aiTutor.onReady(paintTabs);
