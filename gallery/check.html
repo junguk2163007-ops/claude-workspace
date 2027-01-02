@@ -148,6 +148,17 @@ async function crop(min) {
   }));
   document.getElementById('sum').textContent = '가로 긴 작품 ' + wide.length + ' · 다 그림';
 }
+// ?probe=주소|주소 : 박물관 그림의 크기, 파일 용량, 다른 사이트에서 받기(CORS) 가능 여부
+async function probe(urls) {
+  const out = [];
+  for (const u of urls) {
+    const img = await new Promise((done) => { const m = new Image(); m.onload = () => done(m.naturalWidth + '×' + m.naturalHeight); m.onerror = () => done('그림 실패'); m.src = u; });
+    const cors = await fetch(u, { cache: 'reload' }).then(async (r) => r.status + ' ' + Math.round((await r.blob()).size / 1024) + 'KB').catch(() => 'CORS 막힘');
+    out.push(img + ' · ' + cors + ' · ' + u);
+    document.getElementById('sum').textContent = out.join(' / ');
+  }
+  document.getElementById('sum').textContent += ' · 다 그림';
+}
 // ?gal=166,167 : 후보를 크게 세 칸으로 (해설을 쓰려고 그림 내용을 볼 때)
 async function gal(list) {
   const all = cands();
@@ -210,6 +221,7 @@ addEventListener('unhandledrejection', (e) => { document.getElementById('sum').t
   if (q.get('find')) return find(q.get('find'), +q.get('page') || 0);
   if (q.get('views')) return views(q.get('views'));
   if (q.get('out')) return out(q.get('out'));
+  if (q.get('probe')) return probe(q.get('probe').split('|'));
   if (q.get('gal')) return gal(q.get('gal'));
   if (q.get('show')) return show(q.get('show'));
   if (q.get('crop')) return crop(+q.get('crop'));
