@@ -10,7 +10,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .page.turning{box-shadow:12px 0 40px rgba(0,0,0,.65)}
 .page.anim{transition:transform .55s cubic-bezier(.3,.6,.2,1),filter .55s}
 
-.hero{position:relative;height:100vh;height:100dvh;overflow:hidden;background:#111}
+.hero{position:relative;height:100%;overflow:hidden;background:#111}
 .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:0;transition:opacity .5s}
 .hero img.ready{opacity:1}
 .hero.fit img{object-fit:contain;object-position:50% 46%}
@@ -213,3 +213,7 @@ article::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:50%;
 .lock-steps ol{margin:0;padding-left:20px;list-style:decimal;font-size:13.5px;line-height:1.7;word-break:keep-all}
 #lockThumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;list-style:none;padding:0;margin-block:0}
 #lockThumbs img{display:block;width:100%;border-radius:10px}
+
+/* 아이폰 홈 화면 아이콘으로 열면 화면 높이가 상태 표시줄만큼 짧게 잡혀 아래에 빈 띠가 남는다.
+   문서가 100vh 를 요청하면 전체 높이로 늘어난다 (Safari 탭에서는 100vh 가 보이는 높이보다 커서 쓰지 않는다) */
+@media (display-mode: standalone), (display-mode: fullscreen){html,body{height:100vh}}
