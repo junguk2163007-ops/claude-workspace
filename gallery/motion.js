@@ -59,6 +59,8 @@
     const anim = img.animate([
       { transform: at(0, 0, 1), easing: 'ease-in-out', offset: 0 },
       { transform: at(sx * x, sy * y, far), easing: 'ease-in-out', offset: 0.25 },
+      // 가운데를 지날 때 다시 커져서, 흐르는 내내 크기도 함께 변한다
+      { transform: at(0, 0, whole ? 1 : 1.03), easing: 'ease-in-out', offset: 0.5 },
       { transform: at(-sx * x, -sy * y, far), easing: 'ease-in-out', offset: 0.75 },
       { transform: at(0, 0, 1), offset: 1 }
     ], { duration, iterations: Infinity });
