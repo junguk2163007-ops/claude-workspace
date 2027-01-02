@@ -110,7 +110,7 @@
   N("m-nga-66775", "painting", "west", "mu3a", "암논과 다말", "Amnon and Tamar", "구에르치노", "1649~1650년", "캔버스에 유채", "2fac6801-cfcd-463c-b6e3-5ebf5d124cbe", 66775, 1.312, "손짓하는 두 사람", "사무엘하 13장");
   N("m-nga-46158", "painting", "west", "mu3a", "남자의 초상", "Portrait of a Man", "로소 피오렌티노", "1520년대", "나무판에 유채", "ae84f12c-cd6a-43cb-9840-a432a7e86970", 46158, 0.768, "허리에 손", "");
   N("m-nga-57611", "painting", "west", "mu3a", "퍼놉스콧만의 저녁 목재 범선", "Lumber Schooners at Evening on Penobscot Bay", "피츠 헨리 레인", "1863년", "캔버스에 유채", "bb495b04-4887-4089-973c-c8ee58f8aad4", 57611, 1.563, "보랏빛 노을의 배", "");
-  N("m-nga-41654", "painting", "west", "mu3b", "동방박사의 경배", "The Adoration of the Magi", "15세기 북네덜란드 화가", "연대 미상", "패널에서 캔버스로 옮긴 유채", "35e23690-f65c-4da6-bb67-fd6263f3291c", 41654, 0.894, "긴 행렬의 끝", "마태복음 2장 1~12절");
+  N("m-nga-41654", "painting", "west", "mu3b", "동방박사의 경배", "The Adoration of the Magi", "15세기 북네덜란드 화가", "15세기 말", "패널에서 캔버스로 옮긴 유채", "35e23690-f65c-4da6-bb67-fd6263f3291c", 41654, 0.894, "긴 행렬의 끝", "마태복음 2장 1~12절");
   N("m-nga-226393", "painting", "west", "mu3b", "절벽", "The Cliff (La Falaise)", "쥘 브르통", "1874년", "캔버스에 유채", "8f7a8d86-0a50-4620-8c66-5d873a115368", 226393, 1.542, "바다를 보는 여인", "");
   N("m-nga-59895", "painting", "west", "mu3b", "과일과 새, 난쟁이 배나무가 있는 정물", "Still Life: Fruit, Bird, and Dwarf Pear Tree", "찰스 본드", "1856년", "캔버스에 유채", "c4a024c1-f19d-499e-bc17-76765bab8023", 59895, 1.203, "풍성한 식탁", "");
   N("m-nga-37630", "painting", "west", "mu3b", "로비스 휘트모어 부인", "Lovice Corbett Whittemore (Mrs. Thomas Whittemore)", "앨번 클라크", "1845년", "캔버스에 유채", "9deffa81-f570-49cd-8b2a-c9c1e46ecdfa", 37630, 0.831, "레이스 보닛의 옆모습", "");
@@ -171,7 +171,7 @@
   N("m-nga-42930", "painting", "west", "mu3b", "세탁부들", "The Laundresses", "테오필 알렉상드르 스타인렌", "1899년", "캔버스에 유채", "c33106ab-4bdb-4c02-9dc5-d38eda2ded6f", 42930, 0.822, "무거운 자루", "");
   N("m-nga-195704", "painting", "west", "mu3b", "금고 속의 돈", "Safe Money", "빅토르 듀브루일", "1898년", "캔버스에 유채", "fcb56b21-0973-406a-bd19-77db41646eba", 195704, 0.832, "열린 금고", "");
   N("m-nga-42476", "painting", "west", "mu3b", "진주를 건 여인", "Lady Wearing Pearls", "19세기 미국 화가", "1830년 무렵", "캔버스에 유채", "2e005f6d-1d70-4bc6-94f7-555e5301bf5c", 42476, 0.811, "비스듬히 앉은 여인", "");
-  N("m-nga-102987", "painting", "west", "mu3b", "아티초크와 앵무새 정물", "Still Life with Artichokes and a Parrot", "17세기 이탈리아 화가", "연대 미상", "캔버스에 유채", "c8c8df36-db7d-4167-aec6-2b1a717b067b", 102987, 1.498, "가지 위의 앵무새", "");
+  N("m-nga-102987", "painting", "west", "mu3b", "아티초크와 앵무새 정물", "Still Life with Artichokes and a Parrot", "17세기 이탈리아 화가", "17세기", "캔버스에 유채", "c8c8df36-db7d-4167-aec6-2b1a717b067b", 102987, 1.498, "가지 위의 앵무새", "");
   N("m-nga-54386", "painting", "west", "mu3b", "참회하는 막달레나", "The Repentant Magdalen", "조르주 드 라 투르", "1635~1640년 무렵", "캔버스에 유채", "878b78aa-12f0-4fd2-951b-713f67dba6d4", 54386, 0.83, "어둠 속의 사색", "");
   N("m-nga-234145", "painting", "west", "mu3b", "생도맹그 캅프랑세 풍경", "View of Cap-Français, Saint-Domingue", "올리비에 르 메", "1787년", "캔버스에 유채", "a173db32-1f63-4819-b0bd-79fc86acae73", 234145, 1.495, "식민지의 항구", "");
   N("m-nga-72324", "painting", "west", "mu3b", "여관 앞의 일꾼들", "Workmen before an Inn", "이삭 판 오스타더", "1645년", "나무판에 유채", "f44a5f2b-333b-4b51-9b46-bad26a22b474", 72324, 0.877, "길가의 쉼터", "");
@@ -189,7 +189,7 @@
   N("m-nga-32678", "painting", "west", "mu3b", "로도비코 비드만", "Lodovico Widmann", "티베리오 티넬리", "1637년 무렵", "캔버스에 유채", "8f492ff3-8a7d-455f-bfbc-538684d9128b", 32678, 0.665, "붉은 깃털 모자", "");
   N("m-nga-220337", "painting", "west", "mu3b", "꽃과 포도, 작은 사냥새 정물", "Still Life with Flowers, Grapes, and Small Game Birds", "프란스 스니더르스", "1615년 무렵", "나무판에 유채", "8d53492a-ce49-45bb-b4ac-6fd33ad36672", 220337, 1.332, "넘치는 금잔", "");
   N("m-nga-117958", "painting", "west", "mu3b", "마지막 골짜기, 파라다이스 바위", "The Last Valley - Paradise Rocks", "존 라 파지", "1867~1868년", "캔버스에 유채", "e00c42f9-6caa-4e4b-99c3-d347f8fcba8b", 117958, 1.296, "바위에서 내려다본 계곡", "");
-  N("m-nga-206775", "painting", "west", "mu3b", "사냥 수확 정물", "Still Life with Trophies of the Hunt", "피에르 뒤퓌", "연대 미상", "캔버스에 유채", "b1015b29-4e1d-41b2-a519-88f28907a91e", 206775, 1.329, "붉은 천 위의 사냥물", "");
+  N("m-nga-206775", "painting", "west", "mu3b", "사냥 수확 정물", "Still Life with Trophies of the Hunt", "피에르 뒤퓌", "17세기", "캔버스에 유채", "b1015b29-4e1d-41b2-a519-88f28907a91e", 206775, 1.329, "붉은 천 위의 사냥물", "");
   C("m-cma-2001-88", "relic", "east", "mu3b", "자이나교의 지나 상", "Jina (Tirthankara)", "라자스탄의 장인", "10세기~11세기", "청동", "2001.88", 0, 0.81, "깨달은 이의 좌상", "");
   C("m-cma-1964-150-2", "painting", "west", "mu3b", "성 안토니우스 (세 폭 제단화 패널)", "Panel from a Triptych: St. Anthony Abbot", "필리포 리피", "1458년", "나무판에 템페라", "1964.150.2", 0, 0.539, "잃어버린 가운데 그림", "");
   C("m-cma-1997-304", "design", "west", "mu3b", "파브릴 유리 꽃병", "Vase", "루이스 컴퍼트 티파니", "1905~1910년 무렵", "유리", "1997.304", 0, 0.812, "무지갯빛 유리", "");

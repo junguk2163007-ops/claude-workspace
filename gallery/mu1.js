@@ -163,7 +163,7 @@
   C("m-cma-1973-5-a", "painting", "west", "mu1b", "그리스도의 족보 두루마리", "Peter of Poitiers's \"Compendium Historiae in Genealogia Christi\"", "작자 미상 (영국 캔터베리)", "1220년 무렵", "양피지에 잉크와 템페라", "1973.5.a", 0, 0.221, "아담에서 그리스도까지", "누가복음 3장 23~38절");
   C("m-cma-1953-660", "painting", "west", "mu1b", "수태고지와 탄생", "The Annunciation and The Nativity", "하우메 페레르", "1457년 무렵", "나무판에 템페라와 유채 · 금", "1953.660", 0, 1.471, "제단화의 두 장면", "누가복음 1~2장");
   C("m-cma-2004-30", "relic", "west", "mu1b", "클리블랜드의 아폴론", "The Cleveland Apollo: Apollo Sauroktonos (Lizard-Slayer) or Apollo the Python-Slayer", "프락시텔레스 전칭", "기원전 350~200년 무렵", "청동", "2004.30", 0, 0.616, "기대선 젊은 신", "");
-  C("m-cma-1914-561", "relic", "west", "mu1b", "바켄무트의 관", "Coffin of Bakenmut", "작자 미상 (이집트 테베)", "기원전 1000~1900년 무렵", "채색 나무 조각", "1914.561", 0, 0.826, "그림으로 덮은 나무 관", "");
+  C("m-cma-1914-561", "relic", "west", "mu1b", "바켄무트의 관", "Coffin of Bakenmut", "작자 미상 (이집트 테베)", "기원전 1000~900년 무렵", "채색 나무 조각", "1914.561", 0, 0.826, "그림으로 덮은 나무 관", "");
   C("m-cma-1976-51", "relic", "west", "mu1b", "공물을 나르는 주(州)의 신들", "Nome Gods Bearing Offerings", "작자 미상 (이집트 신왕국)", "기원전 1391~1353년 무렵", "채색 석회암", "1976.51", 0, 1.206, "색이 남은 신전 벽", "");
   C("m-cma-2011-53", "painting", "west", "mu1b", "라틴어 성경의 머리글자, 사도 바울", "Leaf from a Latin Bible: Initial P: St. Paul with a Sword and a Book", "윌리엄 드 브레일스 일파", "1230~1240년 무렵", "양피지에 잉크와 템페라 · 금", "2011.53", 0, 0.727, "글자 속의 칼과 책", "에베소서 6장 17절");
   C("m-cma-1921-1180", "relic", "west", "mu1b", "성 프란치스코와 조반니 구알베르토 사이의 성모자", "Virgin and Child Enthroned with Saints Francis and Giovanni Gualberto", "베네데토 불리오니", "1510~1520년 무렵", "유약 바른 테라코타", "1921.1180", 0, 0.731, "유약을 입힌 제단", "");
