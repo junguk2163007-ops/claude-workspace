@@ -5534,6 +5534,12 @@ html.pulsing #pulse-glow {
 html.pulsing .brand .bolt {
   animation: pulse-bolt 0.7s ease-in-out 3;
 }
+html.pulsing-long #pulse-glow {
+  animation-iteration-count: 5;
+}
+html.pulsing-long .brand .bolt {
+  animation-iteration-count: 17;
+}
 @keyframes pulse-glow {
   18% {
     opacity: 1;

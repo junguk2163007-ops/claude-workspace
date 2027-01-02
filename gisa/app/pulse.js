@@ -1,5 +1,6 @@
 // 앱이 켜져 있다는 알림: 정해 둔 간격마다 제목의 번개가 반짝이고 화면 테두리가 금빛으로 번짐(소리 없음, 글을 가리지 않음).
 // 화면에 보이는 동안의 시간만 센다(화면을 끄거나 다른 앱에 있는 시간은 안 셈).
+// 30분 넘게 아무 동작이 없으면 길게 깜빡이고, 만지면 바로 멈춘다.
 (function (G) {
   'use strict';
   if (typeof document === 'undefined' || !document.body) return;
@@ -7,6 +8,9 @@
   const OPTIONS = [0, 1, 3, 5, 10, 15, 30, 60]; // 분. 0 = 끔
   const DEFAULT_MIN = 1;
   const SHOW_MS = 2600;
+  const LONG_MS = 12300; // 오래 가만히 있었을 때(번개·테두리를 여러 번)
+  const IDLE_MS = 30 * 60000;
+  let lastAct = Date.now();
   let getMin = () => DEFAULT_MIN;
   let seen = 0; // 마지막 알림 뒤로 화면에 보인 시간(ms)
   let prev = Date.now();
@@ -22,12 +26,24 @@
       document.body.appendChild(glow);
     }
     const root = document.documentElement;
-    root.classList.remove('pulsing');
+    const long = Date.now() - lastAct >= IDLE_MS;
+    stop();
     void root.offsetWidth; // 같은 움직임을 처음부터 다시
     root.classList.add('pulsing');
-    clearTimeout(off);
-    off = setTimeout(() => root.classList.remove('pulsing'), SHOW_MS);
+    if (long) root.classList.add('pulsing-long');
+    off = setTimeout(stop, long ? LONG_MS : SHOW_MS);
   }
+  function stop() {
+    clearTimeout(off);
+    document.documentElement.classList.remove('pulsing', 'pulsing-long');
+  }
+  // 만지거나 치거나 굴리면 "동작이 있음". 길게 깜빡이던 건 바로 끔
+  function act() {
+    lastAct = Date.now();
+    if (document.documentElement.classList.contains('pulsing-long')) stop();
+  }
+  ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach((t) => document.addEventListener(t, act, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && act()); // 다시 돌아온 것도 동작
   function add(ms) {
     const min = getMin();
     if (!(min > 0)) {
@@ -53,5 +69,5 @@
   }
   const reset = () => (seen = 0);
 
-  G.pulse = { OPTIONS, DEFAULT_MIN, start, reset, fire, _add: add };
+  G.pulse = { OPTIONS, DEFAULT_MIN, start, reset, fire, _add: add, _idle: (ms) => (lastAct = Date.now() - ms) };
 })(globalThis.GISA);

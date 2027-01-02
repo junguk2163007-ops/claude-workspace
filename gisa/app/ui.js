@@ -1427,7 +1427,7 @@
     return h(
       'div',
       { class: 'field' },
-      h('label', { for: 'pulse-select' }, h('strong', null, '켜짐 알림'), h('br'), h('span', { class: 'muted small' }, '제목의 번개가 반짝이고 화면 테두리가 빛나. 소리는 없어.')),
+      h('label', { for: 'pulse-select' }, h('strong', null, '켜짐 알림'), h('br'), h('span', { class: 'muted small' }, '제목의 번개가 반짝이고 화면 테두리가 빛나. 30분 넘게 아무 동작이 없으면 더 길게. 소리는 없어.')),
       sel,
       h('button', { class: 'btn small', id: 'pulse-try', onclick: () => G.pulse.fire() }, '지금 보기')
     );

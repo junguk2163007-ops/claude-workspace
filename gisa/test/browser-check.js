@@ -1529,6 +1529,16 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       check((await pulsing()) && (await page.evaluate(() => { const g = document.getElementById('pulse-glow'); const s = getComputedStyle(g); return s.pointerEvents === 'none' && Number(s.opacity) > 0.2 && getComputedStyle(document.querySelector('.brand .bolt')).animationName.startsWith('pulse-bolt'); })), '켜짐 알림: 1분이 되면 번개와 테두리가 빛남(누르는 건 안 막음)');
       await page.waitForTimeout(2400);
       check(!(await pulsing()), '켜짐 알림: 잠깐 뒤에 꺼짐');
+      const longOn = () => page.evaluate(() => document.documentElement.classList.contains('pulsing-long'));
+      await page.evaluate(() => { GISA.pulse._idle(29 * 60000); GISA.pulse.fire(); });
+      check(!(await longOn()), '켜짐 알림: 29분 가만히 있으면 평소 길이');
+      await page.evaluate(() => { GISA.pulse._idle(31 * 60000); GISA.pulse.fire(); });
+      await page.waitForTimeout(4000);
+      check((await longOn()) && (await page.evaluate(() => getComputedStyle(document.getElementById('pulse-glow')).animationIterationCount === '5' && getComputedStyle(document.querySelector('.brand .bolt')).animationIterationCount === '17')), '켜짐 알림: 30분 넘게 가만히 있으면 길게 깜빡임');
+      await page.keyboard.press('Shift');
+      check(!(await longOn()) && !(await pulsing()), '켜짐 알림: 만지면 바로 멈춤');
+      await page.evaluate(() => GISA.pulse.fire());
+      check((await pulsing()) && !(await longOn()), '켜짐 알림: 만진 뒤에는 다시 평소 길이');
     }
     check((await page.textContent('#side .side-photo')).trim() === '' && (await page.isVisible('#side .side-photo img.side-avatar')), '사진 바꾸기는 글자 없이 사진만 보임');
     check((await page.evaluate(() => document.querySelector('#side img.side-avatar').getBoundingClientRect().width)) >= 70, 'AI 선생님 사진이 큼직함');

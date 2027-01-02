@@ -41,7 +41,7 @@
 - 계산기 끔: `calcui.js layout()` 이 `calc-dock/float/open` 을 모두 걷어 왼쪽 자리까지 비우고, `calcButton(q)`("계산기로 풀기")도 null. 
 - 머리글 버튼은 패널을 옆에 붙일 수 있는 폭에서는 켜기/끄기, 못 붙이는 폭(`overlay()`)에서는 열기/닫기(`headerPress()`). <940px 질문 창은 `ai-full-open`(안에 "AI 끄기"·"닫기"). 화면 키보드는 `visualViewport`로 높이를 맞춘다.
 - `app/mobile.js`: 계산기=왼쪽 서랍·질문 창=오른쪽 서랍(폰·아이패드 공통). 안쪽으로 당기면 열리고 바깥으로 밀면 닫힘. <940px 전체 화면은 아래로 내려도 닫힘. 붙어 있을 땐 손가락을 댄 절반의 패널을 여닫음. ≥700px 터치에서 닫혀 있으면 화면 끝 손잡이 `#edge-calc`·`#edge-ai`. 옆으로 스크롤되는 줄·입력칸·캔버스에서 시작하면 무시. 1000~1279px에서 양쪽 패널이 다 켜지면 `calc-tight`(패널 270~340px, 폭의 27%).
-- `app/pulse.js`: 켜짐 알림. 화면에 보인 시간이 설정 간격(`settings.pulse.min`, 기본 1분, 0=끔)이 되면 제목 번개 반짝 + `#pulse-glow` 테두리 빛. 소리 없음, 계정 설정으로 동기화.
+- `app/pulse.js`: 켜짐 알림. 화면에 보인 시간이 설정 간격(`settings.pulse.min`, 기본 1분, 0=끔)이 되면 제목 번개 반짝 + `#pulse-glow` 테두리 빛. 30분 이상 입력이 없으면 `pulsing-long`(약 12초, 만지면 멈춤). 소리 없음, 계정 설정으로 동기화.
 - AI 끔: `ai.js` 의 `applySide()` 가 `has-side` 를 걷고, `panel()` 은 null, `G.aiTutor.available()` 은 false라서 기출 해설·"더 쉽게 설명" 같은 `ask()` 기능도 같이 꺼진다. 환경이 AI를 지원할 때만(`supported()`) AI 버튼이 나온다.
 
 ## 계산기로 풀기 (문제 옆 🖩 버튼)
