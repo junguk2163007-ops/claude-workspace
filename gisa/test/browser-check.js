@@ -1478,7 +1478,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.goto(FILE);
     await page.waitForSelector('#side .side-head');
     check((await page.textContent('#side .side-head')).includes(await page.evaluate(() => GISA.aiTutor.name())) && !(await page.textContent('#side .side-head')).includes('쌤') && (await page.isVisible('#side img.side-avatar')), '오늘 요일의 AI 선생님 이름과 사진이 머리에 보임(쌤 호칭 없음)');
-    check((await page.$$('#side .ai-thread > *')).length === 0 && !/Enter|편하게/.test(await page.textContent('#side')) && (await page.getAttribute('#ai-side-input', 'placeholder')).endsWith('에게 질문'), '처음 말풍선·Enter 안내 없이 입력칸에는 누구에게 묻는지만');
+    check((await page.$$('#side .ai-thread > *')).length === 0 && !/Enter|편하게/.test(await page.textContent('#side')) && !(await page.getAttribute('#ai-side-input', 'placeholder')) && (await page.getAttribute('#ai-side-input', 'aria-label')).endsWith('에게 질문'), '처음 말풍선·안내문 없이 빈 입력칸(화면 읽기용 이름은 유지)');
     await page.fill('#ai-side-input', '임피던스가 뭐야?');
     await page.keyboard.press('Enter');
     await page.waitForSelector('#side .ai-reply-btn');
@@ -2499,9 +2499,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     check((await page.$$('.ai-box')).length === 1, '폰: AI 켜짐이면 질문 상자 있음');
     await page.evaluate(() => { document.querySelector('.ai-box').open = true; GISA.aiTutor._setDay(4); });
-    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')) === '수아에게 질문' && (await page.textContent('.ai-box summary')) === '수아에게 묻기', '폰: 문제 아래 상자의 입력칸·제목도 그날 선생님 이름으로');
+    check(!(await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')) && (await page.getAttribute('.ai-box input[data-tutor-input]', 'aria-label')) === '수아에게 질문' && (await page.textContent('.ai-box summary')) === '수아에게 묻기', '폰: 문제 아래 상자의 입력칸·제목도 그날 선생님 이름으로');
     await page.evaluate(() => GISA.aiTutor.setName(4, '김채연'));
-    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')).startsWith('김채연에게') && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
+    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'aria-label')) === '김채연에게 질문' && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
     await page.evaluate(() => GISA.aiTutor.setName(4, ''));
     const full = (sel) => page.evaluate((k) => { const r = document.querySelector(k).getBoundingClientRect(); return r.x === 0 && r.y === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; }, sel);
     await page.click('#tool-calc');
@@ -3026,7 +3026,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     }
     await page.evaluate(() => GISA.aiTutor._setDay(2));
     const nm2 = await page.evaluate(() => GISA.aiTutor.name());
-    check((await page.getAttribute('#ai-side-input', 'placeholder')).length > 0, '입력칸 안내문이 있음');
+    check(!(await page.getAttribute('#ai-side-input', 'placeholder')), '입력칸에 안내문 없음');
     // 설정: 요일별 이름·사진 목록, 7장 한꺼번에 넣기
     await page.click('#tab-settings');
     check((await page.$$('.tutor-row')).length === 0 && (await page.textContent('.tutor-fold')).includes('오늘은 ') && (await page.getAttribute('#tutor-toggle', 'aria-expanded')) === 'false', 'AI 선생님 설정은 접혀 있고 오늘 선생님 한 줄만 보임');
@@ -3050,10 +3050,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     // 선생님이 바뀌면 입력칸 안내·접근성 이름도 그 이름으로(PC 옆 창)
     await page.evaluate(() => GISA.aiTutor._setDay(4));
     const nm4 = await page.evaluate(() => GISA.aiTutor.name());
-    check(nm4 === '수아' && (await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('수아에게') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '수아에게 질문', '요일이 바뀌면 옆 창 입력칸도 "수아에게…"로');
+    check(nm4 === '수아' && (await page.getAttribute('#ai-side-input', 'aria-label')) === '수아에게 질문', '요일이 바뀌면 옆 창 입력칸 이름도 따라 바뀜');
     await page.fill('#tutor-name-4', '김채연');
     await page.keyboard.press('Tab');
-    check((await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('김채연에게') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '김채연에게 질문', '이름을 직접 적으면 입력칸도 그 이름으로');
+    check((await page.getAttribute('#ai-side-input', 'aria-label')) === '김채연에게 질문', '이름을 직접 적으면 입력칸도 그 이름으로');
     await page.fill('#tutor-name-4', '');
     await page.keyboard.press('Tab');
     await page.evaluate(() => GISA.aiTutor._setDay(2));

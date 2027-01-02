@@ -88,8 +88,6 @@
   const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(WIDE_QUERY) : null;
 
   const wide = () => !!(mql && mql.matches);
-  // 입력칸 안내는 누구에게 묻는지만 담백하게
-  const askLabel = (n) => n + '에게 질문';
   const enabled = () => !G.tools || G.tools.on('ai'); // 사용자가 AI 모드를 꺼 두면 전부 숨긴다
   const sideMode = () => !!(sample && side && enabled() && wide());
   // 질문 창만 켜 두면(계산기 끔) 더 넓고 글자도 크게
@@ -336,7 +334,6 @@
     const r = root || document;
     const n = tutor();
     r.querySelectorAll('[data-tutor-input]').forEach((i) => {
-      i.placeholder = askLabel(n);
       i.setAttribute('aria-label', n + '에게 질문');
     });
     r.querySelectorAll('[data-tutor-summary]').forEach((e) => (e.textContent = n + '에게 묻기'));
@@ -636,7 +633,6 @@
     if (!o.multiline) input.type = 'text';
     else input.rows = 2;
     input.dataset.tutorInput = o.multiline ? 'side' : 'inline';
-    input.placeholder = askLabel(tutor());
     input.setAttribute('aria-label', tutor() + '에게 질문');
     input.id = o.side ? 'ai-side-input' : 'ai-input';
     const send = el('button', 'btn small primary', '보내기');
