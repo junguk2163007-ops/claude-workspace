@@ -1410,9 +1410,14 @@
     const p = S.settings.pulse;
     return p && typeof p.min === 'number' ? p.min : G.pulse ? G.pulse.DEFAULT_MIN : 0;
   };
-  function setPulseMin(min) {
+  // 이만큼(분) 아무 동작이 없으면 길게 깜빡임. 0 은 길게 안 함
+  const pulseIdle = () => {
+    const p = S.settings.pulse;
+    return p && typeof p.idle === 'number' ? p.idle : G.pulse ? G.pulse.DEFAULT_IDLE : 0;
+  };
+  function setPulse(change) {
     const cur = S.settings.pulse || {};
-    S.settings.pulse = { min, t: Math.max(Date.now(), (cur.t || 0) + 1) };
+    S.settings.pulse = Object.assign({ min: pulseMin(), idle: pulseIdle() }, change, { t: Math.max(Date.now(), (cur.t || 0) + 1) });
     save();
     if (G.pulse) G.pulse.reset();
   }
@@ -1420,17 +1425,27 @@
     if (!G.pulse) return null;
     const sel = h(
       'select',
-      { id: 'pulse-select', onchange: (e) => setPulseMin(Number(e.target.value)) },
+      { id: 'pulse-select', onchange: (e) => setPulse({ min: Number(e.target.value) }) },
       G.pulse.OPTIONS.map((m) => h('option', { value: String(m) }, m ? m + '분마다' : '끔'))
     );
     sel.value = String(G.pulse.OPTIONS.indexOf(pulseMin()) >= 0 ? pulseMin() : G.pulse.DEFAULT_MIN);
-    return h(
-      'div',
-      { class: 'field' },
-      h('label', { for: 'pulse-select' }, h('strong', null, '켜짐 알림'), h('br'), h('span', { class: 'muted small' }, '제목의 번개가 반짝이고 화면 테두리가 빛나. 30분 넘게 아무 동작이 없으면 더 길게. 소리는 없어.')),
-      sel,
-      h('button', { class: 'btn small', id: 'pulse-try', onclick: () => G.pulse.fire() }, '지금 보기')
+    const span = (m) => (m < 60 ? m + '분' : Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : ''));
+    const idleSel = h(
+      'select',
+      { id: 'pulse-idle-select', onchange: (e) => setPulse({ idle: Number(e.target.value) }) },
+      G.pulse.IDLE_OPTIONS.map((m) => h('option', { value: String(m) }, m ? span(m) + ' 뒤부터' : '길게 안 함'))
     );
+    idleSel.value = String(G.pulse.IDLE_OPTIONS.indexOf(pulseIdle()) >= 0 ? pulseIdle() : G.pulse.DEFAULT_IDLE);
+    return [
+      h(
+        'div',
+        { class: 'field' },
+        h('label', { for: 'pulse-select' }, h('strong', null, '켜짐 알림'), h('br'), h('span', { class: 'muted small' }, '제목의 번개가 반짝이고 화면 테두리가 빛나. 소리는 없어.')),
+        sel,
+        h('button', { class: 'btn small', id: 'pulse-try', onclick: () => G.pulse.fire() }, '지금 보기')
+      ),
+      h('div', { class: 'field' }, h('label', { for: 'pulse-idle-select' }, h('strong', null, '길게 깜빡이기'), h('br'), h('span', { class: 'muted small' }, '이 시간 동안 아무 동작이 없으면 더 길게 깜빡여. 만지면 바로 멈춰.')), idleSel),
+    ];
   }
   function adoptLocalTheme() {
     const v = S.settings.theme;
@@ -4863,7 +4878,7 @@
     if (S.total.n === 0 && !Object.keys(S.lessons || {}).length) view.tab = 'learn';
     applyTheme();
     mountBackdrop();
-    if (G.pulse) G.pulse.start(pulseMin);
+    if (G.pulse) G.pulse.start(pulseMin, pulseIdle);
     const local = lsGet(VIEW_KEY);
     const hasClaude = () => typeof window.claude !== 'undefined' && window.claude && typeof window.claude.use === 'function';
     // 기출 CBT·단락 없는 기출 화면은 기출 보관함을 읽은 다음에 복원

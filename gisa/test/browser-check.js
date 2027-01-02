@@ -1530,11 +1530,11 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
       await page.waitForTimeout(2400);
       check(!(await pulsing()), '켜짐 알림: 잠깐 뒤에 꺼짐');
       const longOn = () => page.evaluate(() => document.documentElement.classList.contains('pulsing-long'));
-      await page.evaluate(() => { GISA.pulse._idle(29 * 60000); GISA.pulse.fire(); });
-      check(!(await longOn()), '켜짐 알림: 29분 가만히 있으면 평소 길이');
-      await page.evaluate(() => { GISA.pulse._idle(31 * 60000); GISA.pulse.fire(); });
+      await page.evaluate(() => { GISA.pulse._idle(59 * 60000); GISA.pulse.fire(); });
+      check(!(await longOn()), '켜짐 알림: 59분 가만히 있으면 평소 길이');
+      await page.evaluate(() => { GISA.pulse._idle(61 * 60000); GISA.pulse.fire(); });
       await page.waitForTimeout(4000);
-      check((await longOn()) && (await page.evaluate(() => getComputedStyle(document.getElementById('pulse-glow')).animationIterationCount === '5' && getComputedStyle(document.querySelector('.brand .bolt')).animationIterationCount === '17')), '켜짐 알림: 30분 넘게 가만히 있으면 길게 깜빡임');
+      check((await longOn()) && (await page.evaluate(() => getComputedStyle(document.getElementById('pulse-glow')).animationIterationCount === '5' && getComputedStyle(document.querySelector('.brand .bolt')).animationIterationCount === '17')), '켜짐 알림: 1시간 넘게 가만히 있으면 길게 깜빡임');
       await page.keyboard.press('Shift');
       check(!(await longOn()) && !(await pulsing()), '켜짐 알림: 만지면 바로 멈춤');
       await page.evaluate(() => GISA.pulse.fire());
@@ -1973,6 +1973,12 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check(await page.evaluate(() => { document.documentElement.classList.remove('pulsing'); GISA.pulse._add(3600000); return !document.documentElement.classList.contains('pulsing'); }), '끔이면 안 뜸');
     await page.click('#pulse-try');
     check(await page.evaluate(() => document.documentElement.classList.contains('pulsing')), '지금 보기 버튼');
+    check((await page.inputValue('#pulse-idle-select')) === '60' && (await page.$$('#pulse-idle-select option')).length === 6, '설정에 길게 깜빡이기 시간(기본 1시간)');
+    await page.selectOption('#pulse-idle-select', '120');
+    check(await page.evaluate(() => { const long = () => document.documentElement.classList.contains('pulsing-long'); GISA.pulse._idle(119 * 60000); GISA.pulse.fire(); const a = long(); GISA.pulse._idle(121 * 60000); GISA.pulse.fire(); const p = GISA.ui._state().settings.pulse; return !a && long() && p.idle === 120 && p.min === 0; }), '2시간으로 바꾸면 2시간 뒤부터 길게(간격 설정은 그대로)');
+    await page.selectOption('#pulse-idle-select', '0');
+    check(await page.evaluate(() => { GISA.pulse._idle(600 * 60000); GISA.pulse.fire(); return !document.documentElement.classList.contains('pulsing-long'); }), '길게 안 함이면 평소 길이');
+    await page.selectOption('#pulse-idle-select', '60');
     await page.selectOption('#pulse-select', '1');
     check((await page.$$('#bg-art svg path')).length >= 5 && (await page.evaluate(() => getComputedStyle(document.querySelector('#bg-art .bg-wave')).animationName)) === 'wave-flow', '배경에 천천히 흐르는 3상 파형이 있음');
     check(errors.length === 0, 'AI 속도 콘솔 오류: ' + errors.join(' | '));
