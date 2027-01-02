@@ -105,7 +105,7 @@
     }
     return Promise.all(works.map((w) => pending.get(w.file)));
   }
-  const allInfo = () => ensure(ALL);
+  const allInfo = () => ensure(ALL).then(remember);
 
   /* ── 묶음별 긴 해설: 그 작품을 볼 때 불러온다 ── */
   const packs = new Map();
@@ -121,10 +121,51 @@
     return packs.get(name);
   }
 
+  /* ── 지금 작품과 앞으로 세 작품, 바로 전 작품의 그림은 미리 받아 둔다 ── */
+  const AHEAD = [0, 1, 2, 3, -1];
+  const WAIT = 8000; // 그림이 아직이면 이만큼까지는 보던 그림을 그대로 둔다
+  const shots = new Map(); // 파일 이름 -> { img, ready, done }
+  function shot(w) {
+    let s = shots.get(w.file);
+    if (s) return s;
+    s = { img: new Image(), ready: false };
+    shots.set(w.file, s);
+    s.done = ensure([w]).then(() => new Promise((done) => {
+      if (window.PREVIEW) return done();
+      let retried = false;
+      s.img.onload = () => { s.ready = true; done(); };
+      s.img.onerror = () => {
+        const src = s.img.src;
+        if (retried) { if (shots.get(w.file) === s) shots.delete(w.file); return done(); }
+        retried = true;
+        setTimeout(() => { s.img.removeAttribute('src'); s.img.src = src; }, 1500);
+      };
+      s.img.src = info.get(w.file)?.src || fallbackUrl(w.file);
+    }));
+    return s;
+  }
+  function warm() {
+    if (window.PREVIEW) return;
+    const near = AHEAD.map((k) => list[wrap(index + k)]);
+    const keep = new Set(near.map((w) => w.file));
+    for (const file of [...shots.keys()]) if (!keep.has(file)) shots.delete(file);
+    ensure(near); // 그림 정보는 한 번에 묻는다
+    near.forEach((w) => { shot(w); if (w.pack && !packed.has(w.pack)) loadPack(w.pack).catch(() => {}); });
+  }
+  const within = (promise) => Promise.race([promise, new Promise((done) => setTimeout(done, WAIT))]);
+
   /* ── 필터: 지역 → 분야, 세로 작품만 ── */
-  const isTall = (w) => info.get(w.file)?.ratio < 1;
+  // 한 번 알아낸 세로 여부는 기기에 남겨, 다음에 열 때 기다리지 않는다
+  let tallKnown = {};
+  try { tallKnown = JSON.parse(store.get('hanjeom:tallmap')) || {}; } catch { /* 새로 받는다 */ }
+  const tallOf = (w) => (info.has(w.file) ? info.get(w.file).ratio < 1 : Object.hasOwn(tallKnown, w.id) ? tallKnown[w.id] === 1 : undefined);
+  const isTall = (w) => tallOf(w) === true;
+  function remember() {
+    for (const w of ALL) if (info.has(w.file)) tallKnown[w.id] = info.get(w.file).ratio < 1 ? 1 : 0;
+    store.set('hanjeom:tallmap', JSON.stringify(tallKnown));
+  }
   // 그림 정보를 못 받았으면 세로 여부를 모르니 거르지 않는다 (고른 분류가 풀리지 않게)
-  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || !info.has(w.file) || isTall(w)));
+  const pick = (r = region, f = field) => ALL.filter((w) => inCat(w, r, f) && (!tallOnly || tallOf(w) !== false));
   const saveCat = () => store.set('hanjeom:cat', `${region}/${field}`);
 
   // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
@@ -133,11 +174,16 @@
     if (!pick().length) region = 'all';
     saveCat();
     const next = pick();
-    list = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
+    const nextList = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
     const from = Math.max(0, ALL.findIndex((w) => w.id === keepId));
-    const keep = [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => list.includes(w));
-    index = Math.max(0, list.indexOf(keep));
-    render();
+    const keep = [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => nextList.includes(w));
+    const nextIndex = Math.max(0, nextList.indexOf(keep));
+    const w = nextList[nextIndex];
+    const mine = ++job;
+    const show = () => { if (mine !== job) return; list = nextList; index = nextIndex; render(); };
+    // 처음 열 때나 같은 작품이면 바로, 아니면 새 그림을 받을 때까지 보던 그림을 둔다
+    if (window.PREVIEW || !pages[0] || pages[0].dataset.id === w.id || shots.get(w.file)?.ready) show();
+    else within(shot(w).done).then(show);
   }
 
   /* ── 페이지 만들기 ── */
@@ -188,10 +234,11 @@
     const w = list[i];
     const el = document.createElement('section');
     el.className = 'page';
+    el.dataset.id = w.id;
     el.innerHTML = `
       <div class="hero">
         <img alt="${esc(w.title)}, ${esc(w.by)}" draggable="false">
-        <div class="placeholder"><b>${esc(w.title)}</b><span>그림을 불러오는 중</span></div>
+        <div class="placeholder"><b>${esc(w.title)}</b><span></span></div>
         <div class="caption">
           <h1>${esc(w.title)}</h1>
           <p>${esc(w.by)} · ${esc(w.year)}</p>
@@ -211,17 +258,27 @@
 
     const hero = el.querySelector('.hero');
     const img = el.querySelector('img');
-    img.addEventListener('load', () => img.classList.add('ready'));
+    img.addEventListener('load', () => { img.classList.add('ready'); window.Motion?.sync(); });
     let retried = false;
     img.addEventListener('error', () => {
       if (!retried) { // 일시적인 실패는 한 번 더 시도
         retried = true;
         const src = img.src;
         setTimeout(() => { img.removeAttribute('src'); img.src = src; }, 1500);
-      } else el.querySelector('.placeholder span').textContent = '그림을 불러오지 못했어요';
+      } else {
+        el.querySelector('.placeholder span').textContent = '그림을 불러오지 못했어요';
+        hero.classList.add('said');
+      }
     });
-    if (window.PREVIEW) el.querySelector('.placeholder span').textContent = '미리보기에는 그림이 뜨지 않아요. 넘김과 해설만 확인해 주세요';
-    else ensure([w]).then(() => {
+    const ready = shots.get(w.file)?.ready && shots.get(w.file).img.src;
+    if (window.PREVIEW) {
+      el.querySelector('.placeholder span').textContent = '미리보기에는 그림이 뜨지 않아요. 넘김과 해설만 확인해 주세요';
+      hero.classList.add('said');
+    } else if (ready) { // 미리 받아 둔 그림은 옅게 나타나는 효과 없이 바로
+      img.classList.add('ready');
+      img.src = ready;
+      credit(el, w);
+    } else ensure([w]).then(() => {
       img.src = info.get(w.file)?.src || fallbackUrl(w.file);
       credit(el, w);
     });
@@ -249,6 +306,7 @@
     const name = [region !== 'all' && REGIONS[region], field !== 'all' && FIELDS[field]].filter(Boolean).join(' · ');
     $('#counter').textContent = `${name ? name + '  ' : ''}${index + 1} / ${list.length}`;
     shade();
+    warm();
     if (store.get('hanjeom:last') !== list[index].id || !store.get('hanjeom:at')) touch();
     store.set('hanjeom:last', list[index].id);
   }
@@ -291,11 +349,15 @@
   }, { capture: true, passive: true });
 
   function render() {
+    job++;
     book.textContent = '';
-    pages = { '-1': page(wrap(index - 1)), 0: page(index), 1: page(wrap(index + 1)) };
+    ensure(AHEAD.map((k) => list[wrap(index + k)]));
+    const now = page(index), after = page(wrap(index + 1)); // 보이는 작품부터 받는다
+    pages = { '-1': page(wrap(index - 1)), 0: now, 1: after };
     place();
     book.append(pages[1], pages[0], pages[-1]);
     fitAll();
+    window.Motion?.sync();
   }
 
   // 넘긴 뒤: 이미 보이던 페이지는 그대로 두고, 반대쪽 끝 한 장만 새로 만든다
@@ -313,9 +375,12 @@
     place();
     book.append(pages[dir]);
     fit(pages[dir]);
+    window.Motion?.sync();
   }
 
   let finishTurn = null; // 넘기는 중이면 바로 끝내는 함수
+  let job = 0; // 그림을 기다리는 동안 다른 곳으로 가면 앞의 넘김은 버린다
+  let drag = null;
   function settle(el, deg, after) {
     busy = true;
     void el.offsetWidth; // 방금 만든 페이지도 애니메이션이 되게
@@ -333,15 +398,24 @@
     requestAnimationFrame(() => { if (finishTurn === done) pose(el, deg); });
   }
 
+  // 그 페이지의 그림이 화면에 나올 수 있는 상태인지
+  const loaded = (el) => window.PREVIEW || el.querySelector('img').classList.contains('ready') || el.querySelector('.hero').classList.contains('said');
+  const painted = (el) => new Promise((done) => el.querySelector('img').addEventListener('load', done, { once: true }));
   function turn(dir) {
     if (busy || !pages[0]) return;
     window.Terms?.hide();
-    const done = () => shift(dir);
-    if (dir > 0) settle(pages[0], -100, done);
-    else settle(pages[-1], 0, done);
+    const target = pages[dir];
+    const mine = ++job;
+    const go = () => {
+      if (mine !== job || busy || drag?.dir || pages[dir] !== target) return;
+      const done = () => shift(dir);
+      if (dir > 0) settle(pages[0], -100, done);
+      else settle(pages[-1], 0, done);
+    };
+    if (loaded(target)) go();
+    else within(painted(target)).then(go); // 아직이면 보던 그림을 그대로 두었다가 받으면 넘긴다
   }
 
-  let drag = null;
   book.addEventListener('pointerdown', (e) => {
     if (busy || !pages[0] || !e.isPrimary || e.button > 0 || e.target.closest('a,button')) return;
     drag = { x: e.clientX, y: e.clientY, t: performance.now(), dir: 0, deg: 0, hero: e.target.closest('.hero') };
@@ -355,6 +429,7 @@
     }
     const p = Math.max(0, Math.min(1, (-dx * drag.dir) / innerWidth));
     drag.p = p;
+    if (!loaded(pages[drag.dir])) return;
     if (drag.dir > 0) pose(pages[0], -95 * p);
     else pose(pages[-1], -95 * (1 - p));
   });
@@ -383,7 +458,7 @@
       window.Zoom?.open(hero.querySelector('img'), list[index].file, x, y);
       return;
     }
-    tapped = { hero, t: now, x, y, timer: desktop || first ? 0 : setTimeout(() => hero.classList.toggle('fit'), 320) };
+    tapped = { hero, t: now, x, y, timer: desktop || first ? 0 : setTimeout(() => { hero.classList.toggle('fit'); window.Motion?.sync(); }, 320) };
   }
   function release(e) {
     if (!drag) return;
@@ -399,7 +474,7 @@
     const quick = performance.now() - d.t < 300 && d.p > 0.06;
     const go = e.type === 'pointerup' && (d.p > 0.28 || quick);
     if (go) turn(d.dir);
-    else settle(d.dir > 0 ? pages[0] : pages[-1], d.dir > 0 ? 0 : -100);
+    else if (loaded(pages[d.dir])) settle(d.dir > 0 ? pages[0] : pages[-1], d.dir > 0 ? 0 : -100);
   }
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
@@ -510,6 +585,8 @@
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
+  const moveSwitch = $('#moveSwitch');
+  moveSwitch.addEventListener('click', () => { window.Motion?.set(!window.Motion.isOn()); renderSettings(); });
   const spell = (sec) => [[Math.floor(sec / 3600), '시간'], [Math.floor(sec % 3600 / 60), '분'], [sec % 60, '초']]
     .filter(([n]) => n).map(([n, u]) => n + u).join(' ');
   const nearest = (sec) => STEPS.reduce((best, s, i) => Math.abs(Math.log(s / sec)) < Math.abs(Math.log(STEPS[best] / sec)) ? i : best, 0);
@@ -543,6 +620,7 @@
   function renderSettings() {
     renderFilters();
     renderAuto();
+    moveSwitch.setAttribute('aria-checked', String(window.Motion?.isOn() ?? false));
     tallSwitch.setAttribute('aria-checked', String(tallOnly));
     // 그림 정보를 다 받기 전에는 일부만 센 숫자가 되므로 숫자를 빼고 보여준다
     const n = ALL.every((w) => info.has(w.file)) ? ALL.filter(isTall).length : 0;
@@ -564,11 +642,12 @@
     renderSettings();
   });
 
-  if (tallOnly) {
+  if (tallOnly && !ALL.every((w) => tallOf(w) !== undefined)) {
     const startId = list[index].id;
     book.innerHTML = '<p class="loading">세로 작품을 고르는 중</p>';
     allInfo().then(() => apply(startId));
-  } else render();
+  } else if (tallOnly) apply(list[index].id);
+  else render();
   if (desktop) $('#hint').textContent = '마우스를 움직이면 목록·설정 · ↓ 해설 · ← → 다음 작품 · 그림 두 번 누르면 확대';
   setTimeout(() => $('#hint').classList.add('gone'), 3500);
 })();

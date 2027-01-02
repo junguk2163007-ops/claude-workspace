@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -45,6 +45,10 @@
   </nav>
   <button id="tallSwitch" type="button" role="switch" aria-checked="false">
     <span><b>세로 작품만 보기</b><small id="tallNote"></small></span>
+    <i aria-hidden="true"></i>
+  </button>
+  <button id="moveSwitch" type="button" role="switch" aria-checked="true">
+    <span><b>움직이는 화면</b><small>작품이 아주 천천히 커지고 흘러요. 해설을 읽거나 확대해 볼 때는 멈춰요.</small></span>
     <i aria-hidden="true"></i>
   </button>
   <section id="auto">
@@ -98,7 +102,8 @@
 <script src="glossary.js?v=12"></script>
 <script src="terms.js?v=1"></script>
 <script src="zoom.js?v=2"></script>
-<script src="app.js?v=29"></script>
+<script src="motion.js?v=1"></script>
+<script src="app.js?v=30"></script>
 <script src="lock.js?v=3"></script>
 </body>
 </html>

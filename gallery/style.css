@@ -24,6 +24,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .placeholder b{font-family:var(--title);font-size:34px;color:var(--accent);word-break:keep-all}
 .placeholder span{font-size:13px;color:var(--dim);margin-top:14px}
 .hero img.ready~.placeholder{display:none}
+/* 받는 중에는 아무 표시도 하지 않는다. 못 받았을 때만 글을 보여 준다 */
+.hero .placeholder b,.hero .placeholder span{display:none}
+.hero.said .placeholder b,.hero.said .placeholder span{display:block}
 
 article{padding:34px 24px calc(60px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
 .kicker{font-size:12px;letter-spacing:.16em;color:var(--accent)}
@@ -73,13 +76,14 @@ ol.look li::before{content:counter(l);position:absolute;left:0;top:12px;font-fam
 #list b{font-weight:600;font-size:15px}
 #list span{display:block;font-size:12.5px;color:var(--dim);margin-top:3px}
 
-#tallSwitch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;text-align:left;margin-top:22px;padding:16px 0;border-block:1px solid var(--line)}
-#tallSwitch b{display:block;font-size:16px;font-weight:600}
-#tallSwitch small{display:block;font-size:12.5px;color:var(--dim);margin-top:5px;line-height:1.5;word-break:keep-all}
-#tallSwitch i{flex:none;position:relative;width:51px;height:31px;border-radius:31px;background:#39342e;transition:background .2s}
-#tallSwitch i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
-#tallSwitch[aria-checked="true"] i{background:var(--accent)}
-#tallSwitch[aria-checked="true"] i::after{transform:translateX(20px)}
+#tallSwitch,#moveSwitch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:16px;text-align:left;margin-top:22px;padding:16px 0;border-block:1px solid var(--line)}
+#tallSwitch b,#moveSwitch b{display:block;font-size:16px;font-weight:600}
+#tallSwitch small,#moveSwitch small{display:block;font-size:12.5px;color:var(--dim);margin-top:5px;line-height:1.5;word-break:keep-all}
+#tallSwitch i,#moveSwitch i{flex:none;position:relative;width:51px;height:31px;border-radius:31px;background:#39342e;transition:background .2s}
+#tallSwitch i::after,#moveSwitch i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
+#tallSwitch[aria-checked="true"] i,#moveSwitch[aria-checked="true"] i{background:var(--accent)}
+#tallSwitch[aria-checked="true"] i::after,#moveSwitch[aria-checked="true"] i::after{transform:translateX(20px)}
+#moveSwitch{margin-top:0;border-top:0}
 #auto{padding:16px 0;border-bottom:1px solid var(--line)}
 #auto h3{font-size:16px;font-weight:600;margin-bottom:10px}
 .seg{display:flex;gap:2px;padding:2px;border-radius:12px;background:#211d19}
