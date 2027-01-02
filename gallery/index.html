@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -51,6 +51,16 @@
     <span><b>움직이는 화면</b><small>작품이 아주 천천히 커지고 흘러요. 해설을 읽거나 확대해 볼 때는 멈춰요.</small></span>
     <i aria-hidden="true"></i>
   </button>
+  <section id="tone">
+    <h3 id="toneLabel">색감</h3>
+    <img id="tonePreview" alt="지금 작품 미리보기">
+    <div id="tonePresets" class="seg" role="radiogroup" aria-labelledby="toneLabel"></div>
+    <div class="gauge-head"><label for="sat">채도 (색의 진하기)</label><output id="satValue" for="sat"></output></div>
+    <input id="sat" type="range" min="50" max="200" step="5">
+    <div class="gauge-head"><label for="con">대비 (밝고 어두운 차이)</label><output id="conValue" for="con"></output></div>
+    <input id="con" type="range" min="80" max="140" step="2">
+    <p>그림 파일은 그대로 두고 화면에서만 바꿔 보여 줘요. 먹으로만 그린 그림은 채도를 올려도 거의 그대로예요.</p>
+  </section>
   <section id="auto">
     <h3 id="autoLabel">자동 넘김</h3>
     <div id="every" class="seg grid" role="radiogroup" aria-labelledby="autoLabel"></div>
@@ -107,7 +117,7 @@
 <script src="deep.js?v=14"></script>
 <script src="zoom.js?v=2"></script>
 <script src="motion.js?v=3"></script>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 <script src="lock.js?v=3"></script>
 </body>
 </html>

@@ -262,7 +262,7 @@
       el.querySelector('.next').addEventListener('click', () => turn(1));
     };
     fill();
-    if (!loaded_(w)) texts(w).then(() => { fill(); if (el.isConnected) fit(el); })
+    if (!loaded_(w)) texts(w).then(fill)
       .catch(() => { const p = el.querySelector('.notes > .story p'); if (p) p.textContent = '해설을 불러오지 못했어요. 새로고침해 주세요'; });
 
     const hero = el.querySelector('.hero');
@@ -320,26 +320,15 @@
     store.set('hanjeom:last', list[index].id);
   }
 
-  // 컴퓨터의 넓은 화면: 해설을 좌우 단으로 나눠 한 화면에. 넘치면 글자를 조금 줄이고, 그래도 넘치면 그 단만 스크롤
+  // 컴퓨터의 넓은 화면: 해설을 좌우 단으로 나눠 한 화면에. 글자 크기는 그대로 두고, 넘치면 그 단만 스크롤
   const COLS = '.notes > .story, .notes > .tale, .notes > .lookbox';
   const cols = (el) => [...el.querySelectorAll(COLS)];
-  const over = (c) => c.scrollHeight > c.clientHeight + 1;
-  function fit(el) {
-    if (!desktop) return;
-    const a = el.querySelector('article');
-    let k = 1;
-    a.style.setProperty('--k', k);
-    while (k > 0.84 && cols(a).some(over)) a.style.setProperty('--k', (k -= 0.02).toFixed(2));
-  }
-  const fitAll = () => Object.values(pages).forEach(fit);
   let fitTimer;
   addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => {
-    fitAll();
     const el = pages[0];
     const a = el?.querySelector('article');
     if (desktop && a && $('#top').classList.contains('reading') && a.offsetHeight <= el.clientHeight + 1) el.scrollTop = a.offsetTop; // 창 크기를 바꿔도 해설 한 화면에 맞춤
   }, 150); });
-  document.fonts?.ready.then(fitAll);
 
   // 긴 해설을 읽는 동안에는 위쪽 버튼 줄 뒤를 가려 글자가 겹치지 않게 한다
   function shade() {
@@ -365,7 +354,6 @@
     pages = { '-1': page(wrap(index - 1)), 0: now, 1: after };
     place();
     book.append(pages[1], pages[0], pages[-1]);
-    fitAll();
     window.Motion?.sync();
   }
 
@@ -383,7 +371,6 @@
     pages[-dir].querySelector('.hero').classList.remove('fit');
     place();
     book.append(pages[dir]);
-    fit(pages[dir]);
     window.Motion?.sync();
   }
 
@@ -645,6 +632,39 @@
   // lock.js(잠금화면 배경)가 지금 고른 작품을 알 수 있게 한다
   window.Gallery = { all: ALL, picked: () => ({ label: picked(), works: pick() }) };
 
+  /* ── 색감: 그림 파일은 그대로 두고 화면에서만 채도·대비를 바꾼다 ── */
+  const TONES = [['원본', 100, 100], ['선명하게', 125, 106], ['더 선명하게', 150, 112]];
+  const tone = { sat: Number(store.get('hanjeom:sat')) || 100, con: Number(store.get('hanjeom:con')) || 100 };
+  function applyTone() {
+    const root = document.documentElement;
+    root.style.setProperty('--sat', `${tone.sat}%`);
+    root.style.setProperty('--con', `${tone.con}%`);
+    root.classList.toggle('toned', tone.sat !== 100 || tone.con !== 100); // 원본이면 필터를 아예 걸지 않는다
+  }
+  function renderTone() {
+    $('#tonePresets').innerHTML = TONES
+      .map(([v, sat, con]) => `<button type="button" role="radio" data-sat="${sat}" data-con="${con}" aria-checked="${sat === tone.sat && con === tone.con}">${v}</button>`).join('');
+    for (const key of ['sat', 'con']) {
+      const input = $('#' + key);
+      input.value = String(tone[key]);
+      input.style.setProperty('--fill', `${(tone[key] - input.min) / (input.max - input.min) * 100}%`);
+      $('#' + key + 'Value').textContent = `${tone[key]}%`;
+    }
+  }
+  function setTone(next) {
+    Object.assign(tone, next);
+    store.set('hanjeom:sat', String(tone.sat));
+    store.set('hanjeom:con', String(tone.con));
+    applyTone();
+    renderTone();
+  }
+  $('#tonePresets').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    setTone({ sat: Number(b.dataset.sat), con: Number(b.dataset.con) });
+  });
+  for (const key of ['sat', 'con']) $('#' + key).addEventListener('input', (e) => setTone({ [key]: Number(e.target.value) }));
+  applyTone();
+
   /* ── 설정 ── */
   const tallSwitch = $('#tallSwitch');
   const tallNote = $('#tallNote');
@@ -691,13 +711,14 @@
   function renderSettings() {
     renderFilters();
     renderAuto();
+    renderTone();
     moveSwitch.setAttribute('aria-checked', String(window.Motion?.isOn() ?? false));
     tallSwitch.setAttribute('aria-checked', String(tallOnly));
     // 그림 정보를 다 받기 전에는 일부만 센 숫자가 되므로 숫자를 빼고 보여준다
     const n = ALL.every((w) => info.has(w.file)) ? ALL.filter(isTall).length : 0;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';
   }
-  $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; allInfo().then(renderSettings); });
+  $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; const now = pages[0]?.querySelector('.hero img'); if (now) $('#tonePreview').src = now.currentSrc || now.src; allInfo().then(renderSettings); });
   $('#settingsClose').addEventListener('click', () => { $('#settings').hidden = true; });
   tallSwitch.addEventListener('click', async () => {
     const want = !tallOnly;
