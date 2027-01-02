@@ -39,6 +39,7 @@ article .story p{font-size:16.5px;line-height:1.85;margin-bottom:16px;word-break
 article .story h4{font-family:var(--title);font-size:17.5px;color:var(--accent);margin:34px 0 12px;word-break:keep-all}
 article .story h4:first-child{margin-top:8px}
 article .tale{margin-top:40px;padding-top:6px;border-top:1px solid var(--line)}
+article .lore{margin-top:34px;padding-top:6px;border-top:1px solid var(--line)}
 article .tale-title{font-family:var(--title);font-size:21px;line-height:1.45;margin-bottom:12px;word-break:keep-all}
 ol.look{list-style:none;counter-reset:l}
 ol.look li{counter-increment:l;position:relative;padding:12px 0 12px 36px;border-bottom:1px solid var(--line);font-size:15px;line-height:1.65;word-break:keep-all}

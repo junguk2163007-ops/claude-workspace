@@ -121,6 +121,11 @@
     return packs.get(name);
   }
 
+  // 작품마다 필요한 해설 파일: 묶음 파일과, 길게 다시 쓴 파일(deep.js 목록)
+  const packsOf = (w) => [w.pack, window.DEEP?.[w.id]].filter(Boolean);
+  const loaded_ = (w) => packsOf(w).every((p) => packed.has(p));
+  const texts = (w) => Promise.all(packsOf(w).map(loadPack));
+
   /* ── 지금 작품과 앞으로 세 작품, 바로 전 작품의 그림은 미리 받아 둔다 ── */
   const AHEAD = [0, 1, 2, 3, -1];
   const WAIT = 8000; // 그림이 아직이면 이만큼까지는 보던 그림을 그대로 둔다
@@ -150,7 +155,7 @@
     const keep = new Set(near.map((w) => w.file));
     for (const file of [...shots.keys()]) if (!keep.has(file)) shots.delete(file);
     ensure(near); // 그림 정보는 한 번에 묻는다
-    near.forEach((w) => { shot(w); if (w.pack && !packed.has(w.pack)) loadPack(w.pack).catch(() => {}); });
+    near.forEach((w) => { shot(w); if (!loaded_(w)) texts(w).catch(() => {}); });
   }
   const within = (promise) => Promise.race([promise, new Promise((done) => setTimeout(done, WAIT))]);
 
@@ -189,14 +194,16 @@
   /* ── 페이지 만들기 ── */
   const paras = (list) => list.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
   function body(w) {
-    const long = window.NOTES?.[w.id]; // notes.js 나 묶음 파일의 긴 해설이 있으면 그것을 보여 준다
-    const waiting = w.pack && !long;
+    const deep = window.LONG?.[w.id]; // 길게 다시 쓴 해설이 있으면 먼저
+    const long = deep ?? window.NOTES?.[w.id]; // 없으면 notes.js 나 묶음 파일의 해설
+    const waiting = !loaded_(w);
     const story = waiting ? '<p>해설을 불러오는 중</p>' : paras(long?.s ?? w.story);
-    const look = long?.l ?? w.look;
-    const more = [...new Set([...(long?.r ?? []), ...(window.STORIES?.[w.id]?.r ?? [])])].filter((u) => u !== w.ref)
+    const look = deep?.l ?? window.NOTES?.[w.id]?.l ?? w.look;
+    const more = [...new Set([...(window.NOTES?.[w.id]?.r ?? []), ...(window.STORIES?.[w.id]?.r ?? []), ...(deep?.r ?? [])])].filter((u) => u !== w.ref)
       .map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
-    const tale = window.STORIES?.[w.id]; // 더 긴 이야기
-    const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${paras(tale.p)}</div></section>` : '';
+    const tale = deep ?? window.STORIES?.[w.id]; // 더 긴 이야기
+    const lore = deep?.k ? `<div class="lore"><h3>알아 두면 좋은 상식</h3><div class="story">${deep.k.map(([t, p]) => `<h4>${esc(t)}</h4><p>${esc(p)}</p>`).join('')}</div></div>` : '';
+    const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${paras(tale.p)}</div>${lore}</section>` : '';
     return `
         <div class="facts">
         <p class="kicker">${tag(w)} · 큐레이터 노트</p>
@@ -253,7 +260,7 @@
       el.querySelector('.next').addEventListener('click', () => turn(1));
     };
     fill();
-    if (w.pack && !packed.has(w.pack)) loadPack(w.pack).then(() => { fill(); if (el.isConnected) fit(el); })
+    if (!loaded_(w)) texts(w).then(() => { fill(); if (el.isConnected) fit(el); })
       .catch(() => { const p = el.querySelector('.notes > .story p'); if (p) p.textContent = '해설을 불러오지 못했어요. 새로고침해 주세요'; });
 
     const hero = el.querySelector('.hero');
