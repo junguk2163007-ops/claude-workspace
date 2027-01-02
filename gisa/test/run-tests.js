@@ -357,7 +357,16 @@ G.concepts.forEach((c) => {
     const legacy = P.normalize({ v: 1, concepts: { ohm: { n: 1, c: 1 } }, total: { n: 1, c: 1 }, history: [{ k: 'x', cid: 'ohm', ok: true, t: 9 }] });
     ok(legacy.updatedAt === 0 && legacy.resetAt === 0 && typeof legacy.reviewDone === 'object', 'merge', '예전 저장본 보충');
     ok(P.merge(legacy, B).concepts.ohm.n === 3, 'merge', '예전 저장본과 합치기');
-    ok(Object.keys(P.syncView(B).settings).sort().join() === 'backfill,dailyGoalMin,examDate,kgOnly,look,menu,minPerPoint,mixStatic,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(최신 기출만·시험일·공부 목표·위 메뉴 포함)만 올라감 — 글자 크기는 기기마다 따로');
+    ok(Object.keys(P.syncView(B).settings).sort().join() === 'backfill,dailyGoalMin,examDate,kgOnly,look,menu,minPerPoint,mixStatic,pulse,recentOnly,recentYears,skipOrder', 'merge', '서버에는 공유 설정(최신 기출만·시험일·공부 목표·위 메뉴 포함)만 올라감 — 글자 크기는 기기마다 따로');
+    // 켜짐 알림 간격도 나중에 바꾼 쪽을 따름
+    {
+      const withPulse = (pulse, updatedAt) => {
+        const s = P.normalize({ settings: pulse ? { pulse } : {} });
+        s.updatedAt = updatedAt;
+        return s;
+      };
+      ok(P.merge(withPulse({ min: 30, t: 200 }, 10), withPulse({ min: 1, t: 100 }, 99)).settings.pulse.min === 30 && P.merge(withPulse(null, 99), withPulse({ min: 5, t: 1 }, 10)).settings.pulse.min === 5, 'merge', '켜짐 알림 간격은 나중에 바꾼 쪽, 한쪽에만 있으면 그 값');
+    }
     // 위 메뉴 설정은 문제를 더 최근에 푼 쪽이 아니라 메뉴를 더 최근에 바꾼 쪽을 따름
     const withMenu = (menu, updatedAt) => {
       const s = P.normalize({ settings: menu ? { menu } : {} });
