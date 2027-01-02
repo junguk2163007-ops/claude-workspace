@@ -5517,3 +5517,48 @@ body.calc-tight #side .side-avatar {
   }
 }
 
+/* ── 켜짐 알림(app/pulse.js): 제목 번개 반짝 + 화면 테두리 빛. 누르는 데는 지장 없음 ── */
+#pulse-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    inset 0 0 38px 10px color-mix(in srgb, var(--gold) 70%, transparent);
+}
+html.pulsing #pulse-glow {
+  animation: pulse-glow 2.4s ease-in-out;
+}
+html.pulsing .brand .bolt {
+  animation: pulse-bolt 0.7s ease-in-out 3;
+}
+@keyframes pulse-glow {
+  18% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.35;
+  }
+  68% {
+    opacity: 0.9;
+  }
+}
+@keyframes pulse-bolt {
+  45% {
+    transform: scale(2.1) rotate(-8deg);
+    filter: drop-shadow(0 0 5px var(--gold)) brightness(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.pulsing .brand .bolt {
+    animation-name: pulse-bolt-still;
+  }
+}
+@keyframes pulse-bolt-still {
+  45% {
+    filter: drop-shadow(0 0 5px var(--gold)) brightness(1.5);
+  }
+}
+

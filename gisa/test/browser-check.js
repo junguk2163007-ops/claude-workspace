@@ -1493,6 +1493,17 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForFunction(() => document.querySelectorAll('#side .ai-reply-btn').length === 2);
     const sent = await page.evaluate(() => (window.__lastTurns = null, true));
     // 사진은 글자 없이 그림만, 그 오른쪽에 질문했던 목록 버튼
+    {
+      // 켜짐 알림
+      const pulsing = () => page.evaluate(() => document.documentElement.classList.contains('pulsing'));
+      await page.evaluate(() => { GISA.pulse.reset(); GISA.pulse._add(59000); });
+      check(!(await pulsing()), '켜짐 알림: 1분 전에는 안 뜸');
+      await page.evaluate(() => GISA.pulse._add(1500));
+      await page.waitForTimeout(500);
+      check((await pulsing()) && (await page.evaluate(() => { const g = document.getElementById('pulse-glow'); const s = getComputedStyle(g); return s.pointerEvents === 'none' && Number(s.opacity) > 0.2 && getComputedStyle(document.querySelector('.brand .bolt')).animationName.startsWith('pulse-bolt'); })), '켜짐 알림: 1분이 되면 번개와 테두리가 빛남(누르는 건 안 막음)');
+      await page.waitForTimeout(2400);
+      check(!(await pulsing()), '켜짐 알림: 잠깐 뒤에 꺼짐');
+    }
     check((await page.textContent('#side .side-photo')).trim() === '' && (await page.isVisible('#side .side-photo img.side-avatar')), '사진 바꾸기는 글자 없이 사진만 보임');
     check((await page.evaluate(() => document.querySelector('#side img.side-avatar').getBoundingClientRect().width)) >= 70, 'AI 선생님 사진이 큼직함');
     check(!(await page.textContent('#side .side-head')).includes('사진 바꾸기'), '머리에 "사진 바꾸기" 글자가 없음');
@@ -1919,6 +1930,14 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.evaluate(() => !('fontScale' in GISA.progress.syncView(GISA.ui._state()).settings) && GISA.ui._state().settings.fontScale === 1.25)), '글자 크기는 이 기기에만 저장되고 계정에는 올라가지 않음');
     check(await page.evaluate(() => { const P = GISA.progress; const local = JSON.parse(JSON.stringify(GISA.ui._state())); const remote = JSON.parse(JSON.stringify(local)); remote.settings.fontScale = 0.75; remote.updatedAt = local.updatedAt + 1000; return P.merge(local, remote).settings.fontScale === 1.25; }), '다른 기기 기록을 합쳐도 이 기기 글자 크기는 안 바뀜');
     await page.selectOption('#font-select', '1');
+    check((await page.inputValue('#pulse-select')) === '1' && (await page.$$('#pulse-select option')).length === 8, '설정에 켜짐 알림 간격(기본 1분)');
+    await page.selectOption('#pulse-select', '30');
+    check(await page.evaluate(() => { GISA.pulse._add(29 * 60000); const a = document.documentElement.classList.contains('pulsing'); GISA.pulse._add(61000); const b = document.documentElement.classList.contains('pulsing'); return !a && b && GISA.ui._state().settings.pulse.min === 30; }), '30분으로 바꾸면 30분 뒤에 뜨고 설정에 저장됨');
+    await page.selectOption('#pulse-select', '0');
+    check(await page.evaluate(() => { document.documentElement.classList.remove('pulsing'); GISA.pulse._add(3600000); return !document.documentElement.classList.contains('pulsing'); }), '끔이면 안 뜸');
+    await page.click('#pulse-try');
+    check(await page.evaluate(() => document.documentElement.classList.contains('pulsing')), '지금 보기 버튼');
+    await page.selectOption('#pulse-select', '1');
     check((await page.$$('#bg-art svg path')).length >= 5 && (await page.evaluate(() => getComputedStyle(document.querySelector('#bg-art .bg-wave')).animationName)) === 'wave-flow', '배경에 천천히 흐르는 3상 파형이 있음');
     check(errors.length === 0, 'AI 속도 콘솔 오류: ' + errors.join(' | '));
     await ctx.close();

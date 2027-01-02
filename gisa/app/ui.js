@@ -1377,6 +1377,33 @@
     save();
     applyTheme();
   }
+  // 켜짐 알림 간격(분). 고른 적이 없으면 기본값, 0 은 끔
+  const pulseMin = () => {
+    const p = S.settings.pulse;
+    return p && typeof p.min === 'number' ? p.min : G.pulse ? G.pulse.DEFAULT_MIN : 0;
+  };
+  function setPulseMin(min) {
+    const cur = S.settings.pulse || {};
+    S.settings.pulse = { min, t: Math.max(Date.now(), (cur.t || 0) + 1) };
+    save();
+    if (G.pulse) G.pulse.reset();
+  }
+  function pulseField() {
+    if (!G.pulse) return null;
+    const sel = h(
+      'select',
+      { id: 'pulse-select', onchange: (e) => setPulseMin(Number(e.target.value)) },
+      G.pulse.OPTIONS.map((m) => h('option', { value: String(m) }, m ? m + '분마다' : '끔'))
+    );
+    sel.value = String(G.pulse.OPTIONS.indexOf(pulseMin()) >= 0 ? pulseMin() : G.pulse.DEFAULT_MIN);
+    return h(
+      'div',
+      { class: 'field' },
+      h('label', { for: 'pulse-select' }, h('strong', null, '켜짐 알림'), h('br'), h('span', { class: 'muted small' }, '제목의 번개가 반짝이고 화면 테두리가 빛나. 소리는 없어.')),
+      sel,
+      h('button', { class: 'btn small', id: 'pulse-try', onclick: () => G.pulse.fire() }, '지금 보기')
+    );
+  }
   function adoptLocalTheme() {
     const v = S.settings.theme;
     if (S.settings.look || (v !== 'dark' && v !== 'light')) return;
@@ -4516,7 +4543,8 @@
         sw('mix-static', 'mixStatic', '이론형 문제 섞기', '숫자 계산이 아닌 개념 문제도 가끔(약 20%) 섞어서 내.'),
         h('div', { class: 'field' }, h('label', { for: 'theme-select' }, h('strong', null, '화면 테마')), themeSel),
         h('div', { class: 'field' }, h('label', { for: 'font-select' }, h('strong', null, '글자 크기'), h('br'), h('span', { class: 'muted small' }, '이 기기에만 저장돼서 폰과 PC를 따로 정할 수 있어.')), fontSel),
-        aiSpeedField()
+        aiSpeedField(),
+        pulseField()
       )
     );
     root.appendChild(h('h3', { class: 'group-title eyebrow' }, '위 메뉴'));
@@ -4807,6 +4835,7 @@
     if (S.total.n === 0 && !Object.keys(S.lessons || {}).length) view.tab = 'learn';
     applyTheme();
     mountBackdrop();
+    if (G.pulse) G.pulse.start(pulseMin);
     const local = lsGet(VIEW_KEY);
     const hasClaude = () => typeof window.claude !== 'undefined' && window.claude && typeof window.claude.use === 'function';
     // 기출 CBT·단락 없는 기출 화면은 기출 보관함을 읽은 다음에 복원
