@@ -32,6 +32,7 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px}
 <script src="kr8.js?v=2"></script>
 <script src="kr9.js?v=2"></script>
 <script src="bb1.js?v=2"></script>
+<script src="mu1.js?v=1"></script>
 <script>
 // 작품 고를 때만 쓰는 도구
 //  ?find=검색식&page=0 : 위키미디어 공용 후보를 번호 붙인 그림판으로 (번호는 이 브라우저에 쌓인다)
@@ -159,6 +160,39 @@ async function probe(urls) {
   }
   document.getElementById('sum').textContent += ' · 다 그림';
 }
+// ?m=mu1&from=0&n=48 : 박물관 그림을 작게 여섯 칸으로 (그림이 제목·해설과 맞는지 확인, 가로세로 비율도 함께 적는다)
+async function museum(pack, from, n) {
+  const works = window.WORKS.filter((w) => w.img && w.pack.startsWith(pack)).slice(from, from + n);
+  const W = 208, H = 208, cols = 6, ratios = {};
+  const cv = document.createElement('canvas');
+  cv.width = W * cols; cv.height = H * Math.ceil(works.length / cols);
+  cv.style.cssText = 'display:block;width:' + cv.width + 'px';
+  document.getElementById('grid').replaceWith(cv);
+  const g = cv.getContext('2d');
+  const load = (src, again) => new Promise((done) => {
+    const img = new Image();
+    img.onload = () => done(img);
+    img.onerror = () => (again ? setTimeout(() => load(src, again - 1).then(done), 2000) : done(null));
+    img.src = src;
+  });
+  await Promise.all(works.map(async (w, i) => {
+    await new Promise((r) => setTimeout(r, i * 120));
+    const img = await load(w.nocors ? w.img.replace('_print.jpg', '_web.jpg') : w.img.replace(/![0-9]+,[0-9]+/, '!400,400'), 2);
+    const x = (i % cols) * W, y = Math.floor(i / cols) * H;
+    g.fillStyle = '#1c1c1c'; g.fillRect(x + 1, y + 1, W - 2, H - 2);
+    if (img) {
+      const k = Math.min((W - 4) / img.width, (H - 22) / img.height);
+      g.drawImage(img, x + (W - img.width * k) / 2, y + 2 + (H - 22 - img.height * k) / 2, img.width * k, img.height * k);
+      if (w.nocors) ratios['cma:' + w.ref.split('/art/')[1]] = +(img.width / img.height).toFixed(3);
+    }
+    g.fillStyle = img ? '#ffd479' : '#ff5a40'; g.font = 'bold 12px sans-serif';
+    g.fillText((from + i) + ' ' + (img ? '' : '실패 ') + w.title, x + 4, y + H - 6, W - 8);
+  }));
+  const pre = document.createElement('pre');
+  pre.id = 'ratios'; pre.textContent = JSON.stringify(ratios);
+  document.body.append(pre);
+  document.getElementById('sum').textContent = '박물관 ' + from + '~' + (from + works.length - 1) + ' · 다 그림';
+}
 // ?gal=166,167 : 후보를 크게 세 칸으로 (해설을 쓰려고 그림 내용을 볼 때)
 async function gal(list) {
   const all = cands();
@@ -223,6 +257,7 @@ addEventListener('unhandledrejection', (e) => { document.getElementById('sum').t
   if (q.get('out')) return out(q.get('out'));
   if (q.get('probe')) return probe(q.get('probe').split('|'));
   if (q.get('gal')) return gal(q.get('gal'));
+  if (q.get('m')) return museum(q.get('m'), +q.get('from') || 0, +q.get('n') || 48);
   if (q.get('show')) return show(q.get('show'));
   if (q.get('crop')) return crop(+q.get('crop'));
   const big = q.has('big');
