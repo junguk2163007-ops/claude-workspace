@@ -88,11 +88,8 @@
   const mql = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(WIDE_QUERY) : null;
 
   const wide = () => !!(mql && mql.matches);
-  // 터치 기기에는 Enter 안내를 빼서 입력칸 안에서 글이 잘리지 않게
-  const sideHint = (n) => {
-    const touch = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    return n + '한테 궁금한 걸 편하게 물어봐' + (touch ? '' : ' (Enter로 보내기, Shift+Enter 줄바꿈)');
-  };
+  // 입력칸 안내는 누구에게 묻는지만 담백하게
+  const askLabel = (n) => n + '에게 질문';
   const enabled = () => !G.tools || G.tools.on('ai'); // 사용자가 AI 모드를 꺼 두면 전부 숨긴다
   const sideMode = () => !!(sample && side && enabled() && wide());
   // 질문 창만 켜 두면(계산기 끔) 더 넓고 글자도 크게
@@ -339,7 +336,7 @@
     const r = root || document;
     const n = tutor();
     r.querySelectorAll('[data-tutor-input]').forEach((i) => {
-      i.placeholder = i.dataset.tutorInput === 'side' ? sideHint(n) : n + '한테 이 문제에서 궁금한 걸 물어봐';
+      i.placeholder = askLabel(n);
       i.setAttribute('aria-label', n + '에게 질문');
     });
     r.querySelectorAll('[data-tutor-summary]').forEach((e) => (e.textContent = n + '에게 묻기'));
@@ -539,7 +536,7 @@
   }
 
   // ───────── 대화 상자(인라인·사이드 공통) ─────────
-  // o = { getCtx, multiline, side, hint }
+  // o = { getCtx, multiline, side }
   function buildChat(o) {
     const turns = []; // {role, content}. 규칙+화면 데이터는 보낼 때마다 새로 만들어 맨 앞에 붙임
     let ctl = null;
@@ -578,15 +575,13 @@
 
     const body = el('div', 'ai-body' + (o.side ? ' ai-side-body' : ''));
     const thread = el('div', 'ai-thread');
-    const hint = o.hint ? el('p', 'ai-hint', o.hint) : null;
-    if (hint) thread.append(hint);
     const presets = el('div', 'ai-presets');
     const form = el('form', 'ai-form');
     const input = o.multiline ? el('textarea') : el('input');
     if (!o.multiline) input.type = 'text';
     else input.rows = 2;
     input.dataset.tutorInput = o.multiline ? 'side' : 'inline';
-    input.placeholder = o.multiline ? sideHint(tutor()) : tutor() + '한테 이 문제에서 궁금한 걸 물어봐';
+    input.placeholder = askLabel(tutor());
     input.setAttribute('aria-label', tutor() + '에게 질문');
     input.id = o.side ? 'ai-side-input' : 'ai-input';
     const send = el('button', 'btn small primary', '보내기');
@@ -696,7 +691,6 @@
       else node.textContent = t;
     }
     function bubble(role, text, quote, kind) {
-      if (hint && hint.parentNode) hint.remove();
       const b = el('div', 'ai-msg ' + (role === 'user' ? 'me' : 'ai'), text);
       if (quote) {
         b.textContent = '';
@@ -818,7 +812,6 @@
       }
       setReply(null);
       thread.textContent = '';
-      if (hint) thread.append(hint);
     }
     // 한동안 안 썼으면 대화창만 깨끗하게. 쓰는 중(답 받는 중·입력 중·답글 고른 상태)이면 그대로 둔다
     function tidy() {
@@ -832,7 +825,6 @@
         /* 무시 */
       }
       thread.textContent = '';
-      if (hint) thread.append(hint);
     }
     if (o.persist) {
       const touched = () => {
@@ -1054,7 +1046,7 @@
     act.append(clear, reset, off, close);
     head.append(who, act, file);
     const ctxLine = el('div', 'side-ctx');
-    const chat = buildChat({ getCtx, multiline: true, side: true, persist: THREAD_KEY, hint: '막히는 거 있어? 편하게 말해 줘. 지금 보고 있는 문제랑 같이 보면서 천천히 알려 줄게' });
+    const chat = buildChat({ getCtx, multiline: true, side: true, persist: THREAD_KEY });
     clear.onclick = () => chat.clear();
     // 질문했던 목록: 질문마다 눌러서 그때의 답을 다시 볼 수 있어
     const hist = el('div', 'ai-history');

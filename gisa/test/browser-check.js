@@ -467,7 +467,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
 
     // 대화 지우기
     await page.click('#side .side-head .btn');
-    check((await page.$$('#side .ai-msg')).length === 0 && (await page.isVisible('#side .ai-hint')), '대화 지우기');
+    check((await page.$$('#side .ai-msg')).length === 0, '대화 지우기');
 
     // 화면 폭이 좁아지면 패널 대신 문제 아래 상자
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
@@ -1478,7 +1478,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.goto(FILE);
     await page.waitForSelector('#side .side-head');
     check((await page.textContent('#side .side-head')).includes(await page.evaluate(() => GISA.aiTutor.name())) && !(await page.textContent('#side .side-head')).includes('쌤') && (await page.isVisible('#side img.side-avatar')), '오늘 요일의 AI 선생님 이름과 사진이 머리에 보임(쌤 호칭 없음)');
-    check((await page.textContent('#side .ai-hint')).includes('막히는 거 있어?') && !(await page.textContent('#side .ai-hint')).includes('쌤이야'), '자기소개 없이 친구처럼 먼저 말을 건넴');
+    check((await page.$$('#side .ai-thread > *')).length === 0 && !/Enter|편하게/.test(await page.textContent('#side')) && (await page.getAttribute('#ai-side-input', 'placeholder')).endsWith('에게 질문'), '처음 말풍선·Enter 안내 없이 입력칸에는 누구에게 묻는지만');
     await page.fill('#ai-side-input', '임피던스가 뭐야?');
     await page.keyboard.press('Enter');
     await page.waitForSelector('#side .ai-reply-btn');
@@ -1510,7 +1510,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await page.$$('#side .ai-msg')).length === 0, '대화 지우기');
     await page.reload();
     await page.waitForSelector('#side .side-head');
-    check((await page.$$('#side .ai-msg')).length === 0 && (await page.isVisible('#side .ai-hint')), '지운 대화는 새로고침해도 돌아오지 않음');
+    check((await page.$$('#side .ai-msg')).length === 0, '지운 대화는 새로고침해도 돌아오지 않음');
     const av = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--ai-avatar'));
     check(av.includes('data:image/jpeg'), '기본 사진이 앱 안에 들어 있어서 새 기기에서도 보임');
     await page.screenshot({ path: path.join(SHOTS, '23-seoyeon.png'), fullPage: false });
@@ -2454,9 +2454,9 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.evaluate(() => GISA.ui._load('t:ohm-current#3'));
     check((await page.$$('.ai-box')).length === 1, '폰: AI 켜짐이면 질문 상자 있음');
     await page.evaluate(() => { document.querySelector('.ai-box').open = true; GISA.aiTutor._setDay(4); });
-    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')) === '수아한테 이 문제에서 궁금한 걸 물어봐' && (await page.textContent('.ai-box summary')) === '수아에게 묻기', '폰: 문제 아래 상자의 입력칸·제목도 그날 선생님 이름으로');
+    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')) === '수아에게 질문' && (await page.textContent('.ai-box summary')) === '수아에게 묻기', '폰: 문제 아래 상자의 입력칸·제목도 그날 선생님 이름으로');
     await page.evaluate(() => GISA.aiTutor.setName(4, '김채연'));
-    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')).startsWith('김채연한테') && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
+    check((await page.getAttribute('.ai-box input[data-tutor-input]', 'placeholder')).startsWith('김채연에게') && (await page.textContent('.ai-box summary')) === '김채연에게 묻기', '폰: 직접 적은 이름도 입력칸·제목에 반영');
     await page.evaluate(() => GISA.aiTutor.setName(4, ''));
     const full = (sel) => page.evaluate((k) => { const r = document.querySelector(k).getBoundingClientRect(); return r.x === 0 && r.y === 0 && Math.round(r.width) === innerWidth && Math.round(r.height) === innerHeight; }, sel);
     await page.click('#tool-calc');
@@ -3005,10 +3005,10 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     // 선생님이 바뀌면 입력칸 안내·접근성 이름도 그 이름으로(PC 옆 창)
     await page.evaluate(() => GISA.aiTutor._setDay(4));
     const nm4 = await page.evaluate(() => GISA.aiTutor.name());
-    check(nm4 === '수아' && (await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('수아한테') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '수아에게 질문', '요일이 바뀌면 옆 창 입력칸도 "수아한테…"로');
+    check(nm4 === '수아' && (await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('수아에게') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '수아에게 질문', '요일이 바뀌면 옆 창 입력칸도 "수아에게…"로');
     await page.fill('#tutor-name-4', '김채연');
     await page.keyboard.press('Tab');
-    check((await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('김채연한테') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '김채연에게 질문', '이름을 직접 적으면 입력칸도 그 이름으로');
+    check((await page.getAttribute('#ai-side-input', 'placeholder')).startsWith('김채연에게') && (await page.getAttribute('#ai-side-input', 'aria-label')) === '김채연에게 질문', '이름을 직접 적으면 입력칸도 그 이름으로');
     await page.fill('#tutor-name-4', '');
     await page.keyboard.press('Tab');
     await page.evaluate(() => GISA.aiTutor._setDay(2));
@@ -3619,7 +3619,7 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     check((await msgs()) === 2, '입력칸에 쓰던 글이 있으면 비우지 않음');
     await page.fill('#ai-side-input', '');
     await page.evaluate(() => { document.activeElement.blur(); GISA.aiTutor._ageChat(11 * 60 * 1000); });
-    check((await msgs()) === 0 && (await page.isVisible('#side .ai-thread .ai-hint')), '10분 넘게 안 쓰면 옆 창이 비워지고 처음 안내만 남음');
+    check((await msgs()) === 0 && (await page.$$('#side .ai-thread > *')).length === 0, '10분 넘게 안 쓰면 옆 창이 비워짐');
     check((await page.textContent('.side-list-count')) === '1', '질문 목록 개수는 그대로');
     await page.click('#ai-history-btn');
     check((await page.textContent('#ai-history')).includes('저항이 뭐야'), '비워진 질문은 ☰ 목록에서 볼 수 있음');
