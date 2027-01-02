@@ -126,7 +126,7 @@
   function loadPack(name) {
     if (!packs.has(name)) packs.set(name, new Promise((done, fail) => {
       const s = document.createElement('script');
-      s.src = name + '-text.js?v=13';
+      s.src = name + '-text.js?v=14';
       s.onload = () => { packed.add(name); done(); };
       s.onerror = () => { packs.delete(name); s.remove(); fail(new Error(name)); };
       document.body.append(s);
