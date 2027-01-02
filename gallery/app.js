@@ -128,7 +128,7 @@
   function loadPack(name) {
     if (!packs.has(name)) packs.set(name, new Promise((done, fail) => {
       const s = document.createElement('script');
-      s.src = name + '-text.js?v=14';
+      s.src = name + '-text.js?v=15';
       s.onload = () => { packed.add(name); done(); };
       s.onerror = () => { packs.delete(name); s.remove(); fail(new Error(name)); };
       document.body.append(s);
@@ -188,8 +188,8 @@
   const pick = (r = region, f = field) => inOrder(ALL.filter((w) => inCat(w, r, f) && (!tallOnly || tallOf(w) !== false)), f);
   const saveCat = () => store.set('hanjeom:cat', `${region}/${field}`);
 
-  // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다
-  function apply(keepId) {
+  // 필터를 적용하고, 보던 작품이 빠지면 그다음 작품으로 간다. fresh 면(분류를 바꾼 때) 새 분류의 다른 작품으로 간다
+  function apply(keepId, fresh) {
     if (!pick().length) field = 'all';
     if (!pick().length) region = 'all';
     saveCat();
@@ -197,14 +197,17 @@
     const nextList = next.length ? next : ALL; // 그림 정보를 못 받으면 전체를 보여 준다
     const from = Math.max(0, ALL.findIndex((w) => w.id === keepId));
     // 보던 작품이 빠지면 다음 작품부터. '성경'은 첫 장면부터 시작한다
-    const keep = nextList.find((w) => w.id === keepId) ?? (field === 'bible' ? nextList[0] : [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => nextList.includes(w)));
+    const other = field === 'bible' ? nextList.find((w) => w.id !== keepId) : [...ALL.slice(from + 1), ...ALL.slice(0, from)].find((w) => nextList.includes(w));
+    const keep = (fresh ? undefined : nextList.find((w) => w.id === keepId))
+      ?? (fresh || field === 'bible' ? other : [...ALL.slice(from), ...ALL.slice(0, from)].find((w) => nextList.includes(w)));
     const nextIndex = Math.max(0, nextList.indexOf(keep));
     const w = nextList[nextIndex];
     const mine = ++job;
     const show = () => { if (mine !== job) return; finishTurn?.(); list = nextList; index = nextIndex; render(); };
     // 처음 열 때나 같은 작품이면 바로, 아니면 새 그림을 받을 때까지 보던 그림을 둔다
-    if (window.PREVIEW || !pages[0] || pages[0].dataset.id === w.id || shots.get(w.file)?.ready) show();
-    else within(shot(w).done).then(show);
+    if (!window.PREVIEW && pages[0] && pages[0].dataset.id !== w.id && !shots.get(w.file)?.ready) return within(shot(w).done).then(show);
+    show();
+    return Promise.resolve();
   }
 
   /* ── 페이지 만들기 ── */
@@ -633,12 +636,26 @@ ${holder(w) ? `          <dt>있는 곳</dt><dd>${esc(holder(w))}</dd>
     $('#regions').innerHTML = chips(REGIONS, region, (r) => pick(r, 'all').length);
     $('#fields').innerHTML = chips(FIELDS, field, (f) => pick(region, f).length);
   }
-  function choose(e, set) {
+  // 분류를 바꾸면 새 분류의 그림으로 바꾸고 설정 창을 접어 바로 보여 준다. 잠깐 뜨는 띠에서 더 고를 수 있다
+  let chosen = 0;
+  let pickedTimer;
+  async function choose(e, set) {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const before = `${region}/${field}`;
     const current = list[index].id;
     set(b.dataset.key);
-    apply(current);
-    renderSettings();
+    if (`${region}/${field}` === before) return;
+    const mine = ++chosen;
+    const done = apply(current, true);
+    renderFilters();
+    await done;
+    if (mine !== chosen || $('#settings').hidden) return;
+    $('#settings').hidden = true;
+    window.Motion?.sync();
+    $('#pickedName').textContent = `${picked()} · ${list.length}점`;
+    $('#pickedBar').hidden = false;
+    clearTimeout(pickedTimer);
+    pickedTimer = setTimeout(() => { $('#pickedBar').hidden = true; }, 6000);
   }
   $('#regions').addEventListener('click', (e) => choose(e, (k) => { region = k; }));
   $('#fields').addEventListener('click', (e) => choose(e, (k) => { field = k; }));
@@ -780,7 +797,16 @@ ${holder(w) ? `          <dt>있는 곳</dt><dd>${esc(holder(w))}</dd>
     const n = ALL.every((w) => info.has(w.file)) ? ALL.filter(isTall).length : 0;
     tallNote.textContent = n ? `휴대폰 화면에 잘 맞는 세로 작품 ${n}점만 넘겨요 (전체 ${ALL.length}점)` : '휴대폰 화면에 잘 맞는 세로 작품만 넘겨요';
   }
-  $('#settingsBtn').addEventListener('click', () => { renderSettings(); $('#settings').hidden = false; const now = pages[0]?.querySelector('.hero img'); if (now) $('#tonePreview').src = now.currentSrc || now.src; allInfo().then(renderSettings); });
+  function openSettings() {
+    $('#pickedBar').hidden = true;
+    renderSettings();
+    $('#settings').hidden = false;
+    const now = pages[0]?.querySelector('.hero img');
+    if (now) $('#tonePreview').src = now.currentSrc || now.src;
+    allInfo().then(renderSettings);
+  }
+  $('#settingsBtn').addEventListener('click', openSettings);
+  $('#pickedMore').addEventListener('click', () => { openSettings(); $('#settings').scrollTop = 0; });
   $('#settingsClose').addEventListener('click', () => { $('#settings').hidden = true; });
   tallSwitch.addEventListener('click', async () => {
     const want = !tallOnly;
