@@ -2611,6 +2611,8 @@ const noOverflow = (page) => page.evaluate((w) => document.documentElement.scrol
     await page.waitForTimeout(200);
     await page.evaluate(() => { GISA.calcUi.setOpen(false); GISA.aiTutor.closeFull(); });
     check((await page.isVisible('#edge-calc')) && (await page.isVisible('#edge-ai')), '아이패드 세로: 닫혀 있으면 양쪽 끝에 손잡이');
+    await page.touchscreen.tap(400, 4); // 점검 브라우저는 CDP 로 민 직후의 첫 탭을 삼켜서(어느 버튼이든) 빈 곳을 한 번 두드림
+    await page.waitForTimeout(200);
     await page.tap('#edge-calc');
     await settle();
     check((await page.isVisible('#calc')) && !(await page.isVisible('#edge-ai')), '아이패드 세로: 손잡이를 누르면 열리고, 열린 동안 손잡이는 숨음');
