@@ -5322,12 +5322,12 @@ body.calc-full #calc .demo ~ .calc-q {
 }
 
 @media (max-width: 939px) and (prefers-reduced-motion: no-preference) {
-  /* 밀어서 여는 방향대로 들어옴: 계산기는 오른쪽에서, 질문 창은 왼쪽에서 */
+  /* 계산기는 왼쪽에서, 질문 창은 오른쪽에서 들어옴 */
   body.calc-full.calc-open #calc {
-    animation: from-right 0.22s ease-out;
+    animation: from-left 0.22s ease-out;
   }
   body.ai-full-open #side {
-    animation: from-left 0.22s ease-out;
+    animation: from-right 0.22s ease-out;
   }
 }
 @keyframes from-right {
@@ -5338,15 +5338,6 @@ body.calc-full #calc .demo ~ .calc-q {
 @keyframes from-left {
   from {
     transform: translateX(-100%);
-  }
-}
-/* 아이패드: 계산기는 왼쪽에서, 질문 창은 오른쪽에서 들어옴 */
-@media (min-width: 700px) and (max-width: 939px) and (prefers-reduced-motion: no-preference) {
-  body.calc-full.calc-open #calc {
-    animation-name: from-left;
-  }
-  body.ai-full-open #side {
-    animation-name: from-right;
   }
 }
 @media (min-width: 940px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {

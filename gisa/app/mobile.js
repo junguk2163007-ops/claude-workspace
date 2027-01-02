@@ -1,13 +1,12 @@
 // 폰·아이패드: 계산기·질문 창을 손가락으로 밀어서 열고 닫기(머리글 버튼도 그대로 씀).
-//  - 폰(<700px): 왼쪽으로 밀면 계산기, 오른쪽으로 밀면 질문 창. 반대로 밀거나 아래로 내리면 닫힘.
-//  - 아이패드: 계산기는 왼쪽 서랍, 질문 창은 오른쪽 서랍. 안쪽으로 당기면 나오고 바깥으로 밀면 들어감.
-//    세 칸으로 붙어 있을 땐 화면 왼쪽 절반이 계산기, 오른쪽 절반이 질문 창 담당. 넣어 둔 동안엔 끝에 손잡이.
+//  - 폰·아이패드 모두 계산기는 왼쪽 서랍, 질문 창은 오른쪽 서랍. 안쪽으로 당기면 나오고 바깥으로 밀면 들어감.
+//  - 전체 화면(<940px)은 아래로 내려도 닫힘.
+//  - 세 칸으로 붙어 있을 땐 화면 왼쪽 절반이 계산기, 오른쪽 절반이 질문 창 담당. 넣어 둔 동안엔 끝에 손잡이.
 (function (G) {
   'use strict';
   if (typeof document === 'undefined' || !document.body) return;
 
   const NARROW = 940; // calcui·ai 의 전체 화면 기준과 같음
-  const TABLET = 700; // 이 폭부터는 왼쪽 계산기 · 오른쪽 질문 창 방향으로
   const MIN_DX = 70; // 이만큼 옆으로 밀어야 함
   const MAX_MS = 700; // 천천히 끄는 동작은 무시
   const MIN_DY = 90; // 아래로 내려 닫기
@@ -40,17 +39,7 @@
   }
   const calcShown = () => !!G.tools && G.tools.on('calc') && (cls('calc-dock') || cls('calc-open'));
 
-  // 폰: 왼쪽으로 밀면 계산기, 오른쪽으로 밀면 질문 창
-  function swipePhone(dir) {
-    if (calcOpen()) {
-      if (dir === 'right') G.calcUi.setOpen(false);
-    } else if (aiOpen()) {
-      if (dir === 'left') G.aiTutor.closeFull();
-    } else if (dir === 'left') {
-      if (G.calcUi) G.calcUi.headerPress();
-    } else if (hasAi()) G.aiTutor.headerPress();
-  }
-  // 아이패드 세로: 왼쪽에서 계산기를, 오른쪽에서 질문 창을 당겨 옴
+  // 폰·아이패드 세로(전체 화면): 왼쪽에서 계산기를, 오른쪽에서 질문 창을 당겨 옴
   function swipeDrawer(dir) {
     if (calcOpen()) {
       if (dir === 'left') G.calcUi.setOpen(false);
@@ -78,8 +67,7 @@
   }
   function swipe(dir, x) {
     const w = window.innerWidth;
-    if (w < TABLET) swipePhone(dir);
-    else if (w < NARROW) swipeDrawer(dir);
+    if (w < NARROW) swipeDrawer(dir);
     else swipeDocked(dir, x == null ? (dir === 'right' ? 0 : w) : x);
   }
 
