@@ -212,7 +212,6 @@
   C("m-cma-1940-340-2", "design", "west", "mu2b", "유다의 입맞춤 (스테인드글라스)", "The Kiss of Judas", "에버하르트 렌지히", "1522~1526년", "색유리 스테인드글라스", "1940.340.2", 0, 0.904, "배반의 순간", "마태복음 26장 47~56절");
   C("m-cma-1976-97-2", "painting", "west", "mu2c", "포실리포의 동굴길", "The Grotto of Posillipo", "위베르 로베르", "1769년 무렵", "캔버스에 유채", "1976.97.2", 0, 0.824, "빛이 드는 굴", "");
   C("m-cma-2013-51", "painting", "west", "mu2c", "바쿠스와 아리아드네 (에나멜)", "Bacchus and Ariadne", "헨리 본", "1808~1811년", "나무 조각", "2013.51", 0, 1.124, "3년을 들인 그림", "");
-  C("m-cma-1948-181", "painting", "west", "mu2c", "음악과 춤", "Music and Dance and Cupids in Conspiracy", "프랑수아 부셰", "1740년대", "캔버스에 유채", "1948.181", 0, 0.888, "문 위의 장식화", "");
   C("m-cma-1976-2", "painting", "west", "mu2c", "성 안드레아의 십자가 처형", "The Crucifixion of Saint Andrew", "카라바조", "1606~1607년", "캔버스에 유채", "1976.2", 0, 0.753, "어둠 속의 순교", "");
   C("m-cma-1948-181-2", "painting", "west", "mu2c", "공모하는 큐피드들", "Cupids in Conspiracy", "프랑수아 부셰", "1740년대", "캔버스에 유채", "1948.181.2", 0, 1.812, "장난을 꾸미는 아이들", "");
   C("m-cma-1965-233", "painting", "west", "mu2c", "황야의 황혼", "Twilight in the Wilderness", "프레더릭 에드윈 처치", "1860년", "캔버스에 유채", "1965.233", 0, 1.601, "불타는 저녁 하늘", "");
@@ -310,7 +309,7 @@
   C("m-cma-1925-1343", "relic", "west", "mu2c", "무덤의 천사", "Angel from a Tomb", "티노 디 카마이노", "1330~1350년", "대리석", "1925.1343", 0, 1.343, "휘장을 여는 천사", "");
   C("m-cma-1951-316", "relic", "west", "mu2c", "성모자 (산소비노)", "Virgin and Child", "야코포 산소비노", "1530년대", "청동", "1951.316", 0, 0.704, "무덤 조각의 축소판", "");
   C("m-cma-2022-41-1", "relic", "west", "mu2c", "서 있는 사도 (설화석고)", "Standing Apostle (Probably Saint John the Evangelist)", "생토메르 사도상의 대가", "1430년 무렵", "설화석고", "2022.41.1", 0, 0.609, "남은 옛 색", "");
-  C("m-cma-1964-360", "relic", "west", "mu2d", "무릎 꿇은 예언자", "Kneeling Prophet from the Reliquary Chasse of Saint-Germain-des-Prés", "장 드 클리시", "1409년", "청동", "1964.360", 0, 0.754, "사라진 성유물함", "");
+  C("m-cma-1964-360", "relic", "west", "mu2c", "무릎 꿇은 예언자", "Kneeling Prophet from the Reliquary Chasse of Saint-Germain-des-Prés", "장 드 클리시", "1409년", "청동", "1964.360", 0, 0.754, "사라진 성유물함", "");
   C("m-cma-2022-224", "design", "east", "mu2d", "고 모양 꽃병", "Gu-Shaped Flower Vase", "3대 세이후 요헤이", "1893~1897년", "자기", "2022.224", 0, 0.644, "고대 청동기의 형태", "");
   C("m-cma-1940-129", "relic", "west", "mu2d", "부르고뉴 공 무덤의 애도자", "Mourner from the Tomb of John the Fearless and Margaret of Bavaria", "장 드 라 우에르타", "1443~1445년", "설화석고", "1940.129", 0, 0.764, "부드러운 돌의 슬픔", "");
   C("m-cma-2023-156", "relic", "west", "mu2d", "잠든 이새", "Jesse", "파이트 슈토스", "1500년 무렵", "채색 나무 조각", "2023.156", 0, 1.867, "족보의 뿌리", "이사야 11장 1절");
@@ -339,7 +338,6 @@
   C("m-cma-1958-206", "painting", "east", "mu2d", "시냇가의 국화", "Chrysanthemums by a Stream", "오가타 고린 화풍", "1715~1730년 무렵", "6폭 병풍 한 쌍 · 금지에 수묵채색", "1958.206", 0, 1.095, "린파의 병풍", "");
   C("m-cma-2022-209", "design", "east", "mu2d", "노송과 시를 새긴 그릇", "Bowl with Old Pine and Poem", "4대 세이후 요헤이", "1914~1946년", "자기", "2022.209", 0, 1.737, "그릇 속의 소나무", "");
   C("m-cma-2022-225", "design", "east", "mu2d", "구름 띠 꽃병", "Tong-shaped Vase with Band of Cloud", "3대 세이후 요헤이", "1893~1914년", "자기", "2022.225", 0, 0.726, "통 모양의 절제", "");
-  C("m-cma-1989-8-1", "painting", "east", "mu2d", "잉어를 탄 신선", "Hotei with Daoist Immortals: Immortal Riding Carp", "규세키 도모노부", "17세기 후반~18세기 초", "족자 · 종이에 수묵", "1989.8.1", 0, 0.424, "신선과 포대", "");
   C("m-cma-2022-201", "design", "east", "mu2d", "벚꽃 찻주전자", "Teapot with Cherry Blossoms", "4대 세이후 요헤이", "1914~1946년", "자기", "2022.201", 0, 1.001, "산벚꽃", "");
   C("m-cma-2022-202", "design", "east", "mu2d", "산수 찻잔", "Teacups with Chinese Landscapes", "4대 세이후 요헤이", "1914~1946년", "자기", "2022.202", 0, 1.965, "잔마다 다른 산수", "");
   C("m-cma-2022-146", "design", "east", "mu2d", "칠보무늬 뚜껑 그릇", "Covered Bowl with Seven Treasures", "2대 세이후 요헤이", "1861~1878년", "자기", "2022.146", 0, 1.278, "옛 명공을 본받아", "");
@@ -357,7 +355,6 @@
   C("m-cma-1991-44", "painting", "east", "mu2d", "모래 나르기 축제", "The Sand-Carrying Festival (Sunamochi Matsuri)", "사카이 바사이", "1856년", "족자 · 비단에 수묵채색", "1991.44", 0, 0.447, "함께 치는 강바닥", "");
   C("m-cma-1979-78-1", "painting", "east", "mu2d", "죽림칠현", "Seven Sages of the Bamboo Grove", "가노 단유", "17세기", "6폭 병풍 · 종이에 수묵", "1979.78.1", 0, 1.958, "대숲의 은자들", "");
   C("m-cma-1998-290", "painting", "east", "mu2d", "여름 저녁의 유녀", "Courtesan Seated on a Bench Enjoying the Evening Cool in Summer", "가미가키 호류", "1615~1868년", "족자 · 비단에 수묵채색", "1998.290", 0, 0.416, "턱을 괸 휴식", "");
-  C("m-cma-2006-135-2", "painting", "east", "mu2d", "반랑", "Pan Lang (Han Rō)", "운코쿠 도간", "17세기 초", "6폭 병풍 · 종이에 수묵채색", "2006.135.2", 0, 2.317, "당나귀 거꾸로 타기", "");
   C("m-cma-1991-55", "painting", "east", "mu2d", "다카오의 가을", "Autumn in Takao", "기요하라 유키노부", "17세기 후반", "족자 · 비단에 수묵채색", "1991.55", 0, 0.408, "단풍 명소", "");
   C("m-cma-2006-135", "painting", "east", "mu2d", "소식과 반랑", "Su Shi (So Shoku) and Pan Lang (Han Rō)", "운코쿠 도간", "17세기 초", "6폭 병풍 한 쌍 · 종이에 수묵채색", "2006.135", 0, 1.149, "유배의 두 시인", "");
   C("m-cma-2019-167", "painting", "east", "mu2d", "촉으로 가는 길", "Road to Shu", "원요", "1743년", "족자 · 비단에 수묵채색", "2019.167", 0, 1.357, "험한 산길의 대작", "");
@@ -410,9 +407,9 @@
   C("m-cma-1962-279-35-a", "painting", "east", "mu2d", "새끼 앵무새의 꾀", "The hunter throws away the baby parrots, who pretend to be dead, and captures the mother, from a Tuti-nama (Tales of a Parrot): Fifth Night", "바사와나", "1560년 무렵", "종이에 불투명 채색과 금", "1962.279.35.a", 0, 0.662, "죽은 척 달아나기", "");
   C("m-cma-1962-157-8", "painting", "east", "mu2d", "옛 대가를 따른 산수", "Landscapes in Various Styles after Old Masters", "매청", "1690년", "화첩 · 종이에 수묵채색", "1962.157.8", 0, 1.507, "황산파의 붓", "");
   C("m-cma-1955-36", "painting", "east", "mu2d", "곽충서풍 산수", "Landscape after Guo Zhongshu", "팔대산인", "1680~1705년 무렵", "족자 · 종이에 수묵", "1955.36", 0, 0.432, "명 황족의 붓", "");
-  C("m-cma-1965-28", "painting", "east", "mu2e", "천도봉의 아침해", "Morning Sun over Heavenly Citadel Peak", "정운붕", "1614년", "족자 · 종이에 수묵채색", "1965.28", 0, 0.291, "생일 선물 황산", "");
-  C("m-cma-1997-94", "painting", "east", "mu2e", "소나무 아래 책 쓰기", "Writing Books under the Pine Trees", "왕몽", "1308~1385년 무렵", "화첩 · 종이에 수묵채색", "1997.94", 0, 1.422, "원말의 빽빽한 산", "");
-  C("m-cma-2013-324", "painting", "east", "mu2e", "누르푸르의 왕 자가트 싱", "Portrait of Raja Jagat Singh of Nurpur (reigned 1618–46)", "비치트르", "1619년 무렵", "종이에 불투명 채색과 금", "2013.324", 0, 0.683, "궁정에서 자란 왕자", "");
+  C("m-cma-1965-28", "painting", "east", "mu2d", "천도봉의 아침해", "Morning Sun over Heavenly Citadel Peak", "정운붕", "1614년", "족자 · 종이에 수묵채색", "1965.28", 0, 0.291, "생일 선물 황산", "");
+  C("m-cma-1997-94", "painting", "east", "mu2d", "소나무 아래 책 쓰기", "Writing Books under the Pine Trees", "왕몽", "1308~1385년 무렵", "화첩 · 종이에 수묵채색", "1997.94", 0, 1.422, "원말의 빽빽한 산", "");
+  C("m-cma-2013-324", "painting", "east", "mu2d", "누르푸르의 왕 자가트 싱", "Portrait of Raja Jagat Singh of Nurpur (reigned 1618–46)", "비치트르", "1619년 무렵", "종이에 불투명 채색과 금", "2013.324", 0, 0.683, "궁정에서 자란 왕자", "");
   C("m-cma-2013-309", "painting", "east", "mu2e", "야생 코끼리 사냥을 지휘하는 악바르", "Akbar supervising the capture of wild elephants at Malwa in 1564, painting 90 from an Akbar-nama (Book of Akbar) of Abu’l Fazl (Indian 1551–1602)", "파루크 첼라", "1602~1603년 무렵", "금 세공", "2013.309", 0, 1.278, "황제의 전기 그림", "");
   C("m-cma-1976-13", "painting", "east", "mu2e", "바다를 건너는 종리권", "Zhongli Quan Crossing the Ocean", "조기", "1368~1644년", "족자 · 비단에 수묵채색", "1976.13", 0, 0.429, "팔선의 한 사람", "");
   C("m-cma-1997-101", "painting", "east", "mu2e", "꽃사과 가지", "Flowering Crab Apple", "심주", "1500년", "족자 · 종이에 수묵", "1997.101", 0, 0.337, "꺾은 한 가지", "");
@@ -425,5 +422,4 @@
   C("m-cma-2013-304", "painting", "east", "mu2e", "잔치를 여는 훌라구 칸", "Hulagu Khan giving a feast and dispensing favor upon the amirs and princes, from a Chingiz-nama (Book of Chingiz Khan) of the Jami al-tavarikh (Compendium of Chronicles)", "랄", "1596~1600년 무렵", "종이에 불투명 채색과 금", "2013.304", 0, 0.639, "정복자의 연회", "");
   C("m-cma-1971-76", "painting", "east", "mu2e", "악바르 아들들의 할례 의식", "Circumcision ceremony for Akbar’s sons, painting 126 from an Akbar-nama (Book of Akbar) of Abu’l Fazl (Indian, 1551–1602)", "다람 다스", "1602~1603년 무렵", "종이에 불투명 채색과 금", "1971.76", 0, 0.66, "궁정의 큰 행사", "");
   C("m-cma-1985-366", "painting", "east", "mu2e", "매화 (왕사신)", "Plum Blossoms", "왕사신", "1739년 무렵", "족자 · 종이에 수묵", "1985.366", 0, 0.47, "양주의 매화 화가", "");
-  C("m-cma-2013-347-b", "relic", "east", "mu2e", "하페즈 시의 서예 연습", "Calligraphic exercises and verses of Hafiz (Persian, about 1325–1389) (verso)", "마흐무드 이븐 이스하크", "1575~1576년", "종이에 불투명 채색과 금", "2013.347.b", 0, 0.867, "시인의 구절", "");
 })();
