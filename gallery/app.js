@@ -38,7 +38,16 @@
   let tallOnly = store.get('hanjeom:tall') === '1';
   const inCat = (w, r, f) => (r === 'all' || w.region === r) && (f === 'all' || (f === 'bible' ? Boolean(w.bible) : w.cat === f));
   // '성경' 분류는 창세기부터 요한계시록까지 이야기 차례로 넘긴다
-  const inOrder = (works, f) => (f === 'bible' ? [...works].sort((a, b) => a.bible - b.bible) : works);
+  const BOOKS = ['창세기', '출애굽기', '레위기', '민수기', '신명기', '여호수아', '사사기', '룻기', '사무엘상', '사무엘하', '열왕기상', '열왕기하', '역대상', '역대하', '에스라', '느헤미야', '에스더', '유딧기', '욥기', '시편', '잠언', '전도서', '아가', '이사야', '예레미야', '예레미야애가', '에스겔', '다니엘', '호세아', '요엘', '아모스', '오바댜', '요나', '미가', '나훔', '하박국', '스바냐', '학개', '스가랴', '말라기',
+    '마태복음', '마가복음', '누가복음', '요한복음', '사도행전', '로마서', '고린도전서', '고린도후서', '갈라디아서', '에베소서', '빌립보서', '골로새서', '데살로니가전서', '데살로니가후서', '디모데전서', '디모데후서', '디도서', '빌레몬서', '히브리서', '야고보서', '베드로전서', '베드로후서', '요한일서', '요한이서', '요한삼서', '유다서', '요한계시록'];
+  // 성경 구절 표기를 권·장·절 순서의 수로. 여러 권에 걸친 작품(창세기 ~ 열왕기상 등)은 맨 뒤
+  const verseAt = (v = '') => {
+    if (/~ [가-힣]/.test(v)) return 1e9;
+    const [, book, ch = 0, verse = 0] = v.match(/^(\S+)\s*(\d+)?(?:~\d+)?[장편]?(?:\s*(\d+))?/) || [];
+    const i = BOOKS.indexOf(book);
+    return i < 0 ? 1e9 : i * 1e6 + Number(ch) * 1e3 + Number(verse);
+  };
+  const inOrder = (works, f) => (f === 'bible' ? [...works].sort((a, b) => verseAt(a.verse) - verseAt(b.verse) || a.bible - b.bible) : works);
   const hashId = location.hash.slice(1);
   // 주소로 특정 작품을 열었는데 고른 분류 밖이면 분류를 푼다
   if (ALL.some((w) => w.id === hashId && !inCat(w, region, field))) region = field = 'all';
@@ -61,6 +70,8 @@
 
   /* ── 그림 주소와 라이선스: 위키미디어 공용 API ── */
   const info = new Map();
+  // 박물관이 직접 내주는 그림(w.img)은 주소와 비율을 이미 알고 있어 따로 묻지 않는다
+  for (const w of window.WORKS) if (w.img) info.set(w.file, { src: w.img, ratio: w.ar || 1, page: w.ref, author: '', license: 'CC0', source: w.src });
   const fallbackUrl = (file) => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(file) + '?width=1280';
   const filePage = (file) => 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_'));
   const plain = (html) => { const d = new DOMParser().parseFromString(html || '', 'text/html'); return (d.body.textContent || '').trim().slice(0, 80); };
@@ -231,7 +242,7 @@
         ${story2}
         </div>
         <p class="src">
-          그림: <a class="credit" href="${esc(filePage(w.file))}" target="_blank" rel="noopener">Wikimedia Commons</a><br>
+          그림: <a class="credit" href="${esc(w.img ? w.ref : filePage(w.file))}" target="_blank" rel="noopener">${esc(w.src || 'Wikimedia Commons')}</a><br>
           해설 참고: <a href="${esc(w.ref)}" target="_blank" rel="noopener">${esc(new URL(w.ref).hostname)}</a>${more}
         </p>
         <button class="next" type="button">다음 작품 넘기기</button>`;
@@ -240,7 +251,7 @@
     const d = info.get(w.file), a = el.querySelector('.credit');
     if (!d || !a) return;
     a.href = d.page;
-    a.textContent = [/unknown|anonymous/i.test(d.author) ? '' : d.author, d.license, 'Wikimedia Commons'].filter(Boolean).join(' · ');
+    a.textContent = [/unknown|anonymous/i.test(d.author) ? '' : d.author, d.license, d.source || 'Wikimedia Commons'].filter(Boolean).join(' · ');
   }
 
   function page(i) {
@@ -509,7 +520,7 @@
     if (tapped && tapped.hero === hero && now - tapped.t < 320 && Math.hypot(x - tapped.x, y - tapped.y) < 30) {
       clearTimeout(tapped.timer);
       tapped = null;
-      window.Zoom?.open(hero.querySelector('img'), list[index].file, x, y);
+      window.Zoom?.open(hero.querySelector('img'), list[index].zoom || list[index].file, x, y);
       return;
     }
     tapped = { hero, t: now, x, y, timer: desktop || first ? 0 : setTimeout(() => { hero.classList.toggle('fit'); window.Motion?.sync(); }, 320) };

@@ -19,7 +19,8 @@
   let busy = false;
 
   const picked = () => window.Gallery.picked();
-  const pool = () => (scope === 'all' ? window.Gallery.all : picked().works);
+  // 다른 사이트에서 받아 그릴 수 없는 박물관 그림(nocors)은 잠금화면 묶음에서 뺀다
+  const pool = () => (scope === 'all' ? window.Gallery.all : picked().works).filter((w) => !w.nocors);
   const sets = () => Math.max(1, Math.ceil(pool().length / SET));
   const works = () => { set = Math.min(set, sets() - 1); return pool().slice(set * SET, (set + 1) * SET); };
   const keyOf = (list) => list.map((w) => w.id).join(',');
@@ -28,7 +29,9 @@
   async function sources(list) {
     const out = new Map();
     for (let i = 0; i < list.length; i += 50) {
-      const titles = list.slice(i, i + 50).map((w) => 'File:' + w.file);
+      for (const w of list.slice(i, i + 50)) if (w.img) out.set(w.file, w.img);
+      const titles = list.slice(i, i + 50).filter((w) => !w.img).map((w) => 'File:' + w.file);
+      if (!titles.length) continue;
       const res = await fetch('https://commons.wikimedia.org/w/api.php?origin=*', { method: 'POST', body: new URLSearchParams({
         action: 'query', format: 'json', formatversion: '2', redirects: '1', prop: 'imageinfo', iiprop: 'url',
         iiurlwidth: '1280', titles: titles.join('|') }) });

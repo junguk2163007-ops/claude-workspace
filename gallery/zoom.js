@@ -39,6 +39,14 @@
     note.textContent = '더 선명한 그림을 불러오는 중';
     const done = () => { if (mine === job) note.textContent = HELP; };
     try {
+      if (/^https:\/\//.test(file)) { // 박물관 그림은 큰 그림 주소를 바로 받는다
+        if (file === shown) return done();
+        const big = new Image();
+        big.onload = () => { if (mine === job) { img.src = file; done(); } };
+        big.onerror = done;
+        big.src = file;
+        return;
+      }
       const res = await fetch('https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1'
         + '&prop=imageinfo&iiprop=url|size&iiurlwidth=3840&titles=' + encodeURIComponent('File:' + file));
       const ii = (await res.json()).query.pages[0].imageinfo[0];
