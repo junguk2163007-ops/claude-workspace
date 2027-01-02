@@ -185,7 +185,7 @@
     const nextIndex = Math.max(0, nextList.indexOf(keep));
     const w = nextList[nextIndex];
     const mine = ++job;
-    const show = () => { if (mine !== job) return; list = nextList; index = nextIndex; render(); };
+    const show = () => { if (mine !== job) return; finishTurn?.(); list = nextList; index = nextIndex; render(); };
     // 처음 열 때나 같은 작품이면 바로, 아니면 새 그림을 받을 때까지 보던 그림을 둔다
     if (window.PREVIEW || !pages[0] || pages[0].dataset.id === w.id || shots.get(w.file)?.ready) show();
     else within(shot(w).done).then(show);
@@ -195,13 +195,15 @@
   const paras = (list) => list.map((p) => (p.startsWith('## ') ? `<h4>${esc(p.slice(3))}</h4>` : `<p>${esc(p)}</p>`)).join('');
   function body(w) {
     const deep = window.LONG?.[w.id]; // 길게 다시 쓴 해설이 있으면 먼저
-    const long = deep ?? window.NOTES?.[w.id]; // 없으면 notes.js 나 묶음 파일의 해설
+    const base = window.NOTES?.[w.id]; // 없으면 notes.js 나 묶음 파일의 해설
+    const long = deep?.add ? { s: [...(base?.s ?? w.story), ...deep.s] } : deep ?? base; // add: 원래 해설 뒤에 덧붙임
     const waiting = !loaded_(w);
     const story = waiting ? '<p>해설을 불러오는 중</p>' : paras(long?.s ?? w.story);
     const look = deep?.l ?? window.NOTES?.[w.id]?.l ?? w.look;
     const more = [...new Set([...(window.NOTES?.[w.id]?.r ?? []), ...(window.STORIES?.[w.id]?.r ?? []), ...(deep?.r ?? [])])].filter((u) => u !== w.ref)
       .map((u) => ` · <a href="${esc(u)}" target="_blank" rel="noopener">${esc(new URL(u).hostname)}</a>`).join('');
-    const tale = deep ?? window.STORIES?.[w.id]; // 더 긴 이야기
+    const told = window.STORIES?.[w.id]; // 더 긴 이야기
+    const tale = !deep ? told : deep.add ? { t: told?.t ?? '', p: [...(told?.p ?? []), ...deep.p] } : deep;
     const lore = deep?.k ? `<div class="lore"><h3>알아 두면 좋은 상식</h3><div class="story">${deep.k.map(([t, p]) => `<h4>${esc(t)}</h4><p>${esc(p)}</p>`).join('')}</div></div>` : '';
     const story2 = tale ? `<section class="tale"><h3>더 긴 이야기</h3><p class="tale-title">${esc(tale.t)}</p><div class="story">${paras(tale.p)}</div>${lore}</section>` : '';
     return `
@@ -405,10 +407,62 @@
     requestAnimationFrame(() => { if (finishTurn === done) pose(el, deg); });
   }
 
+  /* ── 자동 넘김 전환: 액자·화면보호기처럼 겹쳐 바뀐다. 손으로 넘길 때는 책장 그대로 ── */
+  const FX = [['mix', '섞어서'], ['dissolve', '디졸브'], ['black', '어둠 거쳐'], ['zoom', '다가오며'], ['blur', '흐림'], ['drift', '흐르며'], ['book', '책장']];
+  const MIX = ['dissolve', 'zoom', 'drift', 'blur', 'black'];
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false; // '동작 줄이기'면 처음에는 디졸브만
+  let fx = FX.some(([k]) => k === store.get('hanjeom:fx')) ? store.get('hanjeom:fx') : calm ? 'dissolve' : 'mix';
+  let lastFx = '';
+  function nextFx() { // 섞어서: 같은 효과가 연달아 나오지 않게
+    if (fx !== 'mix') return fx;
+    const rest = MIX.filter((k) => k !== lastFx);
+    return (lastFx = rest[Math.floor(Math.random() * rest.length)]);
+  }
+  let blending = false;
+  function blend(from, to, kind, after) {
+    const ms = kind === 'black' ? 2200 : 1600;
+    const anims = [];
+    const run = (el, ...frames) => anims.push(el.animate(frames, { duration: ms, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' }));
+    const hero = (page) => page.querySelector('.hero');
+    const text = (page) => page.querySelector('.caption');
+    busy = blending = true;
+    to.classList.add('entering'); // 들어오는 그림도 겹치는 동안부터 움직인다
+    window.Motion?.sync();
+    // 제목은 겹쳐 읽히지 않게 앞 것이 먼저 사라지고 나서 새 것이 나타난다
+    run(text(from), { opacity: 1 }, { opacity: 0, offset: .35 }, { opacity: 0 });
+    run(text(to), { opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 });
+    if (kind === 'black') {
+      run(from, { opacity: 1 }, { opacity: 0, offset: .45 }, { opacity: 0 });
+      run(to, { opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 });
+    } else {
+      run(from, { opacity: 1 }, { opacity: 0 }); // 아래에 깔린 다음 작품이 겹쳐 보인다
+      if (kind === 'zoom') {
+        run(hero(from), { transform: 'scale(1)' }, { transform: 'scale(1.12)' });
+        run(hero(to), { transform: 'scale(1.07)' }, { transform: 'scale(1)' });
+      } else if (kind === 'drift') { // 키운 만큼만 밀어 가장자리가 비지 않게
+        run(hero(from), { transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-5%) scale(1.1)' });
+        run(hero(to), { transform: 'translateX(5%) scale(1.1)' }, { transform: 'translateX(0) scale(1)' });
+      } else if (kind === 'blur') {
+        run(hero(from), { filter: 'blur(0px)', transform: 'scale(1)' }, { filter: 'blur(18px)', transform: 'scale(1.08)' });
+        run(hero(to), { filter: 'blur(18px)', transform: 'scale(1.08)' }, { filter: 'blur(0px)', transform: 'scale(1)' });
+      }
+    }
+    const done = () => {
+      clearTimeout(timer);
+      finishTurn = null;
+      busy = blending = false;
+      after(); // 먼저 자리를 바꾼 뒤 효과를 걷어야 깜빡이지 않는다
+      anims.forEach((a) => a.cancel());
+      to.classList.remove('entering');
+    };
+    const timer = setTimeout(done, ms + 30);
+    finishTurn = done;
+  }
+
   // 그 페이지의 그림이 화면에 나올 수 있는 상태인지
   const loaded = (el) => window.PREVIEW || el.querySelector('img').classList.contains('ready') || el.querySelector('.hero').classList.contains('said');
   const painted = (el) => new Promise((done) => el.querySelector('img').addEventListener('load', done, { once: true }));
-  function turn(dir) {
+  function turn(dir, kind) {
     if (busy || !pages[0]) return;
     window.Terms?.hide();
     const target = pages[dir];
@@ -416,7 +470,8 @@
     const go = () => {
       if (mine !== job || busy || drag?.dir || pages[dir] !== target) return;
       const done = () => shift(dir);
-      if (dir > 0) settle(pages[0], -100, done);
+      if (kind && kind !== 'book' && dir > 0 && target.animate) blend(pages[0], target, kind, done);
+      else if (dir > 0) settle(pages[0], -100, done);
       else settle(pages[-1], 0, done);
     };
     if (loaded(target)) go();
@@ -424,6 +479,7 @@
   }
 
   book.addEventListener('pointerdown', (e) => {
+    if (blending) finishTurn?.(); // 겹쳐 바뀌는 중에 누르면 바로 마친다
     if (busy || !pages[0] || !e.isPrimary || e.button > 0 || e.target.closest('a,button')) return;
     drag = { x: e.clientX, y: e.clientY, t: performance.now(), dir: 0, deg: 0, hero: e.target.closest('.hero') };
   });
@@ -509,7 +565,7 @@
     if (busyReading()) return touch();
     if (!due() || busy || drag || list.length < 2) return;
     touch();
-    turn(1);
+    turn(1, nextFx());
   }
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', tick);
@@ -608,6 +664,8 @@
   function renderAuto() {
     $('#every').innerHTML = EVERY
       .map(([sec, v]) => `<button type="button" role="radio" data-sec="${sec}" aria-checked="${sec === every}">${v}</button>`).join('');
+    $('#fx').innerHTML = FX
+      .map(([k, v]) => `<button type="button" role="radio" data-fx="${k}" aria-checked="${k === fx}">${v}</button>`).join('');
     range.value = String(nearest(every || Number(store.get('hanjeom:gauge')) || 30));
     drawGauge(every);
   }
@@ -621,6 +679,12 @@
   $('#every').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     setEvery(Number(b.dataset.sec));
+  });
+  $('#fx').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    fx = b.dataset.fx;
+    store.set('hanjeom:fx', fx);
+    renderAuto();
   });
   range.addEventListener('input', () => drawGauge(STEPS[range.value])); // 미는 동안 값을 바로 보여 주고
   range.addEventListener('change', () => setEvery(STEPS[range.value])); // 손을 떼면 적용

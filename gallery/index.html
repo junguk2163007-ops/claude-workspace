@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#0b0a09">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <main id="book" aria-live="polite"></main>
@@ -60,6 +60,9 @@
       <div class="gauge-ends" aria-hidden="true"><span>5초</span><span>2시간</span></div>
     </div>
     <p>정한 시간이 지나면 다음 작품으로 바뀌어요. 해설을 읽거나 확대해 볼 때는 안 넘어가요.</p>
+    <h4 id="fxLabel">넘어갈 때 효과</h4>
+    <div id="fx" class="seg grid" role="radiogroup" aria-labelledby="fxLabel"></div>
+    <p>자동으로 넘어갈 때 써요. 손으로 넘길 때는 책장처럼 넘어가요.</p>
   </section>
   <button id="lockOpen" type="button" class="row-btn">아이폰 잠금화면 배경 만들기 <span aria-hidden="true">›</span></button>
 </aside>
@@ -103,8 +106,8 @@
 <script src="terms.js?v=1"></script>
 <script src="deep.js?v=1"></script>
 <script src="zoom.js?v=2"></script>
-<script src="motion.js?v=2"></script>
-<script src="app.js?v=31"></script>
+<script src="motion.js?v=3"></script>
+<script src="app.js?v=32"></script>
 <script src="lock.js?v=3"></script>
 </body>
 </html>

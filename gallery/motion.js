@@ -76,7 +76,8 @@
       const anim = setup(page);
       if (!anim) continue;
       const img = page.querySelector('.hero img');
-      const play = !stop && page.classList.contains('current') && page.scrollTop <= 40;
+      // 'entering'은 겹쳐 들어오는 중인 다음 작품
+      const play = !stop && (page.classList.contains('current') ? page.scrollTop <= 40 : page.classList.contains('entering'));
       img.style.willChange = play ? 'transform' : '';
       if (play) anim.play();
       else anim.pause();
